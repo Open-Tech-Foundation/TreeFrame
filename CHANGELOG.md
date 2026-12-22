@@ -13,6 +13,19 @@ versioning: [SemVer](https://semver.org/).
   otf-pdf 0.5 and otf-pixels 0.8 (were 0.3, 0.4 and 0.7); otf-fonts stays
   at 0.7, which they build on, so a build holds one copy of each. The
   scenes `render_scenes` returns are 2D-Engine 0.4's. No golden changed.
+- **otf-typeset:** every scene composites in gamma-encoded sRGB, as CSS
+  specifies and browsers do (`BlendSpace::Srgb`), where it was linear light:
+  white at 60 % over black is 153 in a PNG, not 203, and anti-aliased text
+  has a browser's weight. `DecodedImage::pixels` are premultiplied in
+  encoded values to match, and so is an 8-bit target the scenes from
+  `render_scenes` are drawn to; the images Typeset writes keep straight
+  alpha. Every golden is closer to Chrome's rendering of the same page as
+  SVG. Changed goldens, all of them: `a3-landscape`, `article`, `badge`,
+  `browser-defaults`, `certificate`, `icons`, `invoice`,
+  `radial-gradients` (which also has a translucent fade again), `report`,
+  `scheme-card-dark`, `scheme-card-light`, `side-breaks`, `social-card`,
+  `statement-page-1`, `statement-page-2`, `statement-page-40` and
+  `statement-pages`.
 
 ## [0.2.0] - 2026-12-22
 

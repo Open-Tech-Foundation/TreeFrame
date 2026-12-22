@@ -312,8 +312,9 @@ pub struct DecodedImage {
     pub width: u32,
     /// Its height, in pixels.
     pub height: u32,
-    /// RGBA, 8 bits a channel, alpha premultiplied in linear light: the form
-    /// 2D-Engine's `Rgba8Premul` images take.
+    /// RGBA, 8 bits a channel, each encoded sRGB value multiplied by alpha:
+    /// the form 2D-Engine's `Rgba8Premul` images take in an sRGB scene, as
+    /// Typeset's are.
     pub pixels: Arc<[u8]>,
     /// The file it came from, when that is a PNG or JPEG that displays as
     /// stored (no EXIF turn): vector output can embed it unchanged.

@@ -14,7 +14,6 @@ use otf_2d_engine_geom::Affine;
 use otf_2d_engine_testing::golden::{GoldenCase, GoldenSuite};
 use otf_2d_engine_testing::image::Image as Golden;
 use otf_pdf::{Document, Object, OpenOptions, TextExtractor};
-use otf_pixels::ChannelOrder;
 use otf_typeset::{
     Base, Color, ErrorCode, ImageFormat, ImageOptions, Limit, PageOptions, PdfOptions, Rendered,
     Resources, Sides, Tree, render_image, render_pdf, render_scenes,
@@ -309,22 +308,8 @@ fn raster(page: &Rendered, scale: f32) -> (u32, u32, Vec<u8>) {
     CpuRenderer::new()
         .render(&page.scene, &mut pixmap.as_target(), &params)
         .unwrap();
-    let image = otf_pixels::Image::from_linear_premultiplied(
-        w,
-        h,
-        w as usize * 4,
-        ChannelOrder::Rgba,
-        pixmap.data(),
-    )
-    .unwrap();
-    let rgba = image
-        .output(
-            otf_pixels::Format::Raw,
-            otf_pixels::EncodeOptions::default(),
-        )
-        .bytes()
-        .unwrap();
-    (w, h, rgba)
+    // Opaque, so premultiplied and straight are the same.
+    (w, h, pixmap.data().to_vec())
 }
 
 /// The statement's pages as scenes: the same pages the PDF holds.

@@ -3,7 +3,7 @@
 
 use otf_2d_engine_cpu::{CpuRenderer, ImageView, PixelFormat, Pixmap, RenderParams};
 use otf_2d_engine_geom::Affine;
-use otf_pixels::{ChannelOrder, EncodeOptions, Format, Image};
+use otf_pixels::{EncodeOptions, Format};
 use otf_typeset_tree::{Error, Tree};
 
 use crate::{Color, PageOptions, Resources, render_page};
@@ -133,14 +133,8 @@ pub fn render_image(
     options: &ImageOptions,
 ) -> Result<Vec<u8>, Error> {
     let (pixmap, width, height) = render_pixels(tree, resources, options)?;
-    let image = Image::from_linear_premultiplied(
-        width,
-        height,
-        width as usize * 4,
-        ChannelOrder::Rgba,
-        pixmap.data(),
-    )
-    .map_err(|e| Error::invalid(format!("encoding: {e}")))?;
+    let image = crate::images::from_premultiplied(width, height, pixmap.data())
+        .map_err(|e| Error::invalid(format!("encoding: {e}")))?;
     let quality =
         |q: u8| EncodeOptions::with_quality(q).map_err(|e| Error::invalid(format!("quality: {e}")));
     let (format, encode) = match options.format {
@@ -156,7 +150,7 @@ pub fn render_image(
         .map_err(|e| Error::invalid(format!("encoding: {e}")))
 }
 
-/// Renders `tree` to pixels: RGBA, alpha premultiplied in linear light.
+/// Renders `tree` to pixels: RGBA, encoded sRGB premultiplied by alpha.
 pub(crate) fn render_pixels(
     tree: &Tree,
     resources: &Resources,

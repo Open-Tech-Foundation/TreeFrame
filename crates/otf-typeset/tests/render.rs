@@ -749,10 +749,8 @@ fn radial_stops_past_the_end_grow_the_circle() {
 }
 
 /// Browsers composite in gamma-encoded sRGB: white at 60 % over black is
-/// 153. 2D-Engine composites in linear light and gives 203, for solid
-/// colours and gradients alike (docs/PLAN.md §8).
+/// 153 (linear light would give 203).
 #[test]
-#[ignore = "2D-Engine composites in linear light; browsers in sRGB"]
 fn translucent_fills_composite_as_in_browsers() {
     let json = r#"{"type": "div", "className": "h-full bg-black", "children": [
         {"type": "div", "className": "h-full bg-white/60"}]}"#;
@@ -763,6 +761,23 @@ fn translucent_fills_composite_as_in_browsers() {
     );
     assert!(
         near(pixel(&data, 4, 1, 1), [153, 153, 153, 255], 2),
+        "{:?}",
+        pixel(&data, 4, 1, 1)
+    );
+}
+
+/// With no background, translucent paint comes out as the straight colour
+/// and alpha it was given.
+#[test]
+fn translucent_fills_keep_their_colour_on_transparent() {
+    let json = r##"{"type": "div", "style": {"height": "100%", "backgroundColor": "#ff800080"}}"##;
+    let data = rgba(
+        &tree(json),
+        &resources(),
+        ImageOptions::new((4.0, 4.0)).background(None),
+    );
+    assert!(
+        near(pixel(&data, 4, 1, 1), [255, 128, 0, 128], 2),
         "{:?}",
         pixel(&data, 4, 1, 1)
     );

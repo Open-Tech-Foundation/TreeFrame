@@ -618,7 +618,7 @@ pub const RADIAL_GRADIENTS: &str = r##"{"type": "div", "className": "grid h-full
      "children": [{"type": "p", "className": "text-xs font-semibold text-white", "children": [{"type": "#text", "text": "circle at top left"}]}]},
     {"type": "div", "className": "flex items-end rounded-xl bg-radial-[closest-side] from-emerald-200 from-20% to-emerald-800 to-90% p-3",
      "children": [{"type": "p", "className": "text-xs font-semibold text-white", "children": [{"type": "#text", "text": "closest-side, 20% to 90%"}]}]},
-    {"type": "div", "className": "flex items-end rounded-xl bg-radial-[ellipse_at_bottom] from-slate-300 to-slate-700 p-3",
+    {"type": "div", "className": "flex items-end rounded-xl bg-radial-[ellipse_at_bottom] from-white/60 to-transparent p-3",
      "children": [{"type": "p", "className": "text-xs font-semibold text-white", "children": [{"type": "#text", "text": "ellipse at bottom"}]}]},
     {"type": "div", "className": "flex items-end rounded-xl bg-slate-800 p-3",
      "style": {"backgroundImage": "radial-gradient(circle 40px at right 25% top 30%, #fde047, #f97316 60%, #1e293b 200%)"},

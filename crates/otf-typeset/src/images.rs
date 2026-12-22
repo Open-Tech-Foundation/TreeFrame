@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::Arc;
 
-use otf_pixels::{ChannelOrder, Format, Image, Orientation};
+use otf_pixels::{EncodeOptions, Format, Image, ImageDescriptor, Orientation, PixelFormat};
 use otf_typeset_tree::{Error, ImageSource, Limit, Node, NodePath, Segment, Tree};
 
 use crate::{DecodedImage, Resources};
@@ -138,26 +138,88 @@ fn decode_one(data: &[u8], total: &mut u64, max_pixels: u64) -> Result<DecodedIm
             usize::try_from(max_pixels).unwrap_or(usize::MAX),
         ));
     }
-    let premul = image
-        .to_linear_premultiplied(ChannelOrder::Rgba)
+    let image = image
+        .first_frame()
+        .to_srgb()
+        .to_pixel_format(PixelFormat::Rgba8);
+    let (width, height) = image
+        .descriptor()
+        .map(|d| (d.width, d.height))
         .map_err(|e| Error::invalid(e.to_string()))?;
-    // Rows packed tight, as the renderer's views take them.
-    let row = premul.width as usize * 4;
-    let pixels: Arc<[u8]> = if premul.stride == row {
-        premul.pixels.into()
-    } else {
-        premul
-            .pixels
-            .chunks(premul.stride.max(1))
-            .flat_map(|r| r.iter().take(row).copied())
-            .collect::<Vec<u8>>()
-            .into()
-    };
+    let mut pixels = image
+        .output(Format::Raw, EncodeOptions::default())
+        .bytes()
+        .map_err(|e| Error::invalid(e.to_string()))?;
+    premultiply(&mut pixels);
     Ok(DecodedImage {
-        width: premul.width,
-        height: premul.height,
-        pixels,
+        width,
+        height,
+        pixels: pixels.into(),
         file: as_stored.then(|| Arc::from(data)),
         source: Arc::from(data),
     })
+}
+
+/// Multiplies straight RGBA8 by its alpha, in encoded values: the form an
+/// sRGB scene's images and 8-bit targets take (2D-Engine D-100), and not
+/// the linear-light one Pixels converts to.
+fn premultiply(rgba: &mut [u8]) {
+    for [r, g, b, a] in rgba.as_chunks_mut::<4>().0 {
+        let alpha = u32::from(*a);
+        for v in [r, g, b] {
+            *v = ((u32::from(*v) * alpha + 127) / 255) as u8;
+        }
+    }
+}
+
+/// An image from pixels an sRGB scene rendered to, or [`premultiply`] made:
+/// packed RGBA8 rows, given straight alpha again.
+pub(crate) fn from_premultiplied(
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+) -> otf_pixels::Result<Image> {
+    let mut straight = pixels.to_vec();
+    for [r, g, b, a] in straight.as_chunks_mut::<4>().0 {
+        let alpha = u32::from(*a);
+        for v in [r, g, b] {
+            *v = (u32::from(*v) * 255 + alpha / 2)
+                .checked_div(alpha)
+                .map_or(0, |v| v.min(255) as u8);
+        }
+    }
+    Image::from_raw(
+        ImageDescriptor::new(width, height, PixelFormat::Rgba8)?,
+        straight,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn alpha_multiplies_encoded_values_and_divides_back() {
+        let mut p = vec![
+            255, 255, 255, 128, 200, 100, 0, 255, 90, 90, 90, 0, 255, 0, 255, 51,
+        ];
+        premultiply(&mut p);
+        assert_eq!(
+            p,
+            [
+                128, 128, 128, 128, 200, 100, 0, 255, 0, 0, 0, 0, 51, 0, 51, 51
+            ]
+        );
+        let straight = from_premultiplied(4, 1, &p)
+            .unwrap()
+            .output(Format::Raw, EncodeOptions::default())
+            .bytes()
+            .unwrap();
+        assert_eq!(
+            straight,
+            [
+                255, 255, 255, 128, 200, 100, 0, 255, 0, 0, 0, 0, 255, 0, 255, 51
+            ]
+        );
+    }
 }

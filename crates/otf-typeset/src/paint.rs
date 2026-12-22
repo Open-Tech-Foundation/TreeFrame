@@ -11,7 +11,7 @@
 
 use std::collections::HashMap;
 
-use otf_2d_engine_color::{BlendMode, Color as EngineColor};
+use otf_2d_engine_color::{BlendMode, BlendSpace, Color as EngineColor};
 use otf_2d_engine_draw::{Ink, parse_path};
 use otf_2d_engine_geom::{
     Affine, Path, PathBuilder, PathEl, Point, Rect as GeomRect, RectRadii, Vec2,
@@ -72,6 +72,11 @@ pub(crate) fn paint_root(
             reg,
             declared: std::collections::HashSet::new(),
         };
+        // CSS composites in gamma-encoded sRGB (2D-Engine D-100).
+        painter
+            .sb
+            .set_blend_space(BlendSpace::Srgb)
+            .map_err(encode)?;
         painter.context(root, Affine::IDENTITY, 0.0, 0.0)?;
         painter.sb.finish().map_err(encode)?;
     }

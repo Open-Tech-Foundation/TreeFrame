@@ -124,16 +124,10 @@ fn file(image: &DecodedImage) -> Result<Cow<'_, [u8]>, Error> {
 
 #[cfg(feature = "raster")]
 fn png(image: &DecodedImage) -> Result<Vec<u8>, Error> {
-    use otf_pixels::{ChannelOrder, EncodeOptions, Format, Image};
-    Image::from_linear_premultiplied(
-        image.width,
-        image.height,
-        image.width as usize * 4,
-        ChannelOrder::Rgba,
-        &image.pixels,
-    )
-    .and_then(|i| i.output(Format::Png, EncodeOptions::default()).bytes())
-    .map_err(|e| Error::invalid(format!("encoding an image for SVG: {e}")))
+    use otf_pixels::{EncodeOptions, Format};
+    crate::images::from_premultiplied(image.width, image.height, &image.pixels)
+        .and_then(|i| i.output(Format::Png, EncodeOptions::default()).bytes())
+        .map_err(|e| Error::invalid(format!("encoding an image for SVG: {e}")))
 }
 
 /// Without `raster` no image is decoded, so none reaches here.
