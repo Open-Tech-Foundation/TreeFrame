@@ -992,3 +992,109 @@ fn zero_negative_and_non_finite_sizes_are_errors() {
         }
     }
 }
+
+/// The `shadow-md` card as PDF: its text still reads back, and its shadow
+/// is a soft mask. (Its pixels are the PNG golden `shadow-card`.)
+#[test]
+fn the_shadow_card_renders_as_pdf() {
+    let options = PdfOptions::new((640.0, 388.0)).base(Base::Tailwind);
+    let render = |json: &str| {
+        let tree = Tree::from_json(json.as_bytes()).unwrap();
+        render_pdf(&tree, &resources(), &options).unwrap()
+    };
+    let pdf = render(documents::SHADOW_CARD);
+    // For looking at in a viewer.
+    std::fs::write(
+        concat!(env!("CARGO_TARGET_TMPDIR"), "/shadow-card.pdf"),
+        &pdf,
+    )
+    .unwrap();
+    let doc = open(pdf);
+    assert_eq!(doc.page_count().unwrap(), 1);
+    assert!(page_texts(&doc)[0].contains("A card with shadow-md"));
+    let card = r#"{"type": "div", "className": "p-8", "children": [
+        {"type": "div", "className": "h-20 rounded-xl bg-white SHADOW"}]}"#;
+    let plain = render(&card.replace("SHADOW", ""));
+    let shadow = render(&card.replace("SHADOW", "shadow-md"));
+    let ring = render(&card.replace("SHADOW", "ring-2"));
+    // Graphics states with a soft mask: one for each blurred shadow drawn.
+    let masks = |pdf: Vec<u8>| {
+        let doc = open(pdf);
+        let store = doc.store();
+        let pages = doc.pages().unwrap();
+        let resources = store.resolve(pages[0].dict.get(b"Resources").unwrap());
+        let Some(states) = resources
+            .as_dict()
+            .and_then(|r| r.get(b"ExtGState"))
+            .map(|s| store.resolve(s))
+        else {
+            return 0;
+        };
+        states
+            .as_dict()
+            .unwrap()
+            .iter()
+            .filter(|(_, state)| {
+                let state = store.resolve(state);
+                state
+                    .as_dict()
+                    .and_then(|s| s.get(b"SMask"))
+                    .is_some_and(|mask| store.resolve(mask).as_dict().is_some())
+            })
+            .count()
+    };
+    // `shadow-md` is two shadows; a ring is a path, not an image.
+    assert_eq!(masks(plain), 0);
+    assert_eq!(masks(shadow), 2);
+    assert_eq!(masks(ring), 0);
+}
+
+/// A shadow over the pixel limit is sampled more coarsely, not
+/// refused.
+#[test]
+fn an_enormous_shadow_still_renders() {
+    for shadow in [
+        "0 0 400px 50px #000",
+        "0 0 1e30px #000",
+        "inset 0 0 9000px #000",
+    ] {
+        let json = format!(
+            r##"{{"type": "div", "className": "p-8", "children": [
+                {{"type": "div", "className": "h-[6000px]", "style": {{"boxShadow": "{shadow}"}}}}]}}"##
+        );
+        let tree = Tree::from_json(json.as_bytes()).unwrap();
+        let options = PdfOptions::new((7000.0, 7000.0)).base(Base::Tailwind);
+        assert!(
+            render_pdf(&tree, &resources(), &options).is_ok(),
+            "{shadow}"
+        );
+    }
+}
+
+/// A box a page break cuts: its shadow stops at the cut, on both pages.
+#[test]
+fn a_shadow_is_sliced_at_a_page_break() {
+    let json = r##"{"type": "div", "children": [
+        {"type": "div", "className": "mx-[20px] mt-[20px] h-[120px]", "style": {"boxShadow": "0 0 0 5px #f00"}}]}"##;
+    let options = PageOptions::new((100.0, 100.0))
+        .base(Base::Tailwind)
+        .margins(Sides::new(10.0, 0.0, 10.0, 0.0));
+    let pages = render_scenes(
+        &Tree::from_json(json.as_bytes()).unwrap(),
+        &resources(),
+        &options,
+    )
+    .unwrap();
+    assert_eq!(pages.len(), 2);
+    let red = |page: usize, x: usize, y: usize| {
+        let (w, _, data) = raster(&pages[page], 1.0);
+        let i = (y * w as usize + x) * 4;
+        data[i..i + 3] == [255, 0, 0]
+    };
+    // Page 1: the box from y = 30 to the area's end at 90.
+    assert!(red(0, 50, 27) && red(0, 17, 60) && red(0, 17, 88));
+    assert!(!red(0, 50, 92) && !red(0, 17, 92));
+    // Page 2: from the area's top at 10 to y = 70, the ring under it.
+    assert!(red(1, 17, 12) && red(1, 50, 72));
+    assert!(!red(1, 50, 8) && !red(1, 17, 8));
+}

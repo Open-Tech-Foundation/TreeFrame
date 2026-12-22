@@ -819,3 +819,116 @@ fn dark_classes_follow_the_colour_scheme() {
     };
     assert_ne!(svg(ColorScheme::Light), svg(ColorScheme::Dark));
 }
+
+/// A 20 px box at (10, 10) on a white 40 px page, with `style` added.
+fn shadowed(style: &str) -> Vec<u8> {
+    let json = format!(
+        r##"{{"type": "div", "className": "h-full p-[10px]", "children": [
+            {{"type": "div", "style": {{"height": "20px", {style}}}}}]}}"##
+    );
+    rgba(
+        &tree(&json),
+        &resources(),
+        ImageOptions::new((40.0, 40.0)).base(Base::Tailwind),
+    )
+}
+
+#[test]
+fn shadows_paint_first_on_top_and_only_outside_the_box() {
+    // The blue one is wider, and under the red; the box itself is empty.
+    let data = shadowed(r##""boxShadow": "0 0 0 2px #f00, 0 0 0 4px #00f""##);
+    assert_eq!(pixel(&data, 40, 20, 20), WHITE);
+    assert_eq!(pixel(&data, 40, 9, 20), RED);
+    assert_eq!(pixel(&data, 40, 7, 20), BLUE);
+    assert_eq!(pixel(&data, 40, 5, 20), WHITE);
+    // The other way round, the wide one covers the narrow one.
+    let data = shadowed(r##""boxShadow": "0 0 0 4px #00f, 0 0 0 2px #f00""##);
+    assert_eq!(pixel(&data, 40, 9, 20), BLUE);
+    // An offset one shows beside a see-through box, not through it.
+    let data = shadowed(r##""boxShadow": "6px 0 0 #f00", "backgroundColor": "#00f0""##);
+    assert_eq!(pixel(&data, 40, 32, 20), RED);
+    assert_eq!(pixel(&data, 40, 28, 20), WHITE);
+    assert_eq!(pixel(&data, 40, 8, 20), WHITE);
+}
+
+#[test]
+fn shadows_blur_and_follow_the_corners() {
+    let data = shadowed(r##""boxShadow": "0 0 8px #000", "backgroundColor": "#fff""##);
+    let at = |x| pixel(&data, 40, x, 20)[0];
+    assert!(
+        at(9) < at(6) && at(6) < at(3),
+        "{} {} {}",
+        at(9),
+        at(6),
+        at(3)
+    );
+    assert_eq!(pixel(&data, 40, 20, 20), WHITE);
+    // A round box's ring is round: its corner stays empty.
+    let data = shadowed(r##""boxShadow": "0 0 0 3px #f00", "borderRadius": "10px""##);
+    assert_eq!(pixel(&data, 40, 8, 20), RED);
+    assert_eq!(pixel(&data, 40, 8, 8), WHITE);
+    // `currentcolor` when no colour is given, and `em` of the box's own font.
+    let data = shadowed(r##""boxShadow": "0 0 0 0.5em", "color": "#00f", "fontSize": "8px""##);
+    assert_eq!(pixel(&data, 40, 7, 20), BLUE);
+    assert_eq!(pixel(&data, 40, 5, 20), WHITE);
+}
+
+#[test]
+fn inset_shadows_sit_between_the_background_and_the_border() {
+    let data = shadowed(
+        r##""boxShadow": "inset 0 0 0 3px #f00", "border": "2px solid #0f0", "backgroundColor": "#00f""##,
+    );
+    assert_eq!(pixel(&data, 40, 9, 20), WHITE);
+    assert_eq!(pixel(&data, 40, 11, 20), [0, 255, 0, 255]);
+    assert_eq!(pixel(&data, 40, 13, 20), RED);
+    assert_eq!(pixel(&data, 40, 17, 20), BLUE);
+    // An offset one falls from one side only.
+    let data = shadowed(r##""boxShadow": "inset 4px 0 0 #f00", "backgroundColor": "#00f""##);
+    assert_eq!(pixel(&data, 40, 12, 20), RED);
+    assert_eq!(pixel(&data, 40, 27, 20), BLUE);
+    // So wide that it covers the box.
+    let data = shadowed(r##""boxShadow": "inset 0 0 0 30px #f00""##);
+    assert_eq!(pixel(&data, 40, 20, 20), RED);
+    assert_eq!(pixel(&data, 40, 9, 20), WHITE);
+}
+
+#[test]
+fn a_style_shadow_replaces_the_classes() {
+    let ringed = |style: &str| {
+        let json = format!(
+            r##"{{"type": "div", "className": "h-full p-[10px]", "children": [
+                {{"type": "div", "className": "h-[20px] ring-2 ring-[#f00] inset-ring-2", "style": {{{style}}}}}]}}"##
+        );
+        rgba(
+            &tree(&json),
+            &resources(),
+            ImageOptions::new((40.0, 40.0)).base(Base::Tailwind),
+        )
+    };
+    assert_eq!(pixel(&ringed(""), 40, 9, 20), RED);
+    let data = ringed(r##""boxShadow": "0 0 0 1px #00f""##);
+    assert_eq!(pixel(&data, 40, 9, 20), BLUE);
+    assert_eq!(pixel(&data, 40, 8, 20), WHITE);
+    assert_eq!(pixel(&data, 40, 11, 20), WHITE);
+    assert_eq!(pixel(&ringed(r##""boxShadow": "none""##), 40, 9, 20), WHITE);
+}
+
+/// As in Chrome: a span's shadow stops where its line broke, and goes on at
+/// the start of the next.
+#[test]
+fn a_shadow_is_sliced_where_a_line_breaks() {
+    let json = r##"{"type": "div", "className": "h-full bg-white p-[20px] text-[16px]/[40px] text-white", "children": [
+        {"type": "span", "style": {"boxShadow": "0 0 0 4px #f00"}, "children": [
+            {"type": "#text", "text": "mmmmmm mmmmmm"}]}]}"##;
+    let data = rgba(
+        &tree(json),
+        &resources(),
+        ImageOptions::new((130.0, 120.0)).base(Base::Tailwind),
+    );
+    // Line 1 starts at x = 20 with the ring's left side; line 2 is cut there.
+    assert_eq!(pixel(&data, 130, 17, 40), RED);
+    assert_eq!(pixel(&data, 130, 17, 80), WHITE);
+    // The ring's top edge runs along both.
+    let reds = |y0: u32, y1: u32| (y0..y1).any(|y| pixel(&data, 130, 40, y) == RED);
+    assert!(reds(20, 40) && reds(60, 80));
+}

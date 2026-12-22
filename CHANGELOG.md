@@ -23,6 +23,10 @@ versioning: [SemVer](https://semver.org/).
   `shadow-inherit` and the other `-inherit` colours are errors with a hint,
   as are `drop-shadow-*`, `text-shadow-*` and `outline-*`, which now points
   to `ring-*`.
+- **otf-typeset:** new goldens `shadow-card` (`shadow-md`, coloured shadows
+  and rings; also checked as SVG and PDF) and `inset-shadows`, tests that
+  `validate` and every render refuse the same shadows, and both pages as
+  fuzz seeds.
 
 ### Fixed
 - `tsr reference` runs again: it set its environment variable in a way the

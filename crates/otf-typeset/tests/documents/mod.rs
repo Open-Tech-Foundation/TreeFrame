@@ -749,6 +749,43 @@ pub const SCHEME_CARD: &str = r##"{"type": "div",
         {"type": "span", "className": "hidden py-1 text-sm text-slate-400 dark:block",
          "children": [{"type": "#text", "text": "Only in dark"}]}]}]}]}"##;
 
+/// Outer shadows: a card with `shadow-md`, a coloured one, rings with and
+/// without an offset, one on a translucent box, and a `style` list.
+pub const SHADOW_CARD: &str = r##"{"type": "div", "className": "grid h-full w-full grid-cols-3 gap-8 bg-slate-100 p-8",
+  "children": [
+    {"type": "div", "className": "col-span-3 rounded-xl bg-white p-6 shadow-md", "children": [
+      {"type": "h1", "className": "text-xl font-bold text-slate-900", "children": [{"type": "#text", "text": "A card with shadow-md"}]},
+      {"type": "p", "className": "mt-1 text-sm text-slate-600", "children": [{"type": "#text", "text": "The same shadow in PNG, SVG and PDF, with "}, {"type": "span", "className": "rounded bg-amber-100 px-1 shadow-sm ring-1 ring-amber-500", "children": [{"type": "#text", "text": "a ring"}]}, {"type": "#text", "text": " on a span."}]}]},
+    {"type": "div", "className": "flex h-20 items-center justify-center rounded-xl bg-white text-slate-700 shadow-lg shadow-cyan-500/50",
+     "children": [{"type": "p", "className": "text-xs", "children": [{"type": "#text", "text": "shadow-cyan-500/50"}]}]},
+    {"type": "div", "className": "flex h-20 items-center justify-center rounded-xl bg-white text-slate-700 shadow-2xl",
+     "children": [{"type": "p", "className": "text-xs", "children": [{"type": "#text", "text": "shadow-2xl"}]}]},
+    {"type": "div", "className": "flex h-20 items-center justify-center rounded-xl bg-white text-slate-700 ring-2 ring-sky-500 ring-offset-4 ring-offset-amber-200",
+     "children": [{"type": "p", "className": "text-xs", "children": [{"type": "#text", "text": "ring-offset-4"}]}]},
+    {"type": "div", "className": "flex h-20 items-center justify-center rounded-full bg-white/50 text-slate-700 shadow-lg ring-1 ring-black/10",
+     "children": [{"type": "p", "className": "text-xs", "children": [{"type": "#text", "text": "bg-white/50"}]}]},
+    {"type": "div", "className": "flex h-20 items-center justify-center bg-white text-slate-700", "style": {"boxShadow": "0 0 0 3px #6366f1, 6px 6px 0 3px #f59e0b, 0 0 16px 8px rgb(16 185 129 / 0.5)"},
+     "children": [{"type": "p", "className": "text-xs", "children": [{"type": "#text", "text": "boxShadow list"}]}]},
+    {"type": "div", "className": "flex h-20 items-center justify-center rounded-xl bg-white text-slate-700 rotate-3 rounded-tr-none shadow-xl",
+     "children": [{"type": "p", "className": "text-xs", "children": [{"type": "#text", "text": "rotate-3"}]}]}]}"##;
+
+/// Inset shadows: under the border, over the background and its gradient,
+/// clipped to the padding box's corners, alone and with outer ones.
+pub const INSET_SHADOWS: &str = r##"{"type": "div", "className": "grid h-full w-full grid-cols-3 gap-8 bg-slate-100 p-8",
+  "children": [
+    {"type": "div", "className": "flex h-20 items-center justify-center rounded-xl bg-white text-slate-700 inset-shadow-sm",
+     "children": [{"type": "p", "className": "text-xs", "children": [{"type": "#text", "text": "inset-shadow-sm"}]}]},
+    {"type": "div", "className": "flex h-20 items-center justify-center rounded-xl bg-white text-slate-700 border-4 border-indigo-500 inset-shadow-[0_4px_12px_#000]",
+     "children": [{"type": "p", "className": "text-xs", "children": [{"type": "#text", "text": "under a border"}]}]},
+    {"type": "div", "className": "flex h-20 items-center justify-center rounded-xl bg-white text-slate-700 inset-ring-4 inset-ring-rose-500/60",
+     "children": [{"type": "p", "className": "text-xs", "children": [{"type": "#text", "text": "inset-ring-4"}]}]},
+    {"type": "div", "className": "flex h-20 items-center justify-center rounded-3xl bg-linear-to-r from-sky-300 to-indigo-300 text-slate-900 inset-shadow-sm inset-shadow-black/60",
+     "children": [{"type": "p", "className": "text-xs", "children": [{"type": "#text", "text": "over a gradient"}]}]},
+    {"type": "div", "className": "flex h-20 items-center justify-center rounded-xl bg-white text-slate-700 shadow-lg inset-shadow-sm inset-shadow-amber-600/80 ring-2 ring-inset ring-amber-500",
+     "children": [{"type": "p", "className": "text-xs", "children": [{"type": "#text", "text": "all of them"}]}]},
+    {"type": "div", "className": "flex h-20 items-center justify-center rounded-xl bg-white text-slate-700", "style": {"boxShadow": "inset 8px 8px 0 #f472b6, inset -8px -8px 0 #60a5fa, inset 0 0 10px 6px #0f172a"},
+     "children": [{"type": "p", "className": "text-xs", "children": [{"type": "#text", "text": "boxShadow list"}]}]}]}"##;
+
 /// The base styles and colour scheme a document renders with.
 pub type Look = (Base, ColorScheme);
 
@@ -804,6 +841,20 @@ pub fn cases() -> Vec<(&'static str, String, f32, f32, Look)> {
             480.0,
             240.0,
             (Base::Tailwind, ColorScheme::Dark),
+        ),
+        (
+            "shadow-card",
+            SHADOW_CARD.to_owned(),
+            640.0,
+            388.0,
+            TAILWIND,
+        ),
+        (
+            "inset-shadows",
+            INSET_SHADOWS.to_owned(),
+            640.0,
+            256.0,
+            TAILWIND,
         ),
     ]
 }
