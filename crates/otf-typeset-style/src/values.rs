@@ -121,6 +121,13 @@ impl Color {
         )))
     }
 
+    /// Opaque white.
+    pub fn white() -> Self {
+        Self::Ink(Ink::Rgb(otf_2d_engine_draw::Color::from_rgba_f32(
+            1.0, 1.0, 1.0, 1.0,
+        )))
+    }
+
     /// Whether it paints nothing: an RGB colour with no alpha.
     pub fn is_transparent(&self) -> bool {
         matches!(self, Self::Ink(Ink::Rgb(color)) if color.a <= 0.0)
@@ -138,6 +145,36 @@ impl Color {
             Self::Inherit => Err("an opacity on \"inherit\"".into()),
         }
     }
+
+    /// The colour with its alpha replaced, as `oklab(from C l a b / A)`
+    /// gives. `currentcolor` is taken as opaque.
+    pub(crate) fn at_alpha(self, alpha: f32) -> Result<Self, String> {
+        match self {
+            Self::Ink(Ink::Rgb(c)) if c.a > 0.0 => {
+                Ok(Self::Ink(Ink::Rgb(c.with_alpha_multiplied(alpha / c.a))))
+            }
+            Self::Ink(Ink::Rgb(_)) => Self::black().with_alpha(alpha),
+            Self::CurrentColor(_) => Ok(Self::CurrentColor(alpha)),
+            other => other.with_alpha(alpha),
+        }
+    }
+}
+
+/// One shadow of a `box-shadow` list (CSS Backgrounds 3 §6.1).
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoxShadow {
+    /// How far right it is moved.
+    pub x: Length,
+    /// How far down it is moved.
+    pub y: Length,
+    /// The blur radius: twice the Gaussian's standard deviation.
+    pub blur: Length,
+    /// How far its shape grows on every side.
+    pub spread: Length,
+    /// Its colour; `currentcolor` when none is given.
+    pub color: Color,
+    /// Whether it falls inside the box.
+    pub inset: bool,
 }
 
 /// `display`.
@@ -1224,9 +1261,98 @@ pub(crate) fn color(text: &str) -> Result<Color, String> {
         };
         return color(&base)?.with_alpha(share.clamp(0.0, 1.0));
     }
+    // The one relative colour Tailwind writes, for `shadow-md/50`.
+    if let Some((name, args)) = function(text)
+        && name == "oklab"
+        && let Some(relative) = args.trim().strip_prefix("from ")
+    {
+        let Some((base, alpha)) = relative.rsplit_once(" l a b / ") else {
+            return Err(format!("\"{text}\" is not a colour Typeset derives"));
+        };
+        return color(base)?.at_alpha(number_or_percent(alpha)?.clamp(0.0, 1.0));
+    }
     parse_color(text)
         .map(Color::Ink)
         .map_err(|e| format!("\"{text}\" is not a colour ({e})"))
+}
+
+/// `box-shadow` as written: every shadow of the list, or none.
+pub(crate) fn shadow_list(text: &str) -> Result<Vec<BoxShadow>, String> {
+    if text.trim().eq_ignore_ascii_case("none") {
+        return Ok(Vec::new());
+    }
+    let list: Vec<BoxShadow> = commas(text)
+        .into_iter()
+        .map(shadow)
+        .collect::<Result<_, _>>()?;
+    if list.is_empty() {
+        return Err("a shadow list is empty".into());
+    }
+    Ok(list)
+}
+
+/// `box-shadow`, without the shadows that paint nothing.
+pub(crate) fn box_shadow(text: &str) -> Result<Vec<BoxShadow>, String> {
+    shadow_list(text).map(visible_shadows)
+}
+
+/// Drops fully transparent shadows: Tailwind's placeholder is `0 0 #0000`.
+pub(crate) fn visible_shadows(mut list: Vec<BoxShadow>) -> Vec<BoxShadow> {
+    list.retain(|s| {
+        !s.color.is_transparent() && !matches!(s.color, Color::CurrentColor(a) if a <= 0.0)
+    });
+    list
+}
+
+/// `<color>? && [<length>{2} <length [0,∞]>? <length>?] && inset?`.
+fn shadow(text: &str) -> Result<BoxShadow, String> {
+    let fail = |why: &str| format!("shadow \"{text}\": {why}");
+    let mut lengths: Vec<Length> = Vec::new();
+    let mut ended = false;
+    let (mut ink, mut inset) = (None, false);
+    for word in words(text) {
+        if let Ok(value) = length(word) {
+            if ended || lengths.len() == 4 {
+                return Err(fail("it takes 2 to 4 lengths, side by side"));
+            }
+            if matches!(value, Length::Percent(_)) {
+                return Err(fail("a shadow takes lengths, not percentages"));
+            }
+            lengths.push(value);
+            continue;
+        }
+        ended = !lengths.is_empty();
+        if word.eq_ignore_ascii_case("inset") {
+            if inset {
+                return Err(fail("`inset` is there twice"));
+            }
+            inset = true;
+        } else if ink.is_none() {
+            ink = Some(match color(word).map_err(|why| fail(&why))? {
+                c @ (Color::Ink(Ink::Rgb(_)) | Color::CurrentColor(_)) => c,
+                _ => return Err(fail(&format!("it cannot be painted in \"{word}\""))),
+            });
+        } else {
+            return Err(fail("it has two colours"));
+        }
+    }
+    let (x, y, blur, spread) = match lengths.as_slice() {
+        [x, y] => (*x, *y, Length::ZERO, Length::ZERO),
+        [x, y, blur] => (*x, *y, *blur, Length::ZERO),
+        [x, y, blur, spread] => (*x, *y, *blur, *spread),
+        _ => return Err(fail("it needs two lengths or more")),
+    };
+    if blur.is_negative() {
+        return Err(fail("a blur must not be negative"));
+    }
+    Ok(BoxShadow {
+        x,
+        y,
+        blur,
+        spread,
+        color: ink.unwrap_or(Color::CurrentColor(1.0)),
+        inset,
+    })
 }
 
 /// A font family list, names unquoted.
@@ -1895,6 +2021,64 @@ pub(crate) const BREAK_INSIDE: &[(&str, BreakInside)] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn box_shadows() {
+        let list = box_shadow("0 4px 6px -1px rgb(0 0 0 / 0.1), inset 1rem 2px red").unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(
+            (list[0].x, list[0].y, list[0].blur, list[0].spread),
+            (
+                Length::ZERO,
+                Length::Px(4.0),
+                Length::Px(6.0),
+                Length::Px(-1.0)
+            )
+        );
+        assert!(!list[0].inset && list[1].inset);
+        assert_eq!(list[1].x, Length::Px(16.0));
+        // Colour and `inset` go on either side of the lengths.
+        assert_eq!(
+            box_shadow("red 1px 2px 3px inset").unwrap(),
+            box_shadow("inset 1px 2px 3px 0 red").unwrap()
+        );
+        assert_eq!(
+            box_shadow("1px 2px").unwrap()[0].color,
+            Color::CurrentColor(1.0)
+        );
+        assert_eq!(box_shadow("none").unwrap(), []);
+        // Transparent ones paint nothing, and go.
+        assert_eq!(box_shadow("0 0 #0000, 0 0 5px transparent").unwrap(), []);
+        for bad in [
+            "",
+            "1px",
+            "red",
+            "1px 2px -3px",
+            "1px 2px 3px 4px 5px",
+            "1px red 2px",
+            "1px 2px red blue",
+            "inset 1px 2px inset",
+            "10% 2px",
+            "1px 2px inherit",
+            "1px 2px none",
+            "1px 2px 3px var(--x)",
+        ] {
+            assert!(box_shadow(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn relative_alpha() {
+        assert_eq!(
+            color("oklab(from rgb(0 0 0 / 0.1) l a b / 30%)").unwrap(),
+            Color::black().with_alpha(0.3).unwrap()
+        );
+        assert_eq!(
+            color("oklab(from currentcolor l a b / 0.5)").unwrap(),
+            Color::CurrentColor(0.5)
+        );
+        assert!(color("oklab(from red l b a / 0.5)").is_err());
+    }
 
     #[test]
     fn lengths_and_units() {

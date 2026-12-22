@@ -234,10 +234,10 @@ pub(crate) fn json_string(out: &mut String, text: &str) {
 /// use otf_typeset_tree::Tree;
 ///
 /// let tree = Tree::from_json(br##"{"type": "div", "className": "p-4 float-left",
-///     "children": [{"type": "p", "className": "hover:underline shadow-md"}]}"##)?;
+///     "children": [{"type": "p", "className": "hover:underline blur-md"}]}"##)?;
 /// let found = validate(&tree, &Resources::new(), PageOptions::new(PageSize::A4));
 /// let subjects: Vec<_> = found.iter().filter_map(|d| d.subject.as_deref()).collect();
-/// assert_eq!(subjects, ["float-left", "hover:underline", "shadow-md"]);
+/// assert_eq!(subjects, ["float-left", "hover:underline", "blur-md"]);
 /// assert_eq!(found[2].path.as_deref(), Some("div > p[1]"));
 /// assert!(found.iter().all(|d| d.hint.is_some()));
 /// # }

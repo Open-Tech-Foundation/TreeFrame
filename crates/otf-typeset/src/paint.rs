@@ -17,7 +17,7 @@ use otf_2d_engine_geom::{
     Affine, Path, PathBuilder, PathEl, Point, Rect as GeomRect, RectRadii, Vec2,
 };
 use otf_2d_engine_scene::{
-    Cap, ColorStop, Dash, EncodeError, Extend, FillRule, FontIdentity, FontRef, Glyph,
+    BoxShadow, Cap, ColorStop, Dash, EncodeError, Extend, FillRule, FontIdentity, FontRef, Glyph,
     GlyphOptions, ImageRef, Join, Paint, PaintColor, Sampling, Scene, SceneBuilder, SceneUnit,
     StrokeStyle,
 };
@@ -627,6 +627,8 @@ impl Painter<'_, '_> {
         frag: &Fragment,
         outer: Affine,
     ) -> Result<(), Error> {
+        let cut = [false, frag.cut_before, false, frag.cut_after];
+        self.shadows(style, false, x, y, w, h, r, cut, outer)?;
         if w <= 0.0 || h <= 0.0 {
             return Ok(());
         }
@@ -648,7 +650,204 @@ impl Painter<'_, '_> {
             (h - b.top - b.bottom).max(0.0),
             &area,
             outer,
+        )?;
+        let (_, b) = sliced(frag, style, w, h);
+        self.inset_shadows(style, x, y, w, h, r, &b, outer)
+    }
+
+    /// The box's inset shadows, inside its padding box: over its
+    /// background, under its borders. A piece of a cut box has its own all
+    /// round, as in Chrome.
+    #[allow(clippy::too_many_arguments)]
+    fn inset_shadows(
+        &mut self,
+        style: &ComputedStyle,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        r: [f32; 4],
+        b: &Sides,
+        outer: Affine,
+    ) -> Result<(), Error> {
+        self.shadows(
+            style,
+            true,
+            x + b.left,
+            y + b.top,
+            (w - b.left - b.right).max(0.0),
+            (h - b.top - b.bottom).max(0.0),
+            inset_radii(r, b),
+            [false; 4],
+            outer,
         )
+    }
+
+    /// The box's outer or its inset shadows (CSS Backgrounds 3 §6.1), the
+    /// first of the list on top, around the box (`x`, `y`, `w`, `h`) with
+    /// corners `r`. An outer shadow stops at an edge a line or page break
+    /// cut (`cut`: left, top, right, bottom), as if the whole box's shadow
+    /// were sliced with it.
+    #[allow(clippy::too_many_arguments)]
+    fn shadows(
+        &mut self,
+        style: &ComputedStyle,
+        inset: bool,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        r: [f32; 4],
+        cut: [bool; 4],
+        outer: Affine,
+    ) -> Result<(), Error> {
+        let opaque = matches!(ink(&style.background_color, &style.color), Some(c) if c.a >= 1.0);
+        for s in style.box_shadow.iter().rev().filter(|s| s.inset == inset) {
+            let Some(color) = ink(&s.color, &style.color).filter(|c| c.a > 0.0) else {
+                continue;
+            };
+            let [dx, dy, blur, spread] =
+                [s.x, s.y, s.blur, s.spread].map(|v| f64::from(px(v, 0.0)));
+            if dx == 0.0 && dy == 0.0 && blur == 0.0 && spread == 0.0 {
+                continue;
+            }
+            // Further than the shadow shows from the box.
+            let reach = 2.0 * blur + spread.abs() + dx.abs().max(dy.abs()) + 2.0;
+            let [x0, y0] = [x, y].map(f64::from);
+            let (x1, y1) = (f64::from(x + w), f64::from(y + h));
+            let grow = |cut: bool| if cut { reach } else { 0.0 };
+            let [left, top, right, bottom] = cut;
+            let rect = GeomRect::new(
+                x0 - grow(left),
+                y0 - grow(top),
+                x1 + grow(right),
+                y1 + grow(bottom),
+            );
+            let [tl, tr, br, bl] = r.map(f64::from);
+            let shadow = BoxShadow {
+                rect,
+                radii: RectRadii::new(tl, tr, br, bl),
+                offset: Vec2::new(dx, dy),
+                blur,
+                spread,
+                inset,
+            };
+            let sliced = cut.contains(&true);
+            if sliced {
+                let far = |cut: bool| if cut { 0.0 } else { 2.0 * reach };
+                let mut b = PathBuilder::new();
+                b.rect(GeomRect::new(
+                    x0 - far(left),
+                    y0 - far(top),
+                    x1 + far(right),
+                    y1 + far(bottom),
+                ));
+                self.sb
+                    .push_layer(BlendMode::SrcOver, 1.0, outer, Some(&b.build()))
+                    .map_err(encode)?;
+            }
+            if blur > 0.0 {
+                self.sb
+                    .box_shadow(&shadow, outer, PaintColor::from(color))
+                    .map_err(encode)?;
+            } else {
+                self.hard_shadow(&shadow, reach, opaque, color, outer)?;
+            }
+            if sliced {
+                self.sb.pop_layer().map_err(encode)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// A shadow with no blur, such as a ring, as a filled path: sharp at
+    /// any scale in PDF and SVG, where a blurred one is an image or a
+    /// filter. `opaque` is whether the box paints over its own area, which
+    /// then hides the seam between the two.
+    fn hard_shadow(
+        &mut self,
+        shadow: &BoxShadow,
+        reach: f64,
+        opaque: bool,
+        color: EngineColor,
+        outer: Affine,
+    ) -> Result<(), Error> {
+        let path = |(rect, radii): (GeomRect, RectRadii)| {
+            let mut b = PathBuilder::new();
+            b.rounded_rect(rect, radii);
+            b.build()
+        };
+        let around = |rect: GeomRect| {
+            let mut b = PathBuilder::new();
+            b.rect(GeomRect::new(
+                rect.x0 - reach,
+                rect.y0 - reach,
+                rect.x1 + reach,
+                rect.y1 + reach,
+            ));
+            b.build()
+        };
+        let (rect, radii) = shadow.box_shape();
+        let shape = shadow.shadow_shape();
+        let centered = shadow.offset == Vec2::new(0.0, 0.0);
+        let paint = solid(color);
+        let fill = |this: &mut Self, area: &Path| {
+            this.sb
+                .fill(FillRule::NonZero, outer, &paint, area)
+                .map_err(encode)
+        };
+        if shadow.inset {
+            // The box less the hole its shadow falls around.
+            let Some(hole) = shape else {
+                return fill(self, &path((rect, radii)));
+            };
+            if centered {
+                if shadow.spread < 0.0 {
+                    return Ok(());
+                }
+                return fill(self, &ring(&[path((rect, radii)), path(hole)]));
+            }
+            self.sb
+                .push_layer(BlendMode::SrcOver, 1.0, outer, Some(&path((rect, radii))))
+                .map_err(encode)?;
+            fill(self, &ring(&[around(rect), path(hole)]))?;
+            return self.sb.pop_layer().map_err(encode);
+        }
+        let Some(shape) = shape else { return Ok(()) };
+        // The part under the box is not drawn, or, under an opaque one,
+        // only its outermost pixel.
+        let tuck = if opaque && rect.width() > 2.0 && rect.height() > 2.0 {
+            1.0
+        } else {
+            0.0
+        };
+        let less = |r: f64| (r - tuck).max(0.0);
+        let hidden = path((
+            GeomRect::new(
+                rect.x0 + tuck,
+                rect.y0 + tuck,
+                rect.x1 - tuck,
+                rect.y1 - tuck,
+            ),
+            RectRadii::new(
+                less(radii.top_left),
+                less(radii.top_right),
+                less(radii.bottom_right),
+                less(radii.bottom_left),
+            ),
+        ));
+        if centered {
+            if shadow.spread < 0.0 {
+                return Ok(());
+            }
+            return fill(self, &ring(&[path(shape), hidden]));
+        }
+        let visible = ring(&[around(rect), hidden]);
+        self.sb
+            .push_layer(BlendMode::SrcOver, 1.0, outer, Some(&visible))
+            .map_err(encode)?;
+        fill(self, &path(shape))?;
+        self.sb.pop_layer().map_err(encode)
     }
 
     /// Fills `area` with `style`'s gradient, laid over the gradient box at
@@ -1514,6 +1713,8 @@ impl Painter<'_, '_> {
                 if piece.right { br } else { 0.0 },
                 if piece.left { bl } else { 0.0 },
             ];
+            let cut = [!piece.left, false, !piece.right, false];
+            self.shadows(&style, false, x, y, w, h, r, cut, outer)?;
             let area = rounded(x, y, w, h, r);
             if let Some(color) = ink(&style.background_color, &style.color)
                 && color.a > 0.0
@@ -1528,6 +1729,7 @@ impl Painter<'_, '_> {
                 right: if piece.right { b.border.right } else { 0.0 },
                 ..b.border
             };
+            self.inset_shadows(&style, x, y, w, h, r, &sides, outer)?;
             self.borders(&style, x, y, w, h, r, &sides, outer)?;
         }
         Ok(())

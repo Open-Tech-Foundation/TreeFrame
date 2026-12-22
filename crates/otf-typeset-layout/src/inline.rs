@@ -695,6 +695,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let s = self.style(style);
         let bord = border(s);
         !s.background_color.is_transparent()
+            || !s.box_shadow.is_empty()
             || !matches!(s.background_image, otf_typeset_style::BackgroundImage::None)
             || bord.horizontal() + bord.vertical() > 0.0
     }

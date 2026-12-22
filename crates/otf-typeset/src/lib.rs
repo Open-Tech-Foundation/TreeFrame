@@ -25,7 +25,7 @@
 //! ```
 //!
 //! Text, boxes, flexbox, grid, tables, positioning, images, inline SVG,
-//! borders, rounded corners, gradients, opacity and transforms are drawn;
+//! borders, rounded corners, shadows, gradients, opacity and transforms are drawn;
 //! documents break into pages between lines, blocks and table rows, with
 //! repeating `fixed` boxes and table headers and page numbers. What is not
 //! supported is an `ERR_TYPESET_UNSUPPORTED` error, never dropped.

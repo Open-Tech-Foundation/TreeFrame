@@ -42,6 +42,9 @@ pub(crate) enum Deferred {
     BorderSpacing,
     /// `scale: var(--tw-scale-x) var(--tw-scale-y)`.
     Scale,
+    /// `box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow),
+    /// var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)`.
+    BoxShadow,
 }
 
 /// What a utility does to an element.
@@ -80,6 +83,42 @@ pub(crate) enum Effect {
     ScaleX(f32),
     /// `--tw-scale-y`.
     ScaleY(f32),
+    /// `--tw-shadow` or `--tw-inset-shadow`, and its `-alpha` when the
+    /// class has an opacity (`shadow-md/50`), already in the colours here.
+    Shadow(ShadowKind, Vec<BoxShadow>, Option<f32>),
+    /// `--tw-shadow-color` or `--tw-inset-shadow-color`; `None` unsets it
+    /// (`shadow-initial`).
+    ShadowColor(ShadowKind, Option<Color>),
+    /// `--tw-ring-shadow`, by its width in px.
+    Ring(f32),
+    /// `--tw-ring-inset`.
+    RingInset,
+    /// `--tw-ring-offset-width` and `--tw-ring-offset-shadow`, in px.
+    RingOffset(f32),
+    /// `--tw-inset-ring-shadow`, by its width in px.
+    InsetRing(f32),
+    /// `--tw-ring-color` and the like.
+    RingColor(RingKind, Color),
+}
+
+/// The two shadows Tailwind keeps apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ShadowKind {
+    /// `shadow-*`.
+    Outer,
+    /// `inset-shadow-*`.
+    Inset,
+}
+
+/// A ring colour's variable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RingKind {
+    /// `ring-*`.
+    Ring,
+    /// `ring-offset-*`.
+    Offset,
+    /// `inset-ring-*`.
+    Inset,
 }
 
 /// Which gradient function `background-image` calls.

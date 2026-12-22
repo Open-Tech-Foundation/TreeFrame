@@ -38,15 +38,17 @@ const fn property(patterns: &'static [&'static str], hint: &'static str) -> Gap 
 
 const FLOATS: &str = "Floats are not supported: lay things side by side with `flex` \
                       (`flex justify-between`, or `ml-auto` on the item to push it right).";
-const SHADOWS: &str = "Shadows are not supported yet (2D-Engine has no blur): use a border, \
-                       such as `border border-slate-200`.";
+const SHADOWS: &str = "Only boxes have shadows: use `shadow-*`, or the `boxShadow` style property, \
+                       on the box.";
+const SHADOW_INHERIT: &str = "Name the colour on this element, such as `shadow-sky-500/50` or \
+                              `ring-sky-500`.";
 const FILTERS: &str = "Filters are not supported: use the colour you want directly.";
 const STATIC: &str = "Pages are static: remove it.";
 const NO_EFFECT: &str = "It has no effect on a page: remove it.";
 const PLACEMENT: &str = "Grid items fill the cells in source order: put the children in the order \
                          they should appear, with `col-span-*` and `row-span-*` to span.";
-const RINGS: &str = "Use a border: `border-2 border-sky-500`, or `outline`-like with a wrapping \
-                     `div` and padding.";
+const OUTLINES: &str = "Use a ring, which takes no room either: `ring-2 ring-sky-500`, or a \
+                        `boxShadow` of `0 0 0 2px` in the style object.";
 const LISTS: &str = "Markers hang outside the item: use `list-disc`, `list-decimal` or `list-none` \
                      with `pl-*` on the list, or the `listStyleType` style property for letters \
                      and roman numerals.";
@@ -61,16 +63,16 @@ const BACKGROUND_IMAGES: &str = "Background images are not supported: put an `im
 pub const GAPS: &[Gap] = &[
     // Classes.
     class(&["float-*", "clear-*"], FLOATS),
+    class(&["drop-shadow", "drop-shadow-*", "text-shadow-*"], SHADOWS),
     class(
         &[
-            "shadow",
-            "shadow-*",
-            "inset-shadow-*",
-            "drop-shadow",
-            "drop-shadow-*",
-            "text-shadow-*",
+            "shadow-inherit",
+            "inset-shadow-inherit",
+            "ring-inherit",
+            "inset-ring-inherit",
+            "ring-offset-inherit",
         ],
-        SHADOWS,
+        SHADOW_INHERIT,
     ),
     class(
         &[
@@ -180,17 +182,7 @@ pub const GAPS: &[Gap] = &[
         &["aspect-*"],
         "Give the box both a width and a height (`w-*` and `h-*`).",
     ),
-    class(
-        &[
-            "ring",
-            "ring-*",
-            "inset-ring",
-            "inset-ring-*",
-            "outline",
-            "outline-*",
-        ],
-        RINGS,
-    ),
+    class(&["outline", "outline-*"], OUTLINES),
     class(
         &["bg-conic", "bg-conic-*", "-bg-conic-*"],
         "Use `bg-radial` or `bg-linear-to-*`.",
@@ -472,7 +464,7 @@ pub const GAPS: &[Gap] = &[
     ),
     // `style` properties, by CSS name.
     property(&["float", "clear"], FLOATS),
-    property(&["box-shadow", "text-shadow"], SHADOWS),
+    property(&["text-shadow"], SHADOWS),
     property(
         &["filter", "backdrop-filter", "-webkit-backdrop-filter"],
         FILTERS,
@@ -513,7 +505,7 @@ pub const GAPS: &[Gap] = &[
         "Put the children in the order they should appear.",
     ),
     property(&["aspect-ratio"], "Give the box both a width and a height."),
-    property(&["outline*"], RINGS),
+    property(&["outline*"], OUTLINES),
     property(
         &["columns", "column-*"],
         "Use `display: grid` with `gridTemplateColumns`.",

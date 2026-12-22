@@ -360,6 +360,7 @@ properties! {
     Scale { field: scale, ty: Scale, css: "scale", initial: Scale { x: 1.0, y: 1.0 }, inherited: false, parse: scale },
     BorderCollapse { field: border_collapse, ty: BorderCollapse, css: "border-collapse", initial: BorderCollapse::Separate, inherited: true, parse: keyword_of(BORDER_COLLAPSE, "border-collapse") },
     TableLayout { field: table_layout, ty: TableLayout, css: "table-layout", initial: TableLayout::Auto, inherited: false, parse: keyword_of(TABLE_LAYOUT, "table-layout") },
+    BoxShadow { field: box_shadow, ty: Vec<BoxShadow>, css: "box-shadow", initial: Vec::new(), inherited: false, parse: values::box_shadow },
     BorderSpacing { field: border_spacing, ty: BorderSpacing, css: "border-spacing", initial: BorderSpacing { x: Length::ZERO, y: Length::ZERO }, inherited: true, parse: values::border_spacing },
     Translate { field: translate, ty: Translate, css: "translate", initial: Translate { x: Length::ZERO, y: Length::ZERO }, inherited: false, parse: translate },
     MixBlendMode { field: mix_blend_mode, ty: BlendMode, css: "mix-blend-mode", initial: BlendMode::Normal, inherited: false, parse: keyword_of(BLEND_MODE, "mix-blend-mode") },

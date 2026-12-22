@@ -43,7 +43,7 @@ let options = ImageOptions::new((1200.0, 630.0)).base(Base::Tailwind);
 Text, block and inline boxes, flexbox, grid, tables, `relative`,
 `absolute` and `fixed` positioning, images with `object-fit`, inline SVG,
 borders (solid, dashed, dotted, double), rounded corners, linear
-gradients, opacity and transforms are drawn. `render_pdf` breaks the tree
+gradients, shadows, opacity and transforms are drawn. `render_pdf` breaks the tree
 into as many pages as it needs and writes a PDF, with links, bookmarks from
 headings, title, author and language; `render_image` writes PNG, JPEG,
 WebP or AVIF, or raw RGBA; `render_svg` writes an SVG 1.1 document, text as

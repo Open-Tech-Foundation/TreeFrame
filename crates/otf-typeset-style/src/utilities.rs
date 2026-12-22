@@ -17,7 +17,8 @@ use crate::theme::Theme;
 use crate::values::{self, *};
 
 pub(crate) use crate::effects::{
-    Deferred, Effect, GradientKind, Side, Stop, Target, border_style, border_width,
+    Deferred, Effect, GradientKind, RingKind, ShadowKind, Side, Stop, Target, border_style,
+    border_width,
 };
 
 /// A variant Typeset supports.
@@ -239,7 +240,12 @@ fn value_of(text: &str) -> Option<Value> {
 pub(crate) const ROOTS: &[&str] = &[
     "inset-x",
     "inset-y",
+    "inset-shadow",
+    "inset-ring",
     "inset",
+    "shadow",
+    "ring-offset",
+    "ring",
     "top",
     "right",
     "bottom",
@@ -536,6 +542,12 @@ impl Class<'_> {
         let Some(modifier) = modifier else {
             return Ok(Some(color));
         };
+        let alpha = self.alpha(modifier)?;
+        Ok(Some(self.parse(color.with_alpha(alpha))?))
+    }
+
+    /// An opacity modifier: `/50`, `/[0.35]`.
+    fn alpha(&self, modifier: &Value) -> Result<f32, Error> {
         let alpha = match modifier {
             Value::Named(n) => match values::number(n) {
                 Some(n) if n >= 0.0 && !n.is_nan() => n / 100.0,
@@ -544,7 +556,23 @@ impl Class<'_> {
             Value::Arbitrary(text) => self.parse(values::number_or_percent(text))?,
             Value::None => return Err(self.unsupported()),
         };
-        Ok(Some(self.parse(color.with_alpha(alpha.clamp(0.0, 1.0)))?))
+        Ok(alpha.clamp(0.0, 1.0))
+    }
+
+    /// A shadow's or ring's colour. `inherit` would be the parent's
+    /// `--tw-*-color`, not its shadow's colour, and Typeset keeps no such
+    /// variables.
+    fn shadow_color(
+        &self,
+        value: &Value,
+        modifier: Option<&Value>,
+    ) -> Result<Option<Color>, Error> {
+        match self.color(value, modifier)? {
+            Some(Color::Inherit) => Err(self.unsupported()),
+            // A print ink has no alpha to mix.
+            Some(color) => Ok(Some(self.parse(color.with_alpha(1.0))?)),
+            None => Ok(None),
+        }
     }
 }
 
@@ -1890,6 +1918,138 @@ fn functional(parts: &Parts<'_>, class: &Class<'_>) -> Result<Option<Effects>, E
             };
             one(ZIndex(z), &["z-index"], 1)?
         }
+        // Each sets a variable of the one `box-shadow` Tailwind composes.
+        "shadow" | "inset-shadow" => {
+            if neg {
+                return Ok(None);
+            }
+            let (kind, namespace, initial) = match root {
+                "shadow" => (ShadowKind::Outer, "shadow", "--tw-shadow"),
+                _ => (ShadowKind::Inset, "inset-shadow", "--tw-inset-shadow"),
+            };
+            let color_property = format!("{initial}-color");
+            let of_color = |color| {
+                (
+                    vec![(Target::Element, Effect::ShadowColor(kind, color))],
+                    sort(&[&color_property], 1),
+                )
+            };
+            let list = match value {
+                Value::Named(n) if n == "none" && modifier.is_none() => Some(Vec::new()),
+                Value::Named(n) if n == "none" => return Ok(None),
+                Value::Named(n) if n == "initial" && modifier.is_none() => {
+                    return Ok(Some(of_color(None)));
+                }
+                // Tailwind's bare `shadow` and `shadow-inner`, unless the
+                // theme sets them.
+                Value::None if kind == ShadowKind::Outer => Some(class.parse(
+                    values::shadow_list(class.theme.get("--shadow").unwrap_or(
+                        "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+                    )),
+                )?),
+                Value::None => return Ok(None),
+                Value::Named(n) => match class.theme.lookup(namespace, n) {
+                    Some(text) => Some(class.parse(values::shadow_list(text))?),
+                    None if n == "inner" && kind == ShadowKind::Outer => Some(
+                        class.parse(values::shadow_list("inset 0 2px 4px 0 rgb(0 0 0 / 0.05)"))?,
+                    ),
+                    None => None,
+                },
+                Value::Arbitrary(text) if values::color(text).is_ok() => None,
+                Value::Arbitrary(text) => {
+                    let mut list = class.parse(values::shadow_list(text))?;
+                    // `inset-shadow-[…]` writes the `inset` itself.
+                    if kind == ShadowKind::Inset {
+                        if list.iter().any(|s| s.inset) {
+                            return Err(class.invalid("`inset` is there already".into()));
+                        }
+                        list.iter_mut().for_each(|s| s.inset = true);
+                    }
+                    Some(list)
+                }
+            };
+            let Some(mut list) = list else {
+                let Some(color) = class.shadow_color(value, modifier)? else {
+                    return Ok(None);
+                };
+                return Ok(Some(of_color(Some(color))));
+            };
+            let alpha = modifier.map(|m| class.alpha(m)).transpose()?;
+            if let Some(alpha) = alpha {
+                for shadow in &mut list {
+                    shadow.color = class.parse(shadow.color.clone().at_alpha(alpha))?;
+                }
+            }
+            (
+                vec![
+                    (Target::Element, Effect::Shadow(kind, list, alpha)),
+                    (Target::Element, Effect::Deferred(Deferred::BoxShadow)),
+                ],
+                sort(
+                    &["box-shadow", initial],
+                    if alpha.is_some() { 3 } else { 2 },
+                ),
+            )
+        }
+        "ring" | "inset-ring" | "ring-offset" => {
+            if neg {
+                return Ok(None);
+            }
+            let kind = match root {
+                "ring" => RingKind::Ring,
+                "inset-ring" => RingKind::Inset,
+                _ => RingKind::Offset,
+            };
+            let width = match value {
+                _ if modifier.is_some() => None,
+                Value::None if kind == RingKind::Offset => return Ok(None),
+                Value::None => Some(1.0),
+                Value::Named(n) if n == "inset" && kind == RingKind::Ring => {
+                    return Ok(Some((
+                        vec![(Target::Element, Effect::RingInset)],
+                        sort(&["--tw-ring-inset"], 1),
+                    )));
+                }
+                Value::Named(n) => whole(n).map(|n| n as f32),
+                Value::Arbitrary(text) => match values::length(text) {
+                    Ok(Length::Px(px)) => Some(px),
+                    Ok(_) => {
+                        return Err(class.invalid("a ring's width is in px or rem".into()));
+                    }
+                    Err(_) => None,
+                },
+            };
+            let Some(width) = width else {
+                let Some(color) = class.shadow_color(value, modifier)? else {
+                    return Ok(None);
+                };
+                let property = match kind {
+                    RingKind::Ring => "--tw-ring-color",
+                    RingKind::Inset => "--tw-inset-ring-color",
+                    RingKind::Offset => "--tw-ring-offset-color",
+                };
+                return Ok(Some((
+                    vec![(Target::Element, Effect::RingColor(kind, color))],
+                    sort(&[property], 1),
+                )));
+            };
+            let deferred = (Target::Element, Effect::Deferred(Deferred::BoxShadow));
+            match kind {
+                RingKind::Ring => (
+                    vec![(Target::Element, Effect::Ring(width)), deferred],
+                    sort(&["box-shadow", "--tw-ring-shadow"], 2),
+                ),
+                RingKind::Inset => (
+                    vec![(Target::Element, Effect::InsetRing(width)), deferred],
+                    sort(&["box-shadow", "--tw-inset-ring-shadow"], 2),
+                ),
+                // Only sets the variables: a ring draws them.
+                RingKind::Offset => (
+                    vec![(Target::Element, Effect::RingOffset(width))],
+                    sort(&["--tw-ring-offset-width", "--tw-ring-offset-shadow"], 2),
+                ),
+            }
+        }
         "opacity" => {
             if neg || modifier.is_some() {
                 return Ok(None);
@@ -2130,15 +2290,15 @@ mod tests {
             "{e}"
         );
         // A variant's hint wins over the utility's.
-        let e = parse("dark:hover:shadow-md", &theme).unwrap_err();
+        let e = parse("dark:hover:text-shadow-md", &theme).unwrap_err();
         assert!(
             e.hint().is_some_and(|h| h.contains("not interactive")),
             "{e}"
         );
-        let e = parse("dark:shadow-md", &theme).unwrap_err();
-        assert!(e.hint().is_some_and(|h| h.contains("Shadows")), "{e}");
-        let e = parse("md:shadow-md", &theme).unwrap_err();
-        assert!(e.hint().is_some_and(|h| h.contains("Shadows")), "{e}");
+        let e = parse("dark:text-shadow-md", &theme).unwrap_err();
+        assert!(e.hint().is_some_and(|h| h.contains("Only boxes")), "{e}");
+        let e = parse("md:text-shadow-md", &theme).unwrap_err();
+        assert!(e.hint().is_some_and(|h| h.contains("Only boxes")), "{e}");
         let e = parse("p-4!", &theme).unwrap_err();
         assert!(e.message().contains("important"), "{e}");
         assert!(e.hint().is_some_and(|h| h.contains("`!`")), "{e}");

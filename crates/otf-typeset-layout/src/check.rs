@@ -191,6 +191,7 @@ fn is_content(text: &str, style: &ComputedStyle) -> bool {
 fn painted(style: &ComputedStyle) -> bool {
     let b = border(style);
     !style.background_color.is_transparent()
+        || !style.box_shadow.is_empty()
         || !matches!(
             style.background_image,
             otf_typeset_style::BackgroundImage::None

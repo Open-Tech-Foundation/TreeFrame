@@ -127,7 +127,8 @@ numbers (decimal, alpha, roman) are text ending a space before the item.
   `from/via/to-*`; `bg-conic` is unsupported), the table `display` values
   (`table`, `table-row`, `table-cell` and the row groups; not
   `table-caption`, `table-column` or `inline-table`),
-  `opacity-*`, `shadow-*`, `rotate-* scale-* translate-*`,
+  `opacity-*`, `shadow-*`, `inset-shadow-*`, `ring-*` (`ring-offset-*`,
+  `ring-inset`), `inset-ring-*`, `rotate-* scale-* translate-*`,
   `mix-blend-*`, `object-contain/cover`.
 - **Print:** `break-before-* break-after-* break-inside-*`.
 
@@ -311,7 +312,7 @@ allows that licence for that crate only, as Fonts does.
 | 2D-Engine | Blend modes beyond source-over (`mix-blend-*`); until then a blend mode other than `normal` is an error | T6 |
 | Fonts | Still open after otf-fonts 0.7, each an `ERR_TYPESET_UNSUPPORTED` until then: **(2)** alignment to the line box, for `align-top` and `align-bottom`; **(5)** a `break-spaces` mode where preserved spaces take room and wrap instead of hanging (`whitespace-break-spaces` lays out as `pre-wrap` meanwhile); **(7)** a language per span, for `lang` on an inline element (a block's `lang` is its paragraphs' language already); spacing at each line's start and end for an inline box broken across lines, for `box-decoration-clone`; and bidi isolation (UAX #9 isolates), for `dir` on an inline element. Also, from Typeset's side: an absolutely positioned box with neither `left` nor `right` takes its static position from the left even in `rtl`; `align-text-top` and `align-text-bottom` on inline text (they work on images and inline blocks), and `word-break` is the paragraph's, as `layout_spans` takes one per layout | T5 |
 | 2D-Engine | **`otf-2d-engine-svg`:** a scene-to-SVG writer, the vector counterpart of `otf-pdf-write`. *Done:* on crates.io at 0.3.0 | T3b |
-| 2D-Engine | Blurred shadows (T6.4) for `shadow-*`; until then `shadow-*` is an error | T3 |
+| 2D-Engine | Blurred shadows for `shadow-*`. *Done:* 2D-Engine 0.4.0 draws them (D-99), and otf-pdf 0.5.0 writes them | T3 |
 | PDF | Write blend modes (`/BM`) and transparency-group flags (`/I`, `/K`); jumps to positions inside a page | T5 |
 | PDF | A release on 2D-Engine 0.3 and otf-fonts 0.7. *Done:* otf-pdf 0.4.0, and 0.5.0 on 2D-Engine 0.4, one copy of each with Typeset's | T5 |
 

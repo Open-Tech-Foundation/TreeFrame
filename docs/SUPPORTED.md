@@ -92,6 +92,7 @@ The `color_scheme` option is `Light` (default) or `Dark`, as CSS's `prefers-colo
 | `border-top-width` | `borderTopWidth` | no |
 | `bottom` | `bottom` | no |
 | `box-decoration-break` | `boxDecorationBreak` | no |
+| `box-shadow` | `boxShadow` | no |
 | `box-sizing` | `boxSizing` | no |
 | `break-after` | `breakAfter` | no |
 | `break-before` | `breakBefore` | no |
@@ -375,8 +376,13 @@ Also: `break-all`, `break-keep`, `break-normal`, `break-words`, `capitalize`, `i
 
 | Class | Values |
 |---|---|
+| `inset-ring-*` | `inset-ring` alone; whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `inset-shadow-*` | theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`); `initial`, `none`, `sm`, `xs`, `2xs` |
 | `mix-blend-*` | `normal`, `screen` |
 | `opacity-*` | whole numbers; arbitrary values (`[…]`) |
+| `ring-*` | `ring` alone; whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`); `inset` |
+| `ring-offset-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `shadow-*` | `shadow` alone; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`); `initial`, `inner`, `lg`, `md`, `none`, `sm`, `xl`, `xs`, `2xl`, `2xs` |
 
 ### Transforms
 
@@ -436,7 +442,8 @@ Each refusal carries the hint below. `*` stands for any text.
 | Refused | Instead |
 |---|---|
 | `float-*`, `clear-*` | Floats are not supported: lay things side by side with `flex` (`flex justify-between`, or `ml-auto` on the item to push it right). |
-| `shadow`, `shadow-*`, `inset-shadow-*`, `drop-shadow`, `drop-shadow-*`, `text-shadow-*` | Shadows are not supported yet (2D-Engine has no blur): use a border, such as `border border-slate-200`. |
+| `drop-shadow`, `drop-shadow-*`, `text-shadow-*` | Only boxes have shadows: use `shadow-*`, or the `boxShadow` style property, on the box. |
+| `shadow-inherit`, `inset-shadow-inherit`, `ring-inherit`, `inset-ring-inherit`, `ring-offset-inherit` | Name the colour on this element, such as `shadow-sky-500/50` or `ring-sky-500`. |
 | `blur`, `blur-*`, `backdrop-*`, `filter`, `filter-*`, `brightness-*`, `contrast-*`, `grayscale`, `grayscale-*`, `hue-rotate-*`, `-hue-rotate-*`, `invert`, `invert-*`, `saturate-*`, `sepia`, `sepia-*` | Filters are not supported: use the colour you want directly. |
 | `inline-flex`, `inline-grid` | Use `flex` or `grid` on a block, or wrap the content in an `inline-block`. |
 | `inline-table`, `table-caption`, `table-column`, `table-column-group` | Use `table` (or the `table` tag) with rows of cells; put a caption in a block above the table. |
@@ -447,7 +454,7 @@ Each refusal carries the hint below. `*` stands for any text.
 | `grid-flow-*`, `col-start-*`, `col-end-*`, `row-start-*`, `row-end-*`, `col-auto`, `row-auto`, `col-[*`, `row-[*`, `auto-cols-*`, `auto-rows-*`, `justify-items-*`, `justify-self-*`, `place-*` | Grid items fill the cells in source order: put the children in the order they should appear, with `col-span-*` and `row-span-*` to span. |
 | `order-*`, `-order-*` | Put the children in the order they should appear. |
 | `aspect-*` | Give the box both a width and a height (`w-*` and `h-*`). |
-| `ring`, `ring-*`, `inset-ring`, `inset-ring-*`, `outline`, `outline-*` | Use a border: `border-2 border-sky-500`, or `outline`-like with a wrapping `div` and padding. |
+| `outline`, `outline-*` | Use a ring, which takes no room either: `ring-2 ring-sky-500`, or a `boxShadow` of `0 0 0 2px` in the style object. |
 | `bg-conic`, `bg-conic-*`, `-bg-conic-*` | Use `bg-radial` or `bg-linear-to-*`. |
 | `bg-linear-0*`, `bg-linear-1*`, `bg-linear-2*`, `bg-linear-3*`, `bg-linear-4*`, `bg-linear-5*`, `bg-linear-6*`, `bg-linear-7*`, `bg-linear-8*`, `bg-linear-9*`, `bg-linear-[*`, `-bg-linear-*` | Use `bg-linear-to-*` with a side or corner, such as `bg-linear-to-br`. |
 | `bg-[url(*`, `bg-[image:*`, `bg-cover`, `bg-contain`, `bg-auto`, `bg-center`, `bg-top*`, `bg-bottom*`, `bg-left*`, `bg-right*`, `bg-repeat*`, `bg-no-repeat`, `bg-fixed`, `bg-local`, `bg-scroll`, `bg-origin-*`, `bg-clip-*`, `bg-size-*`, `bg-position-*` | Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`). |
@@ -493,14 +500,14 @@ Each refusal carries the hint below. `*` stands for any text.
 | Refused | Instead |
 |---|---|
 | `float`, `clear` | Floats are not supported: lay things side by side with `flex` (`flex justify-between`, or `ml-auto` on the item to push it right). |
-| `box-shadow`, `text-shadow` | Shadows are not supported yet (2D-Engine has no blur): use a border, such as `border border-slate-200`. |
+| `text-shadow` | Only boxes have shadows: use `shadow-*`, or the `boxShadow` style property, on the box. |
 | `filter`, `backdrop-filter`, `-webkit-backdrop-filter` | Filters are not supported: use the colour you want directly. |
 | `transition*`, `animation*` | Pages are static: remove it. |
 | `cursor`, `user-select`, `pointer-events`, `touch-action`, `resize`, `scroll-*`, `appearance`, `caret-color`, `accent-color`, `will-change` | It has no effect on a page: remove it. |
 | `grid-column-start`, `grid-column-end`, `grid-row-start`, `grid-row-end`, `grid-area`, `grid-auto-flow`, `grid-template-areas`, `justify-items`, `justify-self`, `place-*` | Grid items fill the cells in source order: put the children in the order they should appear, with `col-span-*` and `row-span-*` to span. |
 | `order` | Put the children in the order they should appear. |
 | `aspect-ratio` | Give the box both a width and a height. |
-| `outline*` | Use a border: `border-2 border-sky-500`, or `outline`-like with a wrapping `div` and padding. |
+| `outline*` | Use a ring, which takes no room either: `ring-2 ring-sky-500`, or a `boxShadow` of `0 0 0 2px` in the style object. |
 | `columns`, `column-*` | Use `display: grid` with `gridTemplateColumns`. |
 | `list-style-position`, `list-style-image` | Markers hang outside the item (`outside`, with `paddingLeft` on the list for room) and are text or drawn shapes: use `listStyleType`. |
 | `text-indent` | Indent with `paddingLeft` on the paragraph instead. |

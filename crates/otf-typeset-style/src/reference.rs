@@ -28,8 +28,8 @@ pub fn variants() -> &'static [&'static str] {
 /// use otf_typeset_style::{Theme, reference::check_class};
 ///
 /// assert!(check_class("md:p-4", &Theme::new()).is_ok());
-/// let e = check_class("shadow-md", &Theme::new()).unwrap_err();
-/// assert!(e.hint().is_some_and(|h| h.contains("border")));
+/// let e = check_class("blur-md", &Theme::new()).unwrap_err();
+/// assert!(e.hint().is_some_and(|h| h.contains("colour")));
 /// ```
 pub fn check_class(class: &str, theme: &Theme) -> Result<(), otf_typeset_tree::Error> {
     let utility = utilities::parse(class, theme)?;
@@ -105,6 +105,9 @@ const KINDS: &[(&str, &[&str])] = &[
 /// added from the theme.
 const KEYWORDS: &[&str] = &[
     "auto",
+    "inner",
+    "inset",
+    "initial",
     "full",
     "screen",
     "min",
@@ -208,6 +211,7 @@ const KEYWORDS: &[&str] = &[
     "3xs",
     "2xs",
     "[45deg]",
+    "[0_1px_2px]",
     "[2]",
     "[#0f766e]",
     "[50%]",
@@ -293,7 +297,17 @@ const GROUPS: &[(&str, &[&str])] = &[
     ),
     ("Backgrounds and gradients", &["bg", "from", "via", "to"]),
     ("Borders", &["border", "rounded", "divide"]),
-    ("Effects", &["opacity", "mix-blend"]),
+    (
+        "Effects",
+        &[
+            "opacity",
+            "mix-blend",
+            "shadow",
+            "inset-shadow",
+            "ring",
+            "inset-ring",
+        ],
+    ),
     ("Transforms", &["rotate", "scale", "translate"]),
     ("SVG", &["fill", "stroke"]),
     (
@@ -352,6 +366,8 @@ pub fn groups(theme: &Theme) -> Vec<Group> {
         .iter()
         .filter_map(|(name, _)| {
             let rest = name.strip_prefix("--")?;
+            // `--inset-shadow-xs` is `inset-shadow`'s `xs`, not `inset`'s.
+            let rest = rest.strip_prefix("inset-").unwrap_or(rest);
             let (namespace, key) = rest.split_once('-')?;
             (namespace != "tw" && namespace != "color" && !key.contains("--"))
                 .then(|| key.to_owned())

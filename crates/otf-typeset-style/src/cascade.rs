@@ -26,7 +26,7 @@ use otf_typeset_tree::{
 use crate::base::{self, Base};
 #[cfg(feature = "tailwind")]
 use crate::effects::Target;
-use crate::effects::{self, Deferred, Effect, GradientKind, Stop};
+use crate::effects::{self, Deferred, Effect, GradientKind, RingKind, ShadowKind, Stop};
 use crate::properties::{self, ComputedStyle, Declaration};
 use crate::theme::Theme;
 #[cfg(feature = "tailwind")]
@@ -673,6 +673,35 @@ struct Vars {
     border_spacing_y: Length,
     scale_x: f32,
     scale_y: f32,
+    shadow: ShadowVars,
+    inset_shadow: ShadowVars,
+    /// `--tw-ring-shadow`'s width, once a class sets it.
+    ring: Option<f32>,
+    ring_color: values::Color,
+    ring_inset: bool,
+    /// `--tw-ring-offset-width`, once a class sets it.
+    ring_offset: Option<f32>,
+    ring_offset_color: values::Color,
+    inset_ring: Option<f32>,
+    inset_ring_color: values::Color,
+}
+
+/// `--tw-shadow` or `--tw-inset-shadow`, its colour and its alpha.
+#[derive(Clone, Debug)]
+struct ShadowVars {
+    list: Vec<values::BoxShadow>,
+    color: Option<values::Color>,
+    alpha: f32,
+}
+
+impl Default for ShadowVars {
+    fn default() -> Self {
+        Self {
+            list: Vec::new(),
+            color: None,
+            alpha: 1.0,
+        }
+    }
 }
 
 impl Default for Vars {
@@ -693,7 +722,63 @@ impl Default for Vars {
             border_spacing_y: Length::ZERO,
             scale_x: 1.0,
             scale_y: 1.0,
+            shadow: ShadowVars::default(),
+            inset_shadow: ShadowVars::default(),
+            ring: None,
+            ring_color: values::Color::CurrentColor(1.0),
+            ring_inset: false,
+            ring_offset: None,
+            ring_offset_color: values::Color::white(),
+            inset_ring: None,
+            inset_ring_color: values::Color::CurrentColor(1.0),
         }
+    }
+}
+
+impl Vars {
+    fn shadow_mut(&mut self, kind: ShadowKind) -> &mut ShadowVars {
+        match kind {
+            ShadowKind::Outer => &mut self.shadow,
+            ShadowKind::Inset => &mut self.inset_shadow,
+        }
+    }
+
+    /// Tailwind's `box-shadow`: inset shadows, the inset ring, the ring's
+    /// offset, the ring, then the shadows, the first painted on top.
+    fn box_shadow(&self) -> Vec<values::BoxShadow> {
+        let ring = |width: f32, inset: bool, color: &values::Color| values::BoxShadow {
+            x: Length::ZERO,
+            y: Length::ZERO,
+            blur: Length::ZERO,
+            spread: Length::Px(width),
+            color: color.clone(),
+            inset,
+        };
+        // `var(--tw-shadow-color, <the shadow's own>)`, the colour mixed
+        // with `--tw-shadow-alpha`.
+        let colored = |vars: &ShadowVars| {
+            let color = vars.color.as_ref().map(|c| with_alpha(c, vars.alpha));
+            let mut list = vars.list.clone();
+            if let Some(color) = color {
+                for shadow in &mut list {
+                    shadow.color = color.clone();
+                }
+            }
+            list
+        };
+        let mut out = colored(&self.inset_shadow);
+        if let Some(width) = self.inset_ring {
+            out.push(ring(width, true, &self.inset_ring_color));
+        }
+        if let Some(width) = self.ring_offset {
+            out.push(ring(width, self.ring_inset, &self.ring_offset_color));
+        }
+        if let Some(width) = self.ring {
+            let width = width + self.ring_offset.unwrap_or(0.0);
+            out.push(ring(width, self.ring_inset, &self.ring_color));
+        }
+        out.extend(colored(&self.shadow));
+        values::visible_shadows(out)
     }
 }
 
@@ -729,6 +814,21 @@ pub(crate) fn resolve_ops(ops: &[Op], rtl: bool) -> Vec<Declaration> {
             Effect::TranslateY(y) => vars.translate_y = *y,
             Effect::ScaleX(x) => vars.scale_x = *x,
             Effect::ScaleY(y) => vars.scale_y = *y,
+            Effect::Shadow(kind, list, alpha) => {
+                let shadow = vars.shadow_mut(*kind);
+                shadow.list.clone_from(list);
+                if let Some(alpha) = alpha {
+                    shadow.alpha = *alpha;
+                }
+            }
+            Effect::ShadowColor(kind, color) => vars.shadow_mut(*kind).color.clone_from(color),
+            Effect::Ring(width) => vars.ring = Some(*width),
+            Effect::RingInset => vars.ring_inset = true,
+            Effect::RingOffset(width) => vars.ring_offset = Some(*width),
+            Effect::InsetRing(width) => vars.inset_ring = Some(*width),
+            Effect::RingColor(RingKind::Ring, c) => vars.ring_color = c.clone(),
+            Effect::RingColor(RingKind::Offset, c) => vars.ring_offset_color = c.clone(),
+            Effect::RingColor(RingKind::Inset, c) => vars.inset_ring_color = c.clone(),
             Effect::Set(_) | Effect::Deferred(_) | Effect::Logical(_) => {}
         }
     }
@@ -761,6 +861,7 @@ pub(crate) fn resolve_ops(ops: &[Op], rtl: bool) -> Vec<Declaration> {
                     x: vars.scale_x,
                     y: vars.scale_y,
                 }),
+                Deferred::BoxShadow => Declaration::BoxShadow(vars.box_shadow()),
                 Deferred::Gradient(kind) => Declaration::BackgroundImage(gradient(&vars, *kind)),
             },
             _ => continue,
@@ -1049,6 +1150,22 @@ fn finish(style: &mut ComputedStyle, parent: &ComputedStyle, font_scale: f32, me
     ] {
         paint(color);
     }
+    for shadow in &mut style.box_shadow {
+        paint(&mut shadow.color);
+        for length in [
+            &mut shadow.x,
+            &mut shadow.y,
+            &mut shadow.blur,
+            &mut shadow.spread,
+        ] {
+            // Chromium keeps lengths within 2²⁵ px; more is not finite once
+            // scaled.
+            *length = match resolve(*length) {
+                Length::Px(px) => Length::Px(px.clamp(-MAX_SHADOW_PX, MAX_SHADOW_PX)),
+                other => other,
+            };
+        }
+    }
     let stops = match &mut style.background_image {
         BackgroundImage::Linear(g) => Some(&mut g.stops),
         BackgroundImage::Radial(g) => {
@@ -1073,6 +1190,9 @@ fn finish(style: &mut ComputedStyle, parent: &ComputedStyle, font_scale: f32, me
         }
     }
 }
+
+/// The longest a shadow's lengths get.
+const MAX_SHADOW_PX: f32 = 33_554_432.0;
 
 fn with_alpha(color: &values::Color, alpha: f32) -> values::Color {
     color

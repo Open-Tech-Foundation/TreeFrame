@@ -8,6 +8,26 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **otf-typeset, otf-typeset-style, otf-typeset-layout:** box shadows and
+  rings, in PNG, SVG and PDF. `box-shadow` in `style` objects takes a CSS
+  list, outer and `inset`, and the classes `shadow-*` (sizes, `shadow-[…]`,
+  colours, `/opacity`), `inset-shadow-*`, `ring-*`, `ring-inset`,
+  `ring-offset-*` and `inset-ring-*` compose into it as in Tailwind 4.3.5,
+  checked class by class. The first shadow is on top; all follow the box's
+  corners; an outer one shows only outside the box, and stops where a line
+  or page break cuts it, as in Chrome. A shadow without blur, such as a
+  ring, is a path in every format; a blurred one is a filter in SVG and a
+  150 dpi soft mask in PDF, coarser past 4 million samples. The theme gains
+  `--shadow-*` and `--inset-shadow-*`; `ComputedStyle` gains `box_shadow`.
+  `shadow-inherit` and the other `-inherit` colours are errors with a hint,
+  as are `drop-shadow-*`, `text-shadow-*` and `outline-*`, which now points
+  to `ring-*`.
+
+### Fixed
+- `tsr reference` runs again: it set its environment variable in a way the
+  task runner does not read.
+
 ### Changed
 - **otf-typeset, otf-typeset-layout, otf-typeset-style:** 2D-Engine 0.4,
   otf-pdf 0.5 and otf-pixels 0.8 (were 0.3, 0.4 and 0.7); otf-fonts stays

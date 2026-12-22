@@ -181,6 +181,7 @@ pub fn render_pdf(
     }
 
     let mut writer = PdfWriter::new();
+    writer.set_max_mask_pixels(MAX_SHADOW_PIXELS);
     for (i, face) in reg.fonts.iter().enumerate() {
         writer.add_font(FontRef::new(handle(i)?), face.font.clone());
     }
@@ -205,7 +206,7 @@ pub fn render_pdf(
     let _ = ImageRef::new(0);
     let extent = Size::new(f64::from(laid.width), f64::from(laid.height));
     for scene in &scenes {
-        writer.add_scene(scene, extent).map_err(write_error)?;
+        add_scene(&mut writer, scene, extent)?;
     }
 
     let elements = elements(tree);
@@ -243,6 +244,39 @@ pub fn render_pdf(
         doc.set_lang(Some(lang)).map_err(pdf_error)?;
     }
     doc.save(&SaveOptions::default()).map_err(pdf_error)
+}
+
+/// Pixels per inch blurred shadows are sampled at, the writer's default.
+const SHADOW_DPI: f64 = 150.0;
+
+/// The most samples one shadow takes: about a whole A3 page at
+/// [`SHADOW_DPI`]. The writer's own limit is four times this, and slow.
+const MAX_SHADOW_PIXELS: u64 = 1 << 22;
+
+/// Adds a page. A shadow too large to sample at the writer's resolution is
+/// sampled more coarsely: only blurred ones are sampled, and the larger one
+/// is, the smoother.
+fn add_scene(
+    writer: &mut PdfWriter,
+    scene: &otf_2d_engine_scene::Scene,
+    extent: Size,
+) -> Result<(), Error> {
+    use otf_pdf::write::Error as WriteError;
+    let mut dpi = SHADOW_DPI;
+    loop {
+        match writer.add_scene(scene, extent) {
+            Err(WriteError::ShadowTooLarge { pixels, limit }) if dpi > 1e-6 => {
+                dpi *= (limit as f64 / pixels as f64).sqrt() * 0.98;
+                writer.set_shadow_resolution(dpi).map_err(write_error)?;
+            }
+            result => {
+                writer
+                    .set_shadow_resolution(SHADOW_DPI)
+                    .map_err(write_error)?;
+                return result.map(|_| ()).map_err(write_error);
+            }
+        }
+    }
 }
 
 fn handle(i: usize) -> Result<u32, Error> {

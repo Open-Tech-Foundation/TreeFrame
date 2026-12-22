@@ -62,7 +62,7 @@ function themeVariables() {
 const THEME_NAMESPACES = [
   /^--spacing$/, /^--color-/, /^--text-(?!shadow-)/, /^--font-(sans|serif|mono)$/, /^--font-weight-/,
   /^--leading-/, /^--tracking-/, /^--radius-/, /^--breakpoint-/, /^--container-/,
-  /^--default-(font|mono-font)-family$/,
+  /^--default-(font|mono-font)-family$/, /^--(inset-)?shadow-/,
 ];
 
 
@@ -158,6 +158,11 @@ const SUPPORTED = [
   /^bg-radial$/,
   new RegExp(`^(from|via|to)-(${COLOR}|\\d+%)$`),
   /^opacity-\d+$/,
+  /^shadow(-(2xs|xs|sm|md|lg|xl|2xl|inner|none|initial))?$/,
+  /^inset-shadow-(2xs|xs|sm|none|initial)$/,
+  new RegExp(`^(inset-)?shadow-${COLOR}$`),
+  /^(inset-)?ring(-\d+)?$/, /^ring-inset$/, /^ring-offset-\d+$/,
+  new RegExp(`^(inset-ring|ring|ring-offset)-${COLOR}$`),
   /^-?z-(\d+|auto)$/,
   /^-?rotate-\d+$/,
   /^scale-(x-|y-)?\d+$/,
@@ -191,6 +196,11 @@ const EXTRA = [
   'bg-radial-[60%_40%_at_left]', 'bg-radial-[farthest-side_at_top_left]', 'bg-radial-[closest-corner_circle]',
   'text-xs/tight', '-translate-x-1/2', '-rotate-12', 'scale-[1.7]', 'md:p-4', 'print:hidden',
   'lg:flex', 'sm:text-center', 'rtl:text-right', 'ltr:pl-4', 'md:rtl:pr-2', '2xl:w-1/2', 'xl:grid-cols-4', 'md:print:hidden',
+  'shadow', 'shadow-inner', 'shadow-md/30', 'shadow-md/[0.35]', 'shadow/50', 'shadow-red-500/50', 'shadow-[#ff000080]', 'shadow-[#f00]/50',
+  'shadow-[0_35px_35px_rgb(0_0_0/0.25)]', 'shadow-[0_1px_2px]', 'shadow-[0_1px_2px]/30', 'shadow-[inset_0_1px_2px_red,0_0_5px_blue]',
+  'shadow-[0_1px_2px_red]/[0.3]', 'inset-shadow-xs/40', 'inset-shadow-red-500/25', 'inset-shadow-[0_2px_3px_#000]',
+  'ring', 'inset-ring', 'ring-3', 'ring-[3px]', 'ring-[0.25rem]', 'ring-[#abcdef]', 'ring-red-500/50', 'inset-ring-[2px]', 'inset-ring-blue-500/50',
+  'ring-offset-[3px]', 'ring-offset-[#abcdef]', 'ring-offset-red-500/50', 'md:shadow-lg', 'dark:shadow-none', 'dark:ring-white/10',
   'dark:bg-black', 'dark:text-white', 'md:dark:p-4', 'dark:md:p-4', 'print:dark:hidden', 'dark:rtl:pr-2',
 ];
 
@@ -217,16 +227,20 @@ const SETS = [
   'space-y-4 space-x-2', 'flex-1 basis-1/2', 'grow shrink-0', 'w-4 size-8', 'block hidden',
   'truncate whitespace-normal', 'font-bold font-[350]', 'underline line-through',
   'opacity-50 md:opacity-100', 'p-2 md:p-4 lg:p-8',
+  'shadow-lg shadow-cyan-500/50', 'shadow-cyan-500 shadow-lg/40', 'shadow-md/30 shadow-lg', 'shadow-md shadow-red-500 shadow-initial', 'shadow-[0_0_5px_red] shadow-current',
+  'shadow-md inset-shadow-sm', 'inset-shadow-sm inset-shadow-indigo-500 shadow-black/50 shadow-xl', 'shadow-md shadow-none', 'shadow-md shadow-transparent',
+  'ring-2 ring-sky-500', 'ring-sky-500 ring-4 ring-offset-2', 'ring-2 ring-offset-4 ring-offset-slate-900 ring-pink-500/75', 'ring-2 ring-inset ring-red-500',
+  'ring-2 ring-inset ring-offset-2', 'inset-ring-2 inset-ring-red-500 ring-1 shadow-sm', 'ring-1 ring-black/5 shadow-lg inset-shadow-xs inset-ring', 'ring-offset-2 shadow-md',
   'dark:bg-black bg-white', 'md:p-2 dark:p-4', 'dark:p-4 print:p-6', 'md:dark:p-4 dark:p-2',
 ];
 
 // Classes Tailwind generates that Typeset must refuse (docs/PLAN.md D4).
 const UNSUPPORTED = [
-  'float-left', 'shadow-md', 'shadow-red-500', 'blur-sm', 'inline-flex', 'inline-table',
+  'float-left', 'drop-shadow-md', 'shadow-inherit', 'inset-shadow-inherit', 'ring-inherit', 'inset-ring-inherit', 'ring-offset-inherit', 'blur-sm', 'inline-flex', 'inline-table',
   'table-caption', 'table-column', 'table-column-group',
   'sticky', 'overflow-scroll', 'hover:p-2', 'focus:underline', 'dark:hover:bg-black', 'group-hover:flex',
   'peer-checked:block', 'before:content-none', 'animate-spin', 'transition', 'cursor-pointer',
-  'grid-flow-col', 'col-start-2', 'order-1', 'aspect-square', 'ring-2',
+  'grid-flow-col', 'col-start-2', 'order-1', 'aspect-square',
   'outline', 'bg-conic', 'bg-conic-90', 'bg-[url(x.png)]', 'container', 'columns-2',
   'text-shadow-sm', 'underline-offset-2', 'indent-4',
   'list-inside', 'list-image-none', 'list-[upper-roman]', 'select-none', 'skew-x-6', 'rotate-x-45', 'backdrop-blur', 'filter',
@@ -506,7 +520,11 @@ function resolve(set) {
     for (const [c] of ordered) {
       for (const [t, property, value] of declarations(cssOf(c))) {
         if (t !== target) continue;
-        if (property.startsWith('--')) custom.set(property, value);
+        if (property.startsWith('--') && value === 'initial') {
+          // Back to the `@property` initial value, or to nothing.
+          if (initials.has(property)) custom.set(property, initials.get(property));
+          else custom.delete(property);
+        } else if (property.startsWith('--')) custom.set(property, value);
         else real.push([property, value]);
       }
     }
@@ -545,7 +563,7 @@ const theme = [...allTheme]
 // ---- Run -----------------------------------------------------------------------
 
 const listed = ds.getClassList().map(([name]) => name);
-const supported = listed.filter((name) => SUPPORTED.some((re) => re.test(name)));
+const supported = listed.filter((name) => SUPPORTED.some((re) => re.test(name)) && !UNSUPPORTED.includes(name));
 const singles = [...new Set([...supported, ...EXTRA])];
 
 // Compile everything once first so every @property initial value is known.
@@ -555,7 +573,13 @@ for (const c of [...singles, ...SETS.flatMap((s) => s.split(' '))]) cssOf(c);
 // gradient: a direction with stops, or stops with a direction.
 const GRADIENT_STOP = /^(from|via|to)-/;
 const GRADIENT_DIRECTION = /^bg-(linear-to-|radial)/;
+// So are shadow and ring colours, offsets and `ring-inset`, which only set
+// variables: each is checked on a shadow or a ring.
+const SHADOW_PIECE = /^(inset-shadow|shadow|inset-ring|ring-offset|ring)-/;
+const SHADOW_CONTEXT = { 'inset-shadow': 'inset-shadow-sm', shadow: 'shadow-md', 'inset-ring': 'inset-ring-2', 'ring-offset': 'ring-2', ring: 'ring-2' };
 const withContext = singles.map((c) => {
+  const piece = c.match(SHADOW_PIECE);
+  if (piece && !cssOf(c).includes('box-shadow:')) return `${SHADOW_CONTEXT[piece[1]]} ${c}`;
   if (GRADIENT_STOP.test(c) && /\d%$/.test(c)) return `bg-linear-to-r from-red-500 via-green-500 to-blue-500 ${c}`;
   if (GRADIENT_STOP.test(c)) return `bg-linear-to-r ${c}`;
   if (GRADIENT_DIRECTION.test(c)) return `${c} from-red-500 to-blue-500`;
