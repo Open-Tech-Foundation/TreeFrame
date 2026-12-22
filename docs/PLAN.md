@@ -182,7 +182,8 @@ script; neither Tailwind nor Node is needed at build or run time.
 - **Flex:** the full single-line and wrapping algorithm, including `grow`,
   `shrink`, `basis` and `gap`.
 - **Grid (simple):** fixed, `fr` and `auto` tracks; `gap`; column and row
-  spans; items placed in order. No named areas and no subgrid.
+  spans; items placed in order; `justify-content` and `align-content`
+  place the tracks. No named areas and no subgrid.
 - **Table:** fixed and automatic column widths, and `colspan`. `rowspan` comes
   later. Both border models: collapsing (preflight's default; borders on the
   table, row groups, rows and cells merge per CSS 2 §17.6.2.1) and separate

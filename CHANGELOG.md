@@ -29,6 +29,11 @@ versioning: [SemVer](https://semver.org/).
   fuzz seeds.
 
 ### Fixed
+- **otf-typeset-layout:** grids follow `justify-content` and
+  `align-content` (`justify-*`, `content-*`), which they ignored: `auto`
+  tracks always stretched into the free space, and other tracks stayed at
+  the start. A grid's `min-height` now counts as room for its rows, for
+  `fr` and `auto` rows and for alignment. No golden changed.
 - `tsr reference` runs again: it set its environment variable in a way the
   task runner does not read.
 

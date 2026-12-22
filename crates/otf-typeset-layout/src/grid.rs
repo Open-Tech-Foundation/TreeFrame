@@ -6,17 +6,19 @@
 //!
 //! Track sizing follows CSS Grid 1 §11–12 in outline: fixed sizes, then
 //! intrinsic contributions (single-track items, then spanning ones), then
-//! growing tracks to their limits, then `fr`, then stretching `auto`
-//! tracks into what is left.
+//! growing tracks to their limits, then `fr`, then sharing what is left:
+//! `auto` tracks stretch into it, or `justify-content` and `align-content`
+//! place the tracks in it.
 
 use otf_typeset_style::{
-    Breadth, ComputedStyle, Direction, GridSpan, ItemAlign, Length, Size, Track, Tracks,
+    Breadth, ComputedStyle, ContentAlign, Direction, GridSpan, ItemAlign, Length, Size, Track,
+    Tracks,
 };
 use otf_typeset_tree::Error;
 
 use crate::block::{Ctx, Sizing, len, place};
 use crate::boxtree::BoxNode;
-use crate::flex::{FlexOut, align_self, margin};
+use crate::flex::{FlexOut, align_self, distribute, margin};
 use crate::fragment::{Content, Fragment, Rect};
 
 /// An item's place: its first column and row, and how many it spans.
@@ -41,13 +43,15 @@ pub(crate) struct Contribution {
 
 impl<'a, 'b> Ctx<'a, 'b> {
     /// Lays out a grid container's items in a content box `width` wide and,
-    /// when known, `height` tall.
+    /// when known, `height` tall; otherwise as tall as its rows, but
+    /// between `min` and `max`.
     pub(crate) fn grid(
         &mut self,
         b: &'b BoxNode,
         nodes: &'b [BoxNode],
         width: f32,
         height: Option<f32>,
+        (min, max): (Option<f32>, Option<f32>),
     ) -> Result<FlexOut, Error> {
         let style = self.style(b.style);
         let col_gap = len(style.column_gap, width);
@@ -80,8 +84,14 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 max: max + m,
             });
         }
-        let col_sizes = size_tracks(&cols, &contributions, Some(width), col_gap);
-        let col_x = offsets(&col_sizes, col_gap);
+        let col_sizes = size_tracks(
+            &cols,
+            &contributions,
+            Some(width),
+            col_gap,
+            stretches(style.justify_content),
+        );
+        let (col_x, col_gap) = align_tracks(style.justify_content, &col_sizes, col_gap, width);
 
         // Rows, from each item's height at its columns' width.
         let mut contributions = Vec::new();
@@ -96,8 +106,21 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 max: h,
             });
         }
-        let row_sizes = size_tracks(&rows, &contributions, height, row_gap);
-        let row_y = offsets(&row_sizes, row_gap);
+        let stretch = stretches(style.align_content);
+        let mut row_sizes = size_tracks(&rows, &contributions, height, row_gap, stretch);
+        let content_h = span_size(&row_sizes, 0, row_sizes.len(), row_gap);
+        // Room a `min-height` adds is free space like any other: `fr` and
+        // `auto` rows take it (§12.1, §12.7).
+        let space = height.unwrap_or_else(|| {
+            content_h
+                .min(max.unwrap_or(f32::INFINITY))
+                .max(min.unwrap_or(0.0))
+        });
+        if height.is_none() && space > content_h {
+            row_sizes = size_tracks(&rows, &contributions, Some(space), row_gap, stretch);
+        }
+        let content_h = span_size(&row_sizes, 0, row_sizes.len(), row_gap);
+        let (row_y, row_gap) = align_tracks(style.align_content, &row_sizes, row_gap, space);
 
         // Each item in its area.
         let mut baseline = None;
@@ -144,8 +167,6 @@ impl<'a, 'b> Ctx<'a, 'b> {
             place(&mut frag, x, y, item_style, width, height);
             children.push(frag);
         }
-        let content_h =
-            row_y.last().copied().unwrap_or(0.0) + row_sizes.last().copied().unwrap_or(0.0);
         Ok(FlexOut {
             children,
             height: content_h,
@@ -182,8 +203,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
             sizes.iter().sum::<f32>() + gap * sizes.len().saturating_sub(1) as f32
         };
         Ok((
-            total(size_tracks(&cols, &min_only, None, gap)),
-            total(size_tracks(&cols, &contributions, None, gap)),
+            total(size_tracks(&cols, &min_only, None, gap, false)),
+            total(size_tracks(&cols, &contributions, None, gap, false)),
         ))
     }
 
@@ -300,17 +321,27 @@ fn span(span: GridSpan, explicit: usize) -> usize {
     }
 }
 
-/// Where each track starts.
-fn offsets(sizes: &[f32], gap: f32) -> Vec<f32> {
-    let mut at = 0.0;
-    sizes
+/// Whether `auto` tracks take the free space (CSS Grid 1 §12.8).
+fn stretches(align: ContentAlign) -> bool {
+    matches!(align, ContentAlign::Normal | ContentAlign::Stretch)
+}
+
+/// Where each track starts in a space `space` long, and the gap between
+/// tracks with what `align` adds to it, which spanning items cross too
+/// (§10.5).
+fn align_tracks(align: ContentAlign, sizes: &[f32], gap: f32, space: f32) -> (Vec<f32>, f32) {
+    let free = space - span_size(sizes, 0, sizes.len(), gap);
+    let (mut at, between) = distribute(align, free, sizes.len());
+    let gap = gap + between;
+    let starts = sizes
         .iter()
         .map(|s| {
             let start = at;
             at += s + gap;
             start
         })
-        .collect()
+        .collect();
+    (starts, gap)
 }
 
 /// The size of `count` tracks from `start`, with the gaps between them.
@@ -334,12 +365,14 @@ struct Sizer {
 }
 
 /// Sizes tracks in a space `space` long (`None`: indefinite, as when
-/// measuring), separated by `gap`, for items' contributions.
+/// measuring), separated by `gap`, for items' contributions. `stretch`
+/// shares what is left among the `auto` tracks.
 pub(crate) fn size_tracks(
     tracks: &[Track],
     items: &[Contribution],
     space: Option<f32>,
     gap: f32,
+    stretch: bool,
 ) -> Vec<f32> {
     let fixed = |b: Breadth| match b {
         Breadth::Length(Length::Px(px)) => Some(px),
@@ -537,7 +570,7 @@ pub(crate) fn size_tracks(
                 s.base = s.base.max(f * unit);
             }
         }
-    } else if let Some(space) = space {
+    } else if let Some(space) = space.filter(|_| stretch) {
         // Stretch `auto` tracks into what is left.
         let free = space - gaps - t.iter().map(|s| s.base).sum::<f32>();
         let autos: Vec<usize> = (0..n)
@@ -580,7 +613,7 @@ mod tests {
         // grid-cols-3: repeat(3, minmax(0, 1fr)).
         let fr = track(px(0.0), Breadth::Fr(1.0));
         assert_eq!(
-            size_tracks(&[fr, fr, fr], &[], Some(320.0), 10.0),
+            size_tracks(&[fr, fr, fr], &[], Some(320.0), 10.0, true),
             [100.0; 3]
         );
         // 200px 1fr auto, in 600 with no gaps: auto takes its max-content
@@ -592,7 +625,7 @@ mod tests {
         ];
         let items = [item(2, 1, 30.0, 80.0)];
         assert_eq!(
-            size_tracks(&tracks, &items, Some(600.0), 0.0),
+            size_tracks(&tracks, &items, Some(600.0), 0.0, true),
             [200.0, 320.0, 80.0]
         );
         // Without fr, auto tracks grow to their max-content, then share
@@ -600,11 +633,14 @@ mod tests {
         let tracks = [track(AUTO, AUTO), track(AUTO, AUTO)];
         let items = [item(0, 1, 10.0, 50.0), item(1, 1, 10.0, 150.0)];
         assert_eq!(
-            size_tracks(&tracks, &items, Some(400.0), 0.0),
+            size_tracks(&tracks, &items, Some(400.0), 0.0, true),
             [150.0, 250.0]
         );
         // With too little room, each grows equally until it is full.
-        assert_eq!(size_tracks(&tracks, &items, Some(120.0), 0.0), [50.0, 70.0]);
+        assert_eq!(
+            size_tracks(&tracks, &items, Some(120.0), 0.0, true),
+            [50.0, 70.0]
+        );
     }
 
     #[test]
@@ -613,13 +649,13 @@ mod tests {
         let fr = track(AUTO, Breadth::Fr(1.0));
         let items = [item(0, 1, 250.0, 250.0)];
         assert_eq!(
-            size_tracks(&[fr, fr], &items, Some(300.0), 0.0),
+            size_tracks(&[fr, fr], &items, Some(300.0), 0.0, true),
             [250.0, 50.0]
         );
         // minmax(0, 1fr) does.
         let fr0 = track(px(0.0), Breadth::Fr(1.0));
         assert_eq!(
-            size_tracks(&[fr0, fr0], &items, Some(300.0), 0.0),
+            size_tracks(&[fr0, fr0], &items, Some(300.0), 0.0, true),
             [150.0, 150.0]
         );
     }
@@ -629,7 +665,7 @@ mod tests {
         let tracks = [track(AUTO, AUTO), track(AUTO, AUTO)];
         let items = [item(0, 1, 20.0, 20.0), item(0, 2, 100.0, 100.0)];
         // Indefinite space: the 100 spread over both after the 20.
-        assert_eq!(size_tracks(&tracks, &items, None, 10.0), [55.0, 35.0]);
+        assert_eq!(size_tracks(&tracks, &items, None, 10.0, true), [55.0, 35.0]);
     }
 
     #[test]
@@ -637,6 +673,9 @@ mod tests {
         let fr = track(AUTO, Breadth::Fr(1.0));
         let fr2 = track(AUTO, Breadth::Fr(2.0));
         let items = [item(0, 1, 60.0, 60.0), item(1, 1, 40.0, 40.0)];
-        assert_eq!(size_tracks(&[fr, fr2], &items, None, 0.0), [60.0, 120.0]);
+        assert_eq!(
+            size_tracks(&[fr, fr2], &items, None, 0.0, true),
+            [60.0, 120.0]
+        );
     }
 }

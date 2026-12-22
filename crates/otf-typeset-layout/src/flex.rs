@@ -206,25 +206,15 @@ impl<'a, 'b> Ctx<'a, 'b> {
         if !single {
             let free = cross_size - container_cross(&line_cross);
             let n = lines.len() as f32;
-            let (mut lead, mut between) = (0.0, 0.0);
-            match style.align_content {
-                ContentAlign::End => lead = free,
-                ContentAlign::Center => lead = free / 2.0,
-                ContentAlign::SpaceBetween if n > 1.0 => between = free.max(0.0) / (n - 1.0),
-                ContentAlign::SpaceAround => {
-                    between = free.max(0.0) / n;
-                    lead = between / 2.0;
+            let (lead, between) = distribute(style.align_content, free, lines.len());
+            let stretch = matches!(
+                style.align_content,
+                ContentAlign::Normal | ContentAlign::Stretch
+            );
+            if stretch && free > 0.0 {
+                for c in &mut line_cross {
+                    *c += free / n;
                 }
-                ContentAlign::SpaceEvenly => {
-                    between = free.max(0.0) / (n + 1.0);
-                    lead = between;
-                }
-                ContentAlign::Normal | ContentAlign::Stretch if free > 0.0 => {
-                    for c in &mut line_cross {
-                        *c += free / n;
-                    }
-                }
-                _ => {}
             }
             let mut y = lead;
             for (offset, c) in line_offsets.iter_mut().zip(&line_cross) {
@@ -275,7 +265,6 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 .iter()
                 .map(|i| usize::from(i.margins[0].is_none()) + usize::from(i.margins[1].is_none()))
                 .sum::<usize>();
-            let n = slice.len() as f32;
             let (mut lead, mut between) = (0.0f32, 0.0f32);
             let per_auto = if autos > 0 && free > 0.0 {
                 free / autos as f32
@@ -283,20 +272,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 0.0
             };
             if autos == 0 {
-                match style.justify_content {
-                    ContentAlign::End => lead = free,
-                    ContentAlign::Center => lead = free / 2.0,
-                    ContentAlign::SpaceBetween if n > 1.0 => between = free.max(0.0) / (n - 1.0),
-                    ContentAlign::SpaceAround => {
-                        between = free.max(0.0) / n;
-                        lead = between / 2.0;
-                    }
-                    ContentAlign::SpaceEvenly => {
-                        between = free.max(0.0) / (n + 1.0);
-                        lead = between;
-                    }
-                    _ => {}
-                }
+                (lead, between) = distribute(style.justify_content, free, slice.len());
             }
             let mut pos = lead;
             let count = slice.len();
@@ -726,5 +702,22 @@ impl Axes {
             main_flip: reverse ^ (row && rtl),
             cross_flip: wrap_reverse ^ (!row && rtl),
         }
+    }
+}
+
+/// How `justify-content` and `align-content` share `free` space among `n`
+/// lines, items or tracks: the space before the first, and the space added
+/// between them. Too little space moves `end` and `center` out past the
+/// start; the `space-*` values then start at the start (CSS Box Alignment
+/// 3 §4.3, §5.3). Stretching is the caller's.
+pub(crate) fn distribute(align: ContentAlign, free: f32, n: usize) -> (f32, f32) {
+    let (room, n) = (free.max(0.0), n as f32);
+    match align {
+        ContentAlign::End => (free, 0.0),
+        ContentAlign::Center => (free / 2.0, 0.0),
+        ContentAlign::SpaceBetween if n > 1.0 => (0.0, room / (n - 1.0)),
+        ContentAlign::SpaceAround if n > 0.0 => (room / n / 2.0, room / n),
+        ContentAlign::SpaceEvenly => (room / (n + 1.0), room / (n + 1.0)),
+        _ => (0.0, 0.0),
     }
 }

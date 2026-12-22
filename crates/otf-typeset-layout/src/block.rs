@@ -544,7 +544,11 @@ impl<'a, 'b> Ctx<'a, 'b> {
             // Parts are laid out by their table.
             BoxKind::TableGroup(_) | BoxKind::TableRow(_) => 0.0,
             BoxKind::Grid(items) => {
-                let grid = self.grid(b, items, content_w, content_h_known)?;
+                let grid = {
+                    let inner = |h: Option<f32>| h.map(|h| (h - floor_h).max(0.0));
+                    let limits = (inner(min_h), inner(max_h));
+                    self.grid(b, items, content_w, content_h_known, limits)?
+                };
                 first_baseline = grid.baseline.map(|y| y + origin.1);
                 last_baseline = first_baseline;
                 for mut child in grid.children {

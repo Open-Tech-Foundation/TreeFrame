@@ -1047,6 +1047,77 @@ fn grid_tracks_of_lengths_fr_and_auto() {
     close(rect(&page, 2), (0.0, 25.0, 200.0, 75.0));
 }
 
+/// `content-start` packs `auto` rows at the top at their own height; without
+/// it they stretch.
+#[test]
+fn content_start_keeps_grid_rows_at_their_height() {
+    let grid = |class: &str| {
+        lay(&div(
+            &format!("grid grid-cols-2 gap-2 h-[200px] w-[208px] {class}"),
+            &[div("h-4", ""), div("h-4", ""), div("", &div("h-6", ""))].join(","),
+        ))
+    };
+    let page = grid("content-start");
+    close(rect(&page, 0), (0.0, 0.0, 208.0, 200.0));
+    close(rect(&page, 3), (0.0, 24.0, 100.0, 24.0));
+    // 200 - 8 - 16 - 24 = 152 more, half to each row.
+    close(rect(&grid(""), 3), (0.0, 100.0, 100.0, 100.0));
+}
+
+type Rect4 = (f32, f32, f32, f32);
+
+/// Every `justify-content` and `align-content` value, with room to spare
+/// and with too little, against the boxes Chrome gives the same HTML.
+#[test]
+fn grid_tracks_align_as_in_chrome() {
+    #[rustfmt::skip]
+    let cases: &[(&str, &str, &[&str], &[Rect4])] = &[
+        ("ltr", "grid h-[100px] w-[300px] gap-2 grid-cols-[auto_auto_auto] content-start justify-start", &["h-4 w-10", "h-4 w-10", "h-4 w-10", "h-6 col-span-2", "w-10"], &[(0.0, 0.0, 40.0, 16.0), (48.0, 0.0, 40.0, 16.0), (96.0, 0.0, 40.0, 16.0), (0.0, 24.0, 88.0, 24.0), (96.0, 24.0, 40.0, 24.0)]),
+        ("ltr", "grid h-[100px] w-[300px] gap-2 grid-cols-[auto_auto_auto] content-end justify-end", &["h-4 w-10", "h-4 w-10", "h-4 w-10", "h-6 col-span-2", "w-10"], &[(164.0, 52.0, 40.0, 16.0), (212.0, 52.0, 40.0, 16.0), (260.0, 52.0, 40.0, 16.0), (164.0, 76.0, 88.0, 24.0), (260.0, 76.0, 40.0, 24.0)]),
+        ("ltr", "grid h-[100px] w-[300px] gap-2 grid-cols-[auto_auto_auto] content-center justify-center", &["h-4 w-10", "h-4 w-10", "h-4 w-10", "h-6 col-span-2", "w-10"], &[(82.0, 26.0, 40.0, 16.0), (130.0, 26.0, 40.0, 16.0), (178.0, 26.0, 40.0, 16.0), (82.0, 50.0, 88.0, 24.0), (178.0, 50.0, 40.0, 24.0)]),
+        ("ltr", "grid h-[100px] w-[300px] gap-2 grid-cols-[auto_auto_auto] content-between justify-between", &["h-4 w-10", "h-4 w-10", "h-4 w-10", "h-6 col-span-2", "w-10"], &[(0.0, 0.0, 40.0, 16.0), (130.0, 0.0, 40.0, 16.0), (260.0, 0.0, 40.0, 16.0), (0.0, 76.0, 170.0, 24.0), (260.0, 76.0, 40.0, 24.0)]),
+        ("ltr", "grid h-[100px] w-[300px] gap-2 grid-cols-[auto_auto_auto] content-around justify-around", &["h-4 w-10", "h-4 w-10", "h-4 w-10", "h-6 col-span-2", "w-10"], &[(27.33, 13.0, 40.0, 16.0), (129.98, 13.0, 40.0, 16.0), (232.64, 13.0, 40.0, 16.0), (27.33, 63.0, 142.66, 24.0), (232.64, 63.0, 40.0, 24.0)]),
+        ("ltr", "grid h-[100px] w-[300px] gap-2 grid-cols-[auto_auto_auto] content-evenly justify-evenly", &["h-4 w-10", "h-4 w-10", "h-4 w-10", "h-6 col-span-2", "w-10"], &[(41.0, 17.33, 40.0, 16.0), (130.0, 17.33, 40.0, 16.0), (219.0, 17.33, 40.0, 16.0), (41.0, 58.66, 129.0, 24.0), (219.0, 58.66, 40.0, 24.0)]),
+        ("ltr", "grid h-[100px] w-[300px] gap-2 grid-cols-[auto_auto_auto] content-stretch justify-stretch", &["h-4 w-10", "h-4 w-10", "h-4 w-10", "h-6 col-span-2", "w-10"], &[(0.0, 0.0, 40.0, 16.0), (102.66, 0.0, 40.0, 16.0), (205.33, 0.0, 40.0, 16.0), (0.0, 50.0, 197.33, 24.0), (205.33, 50.0, 40.0, 50.0)]),
+        ("ltr", "grid h-[100px] w-[300px] gap-2 grid-cols-[auto_auto_auto] content-normal justify-normal", &["h-4 w-10", "h-4 w-10", "h-4 w-10", "h-6 col-span-2", "w-10"], &[(0.0, 0.0, 40.0, 16.0), (102.66, 0.0, 40.0, 16.0), (205.33, 0.0, 40.0, 16.0), (0.0, 50.0, 197.33, 24.0), (205.33, 50.0, 40.0, 50.0)]),
+        ("rtl", "grid h-[100px] w-[300px] gap-2 grid-cols-[40px_40px_40px] justify-end", &["h-4 w-10", "h-4 w-10", "h-4 w-10", "h-6 col-span-2", "w-10"], &[(96.0, 0.0, 40.0, 16.0), (48.0, 0.0, 40.0, 16.0), (0.0, 0.0, 40.0, 16.0), (48.0, 50.0, 88.0, 24.0), (0.0, 50.0, 40.0, 50.0)]),
+        ("rtl", "grid h-[100px] w-[300px] gap-2 grid-cols-[40px_40px_40px] justify-between", &["h-4 w-10", "h-4 w-10", "h-4 w-10", "h-6 col-span-2", "w-10"], &[(260.0, 0.0, 40.0, 16.0), (130.0, 0.0, 40.0, 16.0), (0.0, 0.0, 40.0, 16.0), (130.0, 50.0, 170.0, 24.0), (0.0, 50.0, 40.0, 50.0)]),
+        ("rtl", "grid h-[100px] w-[300px] gap-2 grid-cols-[40px_40px_40px] justify-stretch", &["h-4 w-10", "h-4 w-10", "h-4 w-10", "h-6 col-span-2", "w-10"], &[(260.0, 0.0, 40.0, 16.0), (212.0, 0.0, 40.0, 16.0), (164.0, 0.0, 40.0, 16.0), (212.0, 50.0, 88.0, 24.0), (164.0, 50.0, 40.0, 50.0)]),
+        ("rtl", "grid h-[100px] w-[300px] gap-2 grid-cols-[40px_40px_40px] justify-normal", &["h-4 w-10", "h-4 w-10", "h-4 w-10", "h-6 col-span-2", "w-10"], &[(260.0, 0.0, 40.0, 16.0), (212.0, 0.0, 40.0, 16.0), (164.0, 0.0, 40.0, 16.0), (212.0, 50.0, 88.0, 24.0), (164.0, 50.0, 40.0, 50.0)]),
+        ("ltr", "grid min-h-[100px] w-[300px] grid-cols-3 content-start", &["h-4 w-10", "h-4 w-10", "h-4 w-10", "h-6 col-span-2", "w-10"], &[(0.0, 0.0, 40.0, 16.0), (100.0, 0.0, 40.0, 16.0), (200.0, 0.0, 40.0, 16.0), (0.0, 16.0, 200.0, 24.0), (200.0, 16.0, 40.0, 24.0)]),
+        ("ltr", "grid min-h-[100px] w-[300px] grid-cols-3 content-center", &["h-4 w-10", "h-4 w-10", "h-4 w-10", "h-6 col-span-2", "w-10"], &[(0.0, 30.0, 40.0, 16.0), (100.0, 30.0, 40.0, 16.0), (200.0, 30.0, 40.0, 16.0), (0.0, 46.0, 200.0, 24.0), (200.0, 46.0, 40.0, 24.0)]),
+        ("ltr", "grid min-h-[100px] w-[300px] grid-cols-3 content-normal", &["h-4 w-10", "h-4 w-10", "h-4 w-10", "h-6 col-span-2", "w-10"], &[(0.0, 0.0, 40.0, 16.0), (100.0, 0.0, 40.0, 16.0), (200.0, 0.0, 40.0, 16.0), (0.0, 46.0, 200.0, 24.0), (200.0, 46.0, 40.0, 54.0)]),
+        ("ltr", "grid min-h-[100px] w-[300px] grid-cols-3 content-between", &["h-4 w-10", "h-4 w-10", "h-4 w-10", "h-6 col-span-2", "w-10"], &[(0.0, 0.0, 40.0, 16.0), (100.0, 0.0, 40.0, 16.0), (200.0, 0.0, 40.0, 16.0), (0.0, 76.0, 200.0, 24.0), (200.0, 76.0, 40.0, 24.0)]),
+        ("ltr", "grid h-[20px] w-[60px] gap-2 grid-cols-[40px_40px] grid-rows-[20px_20px] content-start justify-start", &["", "", ""], &[(0.0, 0.0, 40.0, 20.0), (48.0, 0.0, 40.0, 20.0), (0.0, 28.0, 40.0, 20.0)]),
+        ("ltr", "grid h-[20px] w-[60px] gap-2 grid-cols-[40px_40px] grid-rows-[20px_20px] content-end justify-end", &["", "", ""], &[(-28.0, -28.0, 40.0, 20.0), (20.0, -28.0, 40.0, 20.0), (-28.0, 0.0, 40.0, 20.0)]),
+        ("ltr", "grid h-[20px] w-[60px] gap-2 grid-cols-[40px_40px] grid-rows-[20px_20px] content-center justify-center", &["", "", ""], &[(-14.0, -14.0, 40.0, 20.0), (34.0, -14.0, 40.0, 20.0), (-14.0, 14.0, 40.0, 20.0)]),
+        ("ltr", "grid h-[20px] w-[60px] gap-2 grid-cols-[40px_40px] grid-rows-[20px_20px] content-between justify-between", &["", "", ""], &[(0.0, 0.0, 40.0, 20.0), (48.0, 0.0, 40.0, 20.0), (0.0, 28.0, 40.0, 20.0)]),
+        ("ltr", "grid h-[20px] w-[60px] gap-2 grid-cols-[40px_40px] grid-rows-[20px_20px] content-around justify-around", &["", "", ""], &[(0.0, 0.0, 40.0, 20.0), (48.0, 0.0, 40.0, 20.0), (0.0, 28.0, 40.0, 20.0)]),
+        ("ltr", "grid h-[20px] w-[60px] gap-2 grid-cols-[40px_40px] grid-rows-[20px_20px] content-evenly justify-evenly", &["", "", ""], &[(0.0, 0.0, 40.0, 20.0), (48.0, 0.0, 40.0, 20.0), (0.0, 28.0, 40.0, 20.0)]),
+        ("ltr", "grid h-[20px] w-[60px] gap-2 grid-cols-[40px_40px] grid-rows-[20px_20px] content-stretch justify-stretch", &["", "", ""], &[(0.0, 0.0, 40.0, 20.0), (48.0, 0.0, 40.0, 20.0), (0.0, 28.0, 40.0, 20.0)]),
+        ("ltr", "grid h-[20px] w-[60px] gap-2 grid-cols-[40px_40px] grid-rows-[20px_20px] content-normal justify-normal", &["", "", ""], &[(0.0, 0.0, 40.0, 20.0), (48.0, 0.0, 40.0, 20.0), (0.0, 28.0, 40.0, 20.0)]),
+        ("ltr", "grid min-h-[100px] w-[300px] grid-rows-[1fr_3fr] content-center", &["", ""], &[(0.0, 0.0, 300.0, 25.0), (0.0, 25.0, 300.0, 75.0)]),
+        ("ltr", "grid h-[100px] w-[300px] grid-cols-2 content-between", &["h-4"], &[(0.0, 0.0, 150.0, 16.0)]),
+    ];
+    for (dir, class, items, expected) in cases {
+        let items: Vec<String> = items.iter().map(|c| div(c, "")).collect();
+        let page = lay(&format!(
+            r#"{{"type": "div", "dir": "{dir}", "children": [{}]}}"#,
+            div(class, &items.join(","))
+        ));
+        let grid = rect(&page, 1);
+        for (i, e) in expected.iter().enumerate() {
+            let r = rect(&page, i + 2);
+            let got = (r.0 - grid.0, r.1 - grid.1, r.2, r.3);
+            // Chrome rounds to 1/64 px.
+            let ok = [(got.0, e.0), (got.1, e.1), (got.2, e.2), (got.3, e.3)]
+                .iter()
+                .all(|(a, b)| (a - b).abs() < 0.05);
+            assert!(ok, "{dir} {class}, item {i}: got {got:?}, expected {e:?}");
+        }
+    }
+}
+
 #[test]
 fn grid_items_align_in_their_area() {
     // The second item's height is `auto`: 16 px of content.
