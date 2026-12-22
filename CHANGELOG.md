@@ -8,6 +8,12 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **otf-typeset, otf-typeset-layout, otf-typeset-style:** 2D-Engine 0.4,
+  otf-pdf 0.5 and otf-pixels 0.8 (were 0.3, 0.4 and 0.7); otf-fonts stays
+  at 0.7, which they build on, so a build holds one copy of each. The
+  scenes `render_scenes` returns are 2D-Engine 0.4's. No golden changed.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added

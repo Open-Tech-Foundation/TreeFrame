@@ -293,7 +293,7 @@ licence for that one crate, as Fonts does. The default `bundled-fonts` feature a
 allows that licence for that crate only, as Fonts does.
 
 **Where the 2D-Engine crates come from:**
-- `geom`, `color`, `scene`, `draw`, `cpu` and `svg` are on crates.io at 0.3.0; use
+- `geom`, `color`, `scene`, `draw`, `cpu` and `svg` are on crates.io at 0.4.0; use
   those, never local path dependencies. `otf-typeset-style` parses colours
   with `draw`'s `parse_color` (D8).
 - `otf-2d-engine-testing` stays `publish = false` on purpose. The golden
@@ -314,7 +314,7 @@ allows that licence for that crate only, as Fonts does.
 | 2D-Engine | **`otf-2d-engine-svg`:** a scene-to-SVG writer, the vector counterpart of `otf-pdf-write`. *Done:* on crates.io at 0.3.0 | T3b |
 | 2D-Engine | Blurred shadows (T6.4) for `shadow-*`; until then `shadow-*` is an error | T3 |
 | PDF | Write blend modes (`/BM`) and transparency-group flags (`/I`, `/K`); jumps to positions inside a page | T5 |
-| PDF | A release on 2D-Engine 0.3 and otf-fonts 0.7. *Done:* otf-pdf 0.4.0, one copy of each with Typeset's | T5 |
+| PDF | A release on 2D-Engine 0.3 and otf-fonts 0.7. *Done:* otf-pdf 0.4.0, and 0.5.0 on 2D-Engine 0.4, one copy of each with Typeset's | T5 |
 
 ## 9. Tasks
 
