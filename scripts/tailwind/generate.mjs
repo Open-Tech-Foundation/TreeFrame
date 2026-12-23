@@ -172,7 +172,7 @@ const SUPPORTED = [
   // Print
   /^break-(before|after)-(auto|avoid|page|all|avoid-page|left|right|column)$/,
   /^break-inside-(auto|avoid|avoid-page|avoid-column)$/,
-  /^box-decoration-slice$/,
+  /^box-decoration-(slice|clone)$/,
 ];
 
 // Classes beyond Tailwind's suggestion list: arbitrary values, modifiers,
@@ -245,7 +245,7 @@ const UNSUPPORTED = [
   'text-shadow-sm', 'underline-offset-2', 'indent-4',
   'list-inside', 'list-image-none', 'list-[upper-roman]', 'select-none', 'skew-x-6', 'rotate-x-45', 'backdrop-blur', 'filter',
   'p-4!', 'w-dvh', 'h-lh', 'font-stretch-condensed', 'text-wrap', 'wrap-break-word',
-  'justify-center-safe', 'max-w-[40ch]', 'w-[calc(100%-2rem)]', 'box-decoration-clone',
+  'justify-center-safe', 'max-w-[40ch]', 'w-[calc(100%-2rem)]',
 ];
 
 // ---- Resolving a class set ---------------------------------------------------

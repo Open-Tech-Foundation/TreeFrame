@@ -145,7 +145,7 @@
   "classes": [
     {"group": "Layout", "utilities": [
       {"root": "bottom", "bare": false, "negative": true, "kinds": ["spacing", "fraction", "arbitrary"], "keywords": ["auto", "full"]},
-      {"root": "box-decoration", "bare": false, "negative": false, "kinds": [], "keywords": ["slice"]},
+      {"root": "box-decoration", "bare": false, "negative": false, "kinds": [], "keywords": ["clone", "slice"]},
       {"root": "break-after", "bare": false, "negative": false, "kinds": [], "keywords": ["all", "auto", "avoid", "avoid-page", "column", "left", "page", "right"]},
       {"root": "break-before", "bare": false, "negative": false, "kinds": [], "keywords": ["all", "auto", "avoid", "avoid-page", "column", "left", "page", "right"]},
       {"root": "break-inside", "bare": false, "negative": false, "kinds": [], "keywords": ["auto", "avoid", "avoid-column", "avoid-page"]},
@@ -325,7 +325,6 @@
     {"kind": "class", "patterns": ["*-safe"], "hint": "Use the plain value, such as `justify-center`."},
     {"kind": "class", "patterns": ["*[*ch]", "*[*ex]", "*[*cqw]", "*[*cqh]", "*[*cap]", "*[*ic]", "*[*lh]"], "hint": "Use px, rem, em, % or the theme's scale."},
     {"kind": "class", "patterns": ["*[calc(*", "*[min(*", "*[max(*", "*[clamp(*", "*[var(*"], "hint": "Use a fixed value, or let `flex` or `grid` size it."},
-    {"kind": "class", "patterns": ["box-decoration-clone"], "hint": "Not supported: `box-decoration-slice` is the default and the only mode."},
     {"kind": "class", "patterns": ["object-fill", "object-none", "object-scale-down", "object-top*", "object-bottom*", "object-left*", "object-right*", "object-center"], "hint": "Use `object-contain` or `object-cover`; images are centred."},
     {"kind": "class", "patterns": ["sr-only", "not-sr-only"], "hint": "Text is drawn or it is not: leave it out of the tree, or use `hidden`."},
     {"kind": "class", "patterns": ["content-none", "content-[*"], "hint": "Pseudo-elements are not drawn: add a real element to the tree."},
@@ -355,7 +354,6 @@
     {"kind": "property", "patterns": ["background-blend-mode"], "hint": "Only normal blending, until 2D-Engine has blend modes."},
     {"kind": "property", "patterns": ["perspective*", "transform-style", "backface-visibility"], "hint": "Transforms are 2D: `rotate-*`, `scale-*` and `translate-*`."},
     {"kind": "property", "patterns": ["transform-origin"], "hint": "Not supported yet: transforms turn and scale about the box's centre."},
-    {"kind": "property", "patterns": ["box-decoration-break"], "hint": "Not supported: `slice` is the default and the only mode."},
     {"kind": "property", "patterns": ["isolation"], "hint": "Not needed: positioned boxes with `zIndex` already make their own stacking context."},
     {"kind": "property", "patterns": ["font-variant-numeric", "font-feature-settings"], "hint": "Not supported yet: numbers use the font's default figures."},
     {"kind": "property", "patterns": ["background-size", "background-position*", "background-repeat", "background-attachment", "background-origin", "background-clip"], "hint": "Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`)."},
@@ -364,8 +362,6 @@
     {"kind": "layout", "patterns": ["align-top", "align-bottom"], "hint": "Not supported yet on inline boxes: use `align-middle`, or `flex items-start` / `items-end` on the parent."},
     {"kind": "layout", "patterns": ["align-text-top", "align-text-bottom"], "hint": "On text, use `align-super`, `align-sub` or a length such as `align-[4px]`; on images and inline blocks they work."},
     {"kind": "layout", "patterns": ["nested align-middle"], "hint": "Put `align-middle` on the outermost inline box only."},
-    {"kind": "layout", "patterns": ["lang on an inline element"], "hint": "Set `lang` on a block: a paragraph has one language until otf-fonts takes one per span."},
-    {"kind": "layout", "patterns": ["dir on an inline element"], "hint": "Set `dir` on a block: bidi isolation inside a paragraph is not supported."},
     {"kind": "layout", "patterns": ["misplaced table content"], "hint": "Put cells in rows (`tr`/`table-row`) and rows in the table or a row group: Typeset makes no anonymous table boxes, except a `tbody` for rows directly in a `table`."},
     {"kind": "layout", "patterns": ["dashed or dotted collapsed borders"], "hint": "Use `border-separate`, or solid or double borders, in a collapsing table."},
     {"kind": "property", "patterns": ["hyphens"], "hint": "Not supported yet: lines break between words, or anywhere with `overflowWrap: \"anywhere\"`."}

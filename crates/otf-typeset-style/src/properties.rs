@@ -124,18 +124,13 @@ fn keyword_of<T: Copy + 'static>(
     move |text| values::keyword(text, table, what)
 }
 
-/// What `clone` would ask for, and why Typeset does not have it.
-pub(crate) const DECORATION_CLONE: &str = "box-decoration-break: clone, which repeats the \
-     border, padding and rounded corners on each piece of a box broken across pages or lines \
-     (Typeset slices them; lines would need otf-fonts to space every line end)";
-
 /// Errors starting with this are unsupported values, not invalid ones.
 pub(crate) const UNSUPPORTED: &str = "unsupported: ";
 
 fn box_decoration_break(text: &str) -> Result<BoxDecorationBreak, String> {
     match text.trim() {
         "slice" => Ok(BoxDecorationBreak::Slice),
-        "clone" => Err(format!("{UNSUPPORTED}{DECORATION_CLONE}")),
+        "clone" => Ok(BoxDecorationBreak::Clone),
         other => Err(format!("\"{other}\" is not slice or clone")),
     }
 }

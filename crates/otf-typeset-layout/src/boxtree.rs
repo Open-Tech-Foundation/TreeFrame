@@ -81,8 +81,14 @@ pub(crate) enum InlineItem {
         style: usize,
         slot: Option<Slot>,
     },
-    /// An inline element starts.
-    Open { style: usize, node: usize },
+    /// An inline element starts. With `dir`, its text is ordered apart from
+    /// the text around it, in this direction (HTML's `[dir] { unicode-bidi:
+    /// isolate }`).
+    Open {
+        style: usize,
+        node: usize,
+        isolate: Option<Direction>,
+    },
     /// The innermost open inline element ends.
     Close,
     /// An inline-block or inline image: one unbreakable object.
@@ -256,7 +262,7 @@ impl<'a> Builder<'a> {
     pub(crate) fn root(&mut self, tree: &Tree) -> Result<Option<BoxNode>, Error> {
         let root = tree.root();
         let segment = Segment::root(root.name()).with_id(root.id());
-        Ok(match self.node(root, segment, None)? {
+        Ok(match self.node(root, segment)? {
             Built::None => None,
             Built::Block(b) => Some(b),
             Built::Inline(items) => {
@@ -276,43 +282,6 @@ impl<'a> Builder<'a> {
         })
     }
 
-    /// otf-fonts takes one language and one base direction per paragraph:
-    /// an inline element can't change its parent's (each parent inline is
-    /// checked against its own, up to the paragraph's block). HTML would
-    /// isolate an inline `dir` (`unicode-bidi: isolate`).
-    fn same_paragraph(&self, index: usize, parent: usize) -> Result<(), Error> {
-        let lang = |i: usize| self.langs.get(i).cloned().flatten();
-        let (own, theirs) = (lang(index), lang(parent));
-        if own != theirs {
-            return Err(Error::unsupported(format!(
-                "lang \"{}\" on an inline element in a paragraph in {} (a paragraph has one \
-                 language until otf-fonts takes one per span)",
-                own.as_deref().unwrap_or("none"),
-                theirs.map_or("no language".to_owned(), |l| format!("\"{l}\"")),
-            ))
-            .with_hint(otf_typeset_style::gaps::layout_hint(
-                "lang on an inline element",
-            )));
-        }
-        let (own, theirs) = (self.style(index).direction, self.style(parent).direction);
-        if own != theirs {
-            let name = |d: Direction| match d {
-                Direction::Ltr => "ltr",
-                Direction::Rtl => "rtl",
-            };
-            return Err(Error::unsupported(format!(
-                "dir \"{}\" on an inline element in a {} paragraph (bidi isolation is not \
-                 supported; set dir on a block)",
-                name(own),
-                name(theirs),
-            ))
-            .with_hint(otf_typeset_style::gaps::layout_hint(
-                "dir on an inline element",
-            )));
-        }
-        Ok(())
-    }
-
     fn style(&self, index: usize) -> &ComputedStyle {
         // Every element has a style; the arena is built from them all.
         self.styles
@@ -320,12 +289,7 @@ impl<'a> Builder<'a> {
             .unwrap_or_else(|| unreachable_style())
     }
 
-    fn node(
-        &mut self,
-        node: &Node,
-        segment: Segment,
-        parent: Option<usize>,
-    ) -> Result<Built, Error> {
+    fn node(&mut self, node: &Node, segment: Segment) -> Result<Built, Error> {
         let index = match node {
             Node::Text(_) => return Ok(Built::None),
             _ => {
@@ -335,7 +299,7 @@ impl<'a> Builder<'a> {
             }
         };
         self.path.push(segment.clone());
-        let built = self.element(node, index, segment, parent);
+        let built = self.element(node, index, segment);
         let built = built.map_err(|e| {
             if e.path().is_some() {
                 e
@@ -347,13 +311,7 @@ impl<'a> Builder<'a> {
         built
     }
 
-    fn element(
-        &mut self,
-        node: &Node,
-        index: usize,
-        segment: Segment,
-        parent: Option<usize>,
-    ) -> Result<Built, Error> {
+    fn element(&mut self, node: &Node, index: usize, segment: Segment) -> Result<Built, Error> {
         if let Node::Element(e) = node
             && (e.href.is_some() || node.id().is_some())
         {
@@ -425,19 +383,19 @@ impl<'a> Builder<'a> {
             Node::Element(element) => match display {
                 Display::Grid => BoxKind::Grid(self.flex_items(&element.children, index)?),
                 Display::Table => {
-                    let parts = self.table_parts(&element.children, index, Part::Table)?;
+                    let parts = self.table_parts(&element.children, Part::Table)?;
                     BoxKind::Table(self.imply_tbody(parts, index))
                 }
                 Display::TableHeaderGroup | Display::TableRowGroup | Display::TableFooterGroup => {
                     BoxKind::TableGroup(
-                        self.table_parts(&element.children, index, Part::Group)?
+                        self.table_parts(&element.children, Part::Group)?
                             .into_iter()
                             .map(|(b, _)| b)
                             .collect(),
                     )
                 }
                 Display::TableRow => {
-                    BoxKind::TableRow(self.table_parts(&element.children, index, Part::Row)?)
+                    BoxKind::TableRow(self.table_parts(&element.children, Part::Row)?)
                 }
                 Display::Flex => BoxKind::Flex(self.flex_items(&element.children, index)?),
                 Display::Inline if !out_of_flow => {
@@ -459,14 +417,14 @@ impl<'a> Builder<'a> {
                         // becomes a block, a simplification of CSS's split.
                         self.flow(items, index)
                     } else {
-                        if let Some(parent) = parent
-                            && let Err(e) = self.same_paragraph(index, parent)
-                        {
-                            self.report(e)?;
-                        }
                         let mut all = vec![InlineItem::Open {
                             style: index,
                             node: index,
+                            isolate: element
+                                .props
+                                .dir
+                                .is_some()
+                                .then(|| self.style(index).direction),
                         }];
                         all.extend(items.into_iter().filter_map(Piece::into_inline));
                         all.push(InlineItem::Close);
@@ -565,12 +523,7 @@ impl<'a> Builder<'a> {
     /// groups or rows in a table, rows in a group, cells in a row (each with
     /// its column span). Whitespace text between them is dropped; anything
     /// else is unsupported (CSS would wrap it in anonymous table boxes).
-    fn table_parts(
-        &mut self,
-        children: &[Node],
-        parent: usize,
-        part: Part,
-    ) -> Result<Vec<(BoxNode, u32)>, Error> {
+    fn table_parts(&mut self, children: &[Node], part: Part) -> Result<Vec<(BoxNode, u32)>, Error> {
         let mut out = Vec::new();
         let mut counts: std::collections::HashMap<&'static str, usize> =
             std::collections::HashMap::new();
@@ -610,7 +563,7 @@ impl<'a> Builder<'a> {
                 Node::Element(e) => e.col_span.unwrap_or(1).max(1),
                 _ => 1,
             };
-            match self.node(child, segment.clone(), Some(parent))? {
+            match self.node(child, segment.clone())? {
                 Built::None => {}
                 Built::Block(b) => {
                     let display = self.style(b.style).display;
@@ -776,7 +729,7 @@ impl<'a> Builder<'a> {
                         }
                         continue;
                     }
-                    match self.node(child, segment, Some(parent))? {
+                    match self.node(child, segment)? {
                         Built::None => {}
                         Built::Block(b) if b.out_of_flow => pieces.push(Piece::OutOfFlow(b)),
                         Built::Block(b) => {
@@ -887,7 +840,7 @@ impl<'a> Builder<'a> {
     /// An inline element that is a flex item: a block of its own content.
     fn close_item(&mut self, run: &mut Vec<InlineItem>, items: &mut Vec<BoxNode>) {
         let mut taken = std::mem::take(run);
-        let Some(InlineItem::Open { style, node }) = taken.first() else {
+        let Some(InlineItem::Open { style, node, .. }) = taken.first() else {
             return;
         };
         let (style, node) = (*style, *node);

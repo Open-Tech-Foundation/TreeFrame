@@ -121,7 +121,8 @@ pub struct Fragment {
     /// repeated on every page.
     pub fixed: bool,
     /// The box began on an earlier page: this piece has no top border,
-    /// padding or corners (`box-decoration-break: slice`).
+    /// padding or corners (`box-decoration-break: slice`; with `clone` the
+    /// piece has them, and this is false).
     pub cut_before: bool,
     /// The box goes on to a later page: no bottom border, padding or
     /// corners on this piece.
@@ -306,6 +307,9 @@ pub struct InlineBox {
     /// The relative offset of it and the inline boxes around it, applied
     /// when painting.
     pub offset: (f32, f32),
+    /// Its paragraph runs right to left, so its pieces follow each other
+    /// from right to left.
+    pub rtl: bool,
     /// Its piece on each line it touches.
     pub pieces: Vec<InlinePiece>,
 }

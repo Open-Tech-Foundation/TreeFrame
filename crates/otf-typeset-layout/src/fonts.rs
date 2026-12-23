@@ -250,7 +250,17 @@ impl<'f> FontCache<'f> {
             query = query.style(FontStyle::Italic);
         }
         let fonts = self.fonts.collection();
-        let mut matches = fonts.stack(&query, text);
+        // Isolate controls draw nothing: no face is needed for them.
+        let visible: String = text
+            .chars()
+            .filter(|c| !crate::inline::is_isolate_control(*c))
+            .collect();
+        let mut matches = fonts.stack(&query, &visible);
+        // Fallbacks come in the order the text needs them, so a character
+        // only a bundled font has could put it before an added one, for the
+        // text after it too. The added faces come first in the collection.
+        let added = self.fonts.len();
+        matches.sort_by_key(|m| m.face.0 >= added);
         if matches.is_empty() {
             // Nothing named and nothing needed for the text (it may be empty
             // or only spaces): any face will do, as a browser's default.

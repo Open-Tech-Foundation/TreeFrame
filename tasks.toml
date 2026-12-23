@@ -92,6 +92,11 @@ run = "git diff --exit-code -- crates/otf-typeset/tests/fixtures"
 [tasks."svg:check"]
 run = "./scripts/svg-check.sh"
 
+# The golden documents against Chrome's rendering of the same trees as HTML
+# with the pinned Tailwind. Needs Node and Chrome.
+[tasks."chrome:check"]
+run = "./scripts/chrome-check.sh"
+
 # A short run per target: a regression gate, not a discovery campaign. Needs
 # cargo-fuzz and nightly.
 [tasks.fuzz]

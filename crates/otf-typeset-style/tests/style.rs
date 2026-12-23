@@ -597,7 +597,7 @@ fn orphans_and_widows_are_whole_line_counts() {
 }
 
 #[test]
-fn box_decoration_slices_and_refuses_to_clone() {
+fn box_decoration_slices_or_clones() {
     use otf_typeset_style::{BoxDecorationBreak, BreakBetween};
     assert_eq!(one("").box_decoration_break, BoxDecorationBreak::Slice);
     assert_eq!(
@@ -609,17 +609,14 @@ fn box_decoration_slices_and_refuses_to_clone() {
         s.get(0).unwrap().box_decoration_break,
         BoxDecorationBreak::Slice
     );
-    // `clone`, as a class or in `style`, is unsupported, and says why.
     for json in [
-        r##"{"type":"div","children":[{"type":"span","className":"box-decoration-clone"}]}"##,
-        r##"{"type":"div","children":[{"type":"span","style":{"boxDecorationBreak":"clone"}}]}"##,
+        r##"{"type":"div","className":"box-decoration-clone"}"##,
+        r##"{"type":"div","style":{"boxDecorationBreak":"clone"}}"##,
     ] {
-        let e = styles_with(json, &Theme::new(), A4).unwrap_err();
-        assert_eq!(e.code(), ErrorCode::Unsupported, "{e}");
-        let text = e.to_string();
-        assert!(text.contains("box-decoration-break: clone"), "{text}");
-        assert!(text.contains(" at div > span[1]. Hint: "), "{text}");
-        assert!(e.hint().is_some_and(|h| h.contains("slice")), "{text}");
+        assert_eq!(
+            styles(json).get(0).unwrap().box_decoration_break,
+            BoxDecorationBreak::Clone
+        );
     }
     let e = error(r##"{"type":"div","style":{"boxDecorationBreak":"both"}}"##);
     assert!(

@@ -193,11 +193,10 @@ pub struct Props {
     /// left to right when no node sets it.
     pub dir: Option<Dir>,
     /// HTML's `lang`: a BCP 47 language tag (`en`, `he-IL`, `sr-Latn`),
-    /// checked for shape. Inherited. A block passes it to text shaping as
-    /// its paragraphs' language; the root's is the document's language
-    /// ([`Tree::lang`](crate::Tree::lang)). An inline element whose
-    /// language differs from its paragraph's is unsupported until
-    /// otf-fonts takes a language per span.
+    /// checked for shape. Inherited. It chooses a font's glyphs for the
+    /// language, line breaks and `text-transform`, for a block's paragraphs
+    /// or an inline element's own text; the root's is the document's
+    /// language ([`Tree::lang`](crate::Tree::lang)).
     pub lang: Option<String>,
 }
 

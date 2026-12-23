@@ -975,12 +975,15 @@ pub enum BreakBetween {
 }
 
 /// `box-decoration-break`: how a box broken across pages or lines draws its
-/// pieces. Only `slice` is supported; `clone` is `ERR_TYPESET_UNSUPPORTED`.
+/// pieces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BoxDecorationBreak {
     /// Each piece is a slice of the whole box: no border, padding or
     /// rounded corners where it is cut.
     Slice,
+    /// Each piece is a whole box, with its own border, padding, rounded
+    /// corners and background, which take room at every cut.
+    Clone,
 }
 
 /// `break-inside`.

@@ -24,10 +24,10 @@ use otf_2d_engine_scene::{
 use otf_fonts::FaceId;
 use otf_typeset_layout::{Content, Face, Fragment, InlineBox, Rect, Sides, TableBorder, Text};
 use otf_typeset_style::{
-    BackgroundImage, BlendMode as CssBlend, BorderStyle, Color, ComputedStyle, DecorationStyle,
-    DecorationThickness, Display, GradientDirection, GradientStop, Interpolation, Length,
-    LinearGradient, Overflow, PositionAxis, RadialExtent, RadialGradient, RadialShape, RadialSize,
-    Radius, ZIndex, svg_paint,
+    BackgroundImage, BlendMode as CssBlend, BorderStyle, BoxDecorationBreak, Color, ComputedStyle,
+    DecorationStyle, DecorationThickness, Display, GradientDirection, GradientStop, Interpolation,
+    Length, LinearGradient, Overflow, PositionAxis, RadialExtent, RadialGradient, RadialShape,
+    RadialSize, Radius, ZIndex, svg_paint,
 };
 use otf_typeset_tree::{Error, LineCap, LineJoin, Paint as TreePaint, Shape, ShapeKind, Vector};
 
@@ -1688,10 +1688,11 @@ impl Painter<'_, '_> {
         }
     }
 
-    /// An inline box's background and border on each line it touches,
-    /// sliced as CSS's `box-decoration-break: slice`: the left border and
-    /// corners only where the line holds its start edge, the right where
-    /// it holds its end.
+    /// An inline box's background and border on each piece of it. Sliced
+    /// (`box-decoration-break: slice`), a piece has the left border and
+    /// corners only where it holds the box's left edge, the right where it
+    /// holds the right one, and its part of a background image laid over
+    /// all the pieces end to end; cloned, each piece is a box of its own.
     fn inline_box(
         &mut self,
         b: &InlineBox,
@@ -1701,7 +1702,21 @@ impl Painter<'_, '_> {
         outer: Affine,
     ) -> Result<(), Error> {
         let style = self.style(b.style).clone();
-        for piece in b.pieces.iter().filter(|p| lines.contains(&p.line)) {
+        let sliced = style.box_decoration_break == BoxDecorationBreak::Slice;
+        let whole: f32 = b.pieces.iter().map(|p| p.width).sum();
+        let rtl = b.rtl;
+        let mut before = 0.0;
+        for piece in &b.pieces {
+            // Where the image's box starts, seen from this piece.
+            let (image_x, image_w) = match (sliced, rtl) {
+                (false, _) => (0.0, piece.width),
+                (true, false) => (-before, whole),
+                (true, true) => (before + piece.width - whole, whole),
+            };
+            before += piece.width;
+            if !lines.contains(&piece.line) {
+                continue;
+            }
             let top = piece.baseline - b.ascent - b.padding.top - b.border.top;
             let bottom = piece.baseline + b.descent + b.padding.bottom + b.border.bottom;
             let (x, y) = (ox + b.offset.0 + piece.x, oy + b.offset.1 + top);
@@ -1723,7 +1738,7 @@ impl Painter<'_, '_> {
                     .fill(FillRule::NonZero, outer, &solid(color), &area)
                     .map_err(encode)?;
             }
-            self.background_image(&style, x, y, w, h, &area, outer)?;
+            self.background_image(&style, x + image_x, y, image_w, h, &area, outer)?;
             let sides = Sides {
                 left: if piece.left { b.border.left } else { 0.0 },
                 right: if piece.right { b.border.right } else { 0.0 },

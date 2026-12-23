@@ -2,9 +2,8 @@
 //! decide, before anything is measured: so [`check`] can report them all,
 //! and [`layout`](crate::layout) stops at the same first one.
 //!
-//! Building the box tree checks the structure (table parts, an inline
-//! element's `lang` and `dir`, `align-top` and `align-bottom` on inline
-//! boxes, `mix-blend-*`, SVG paint and paths). Then [`walk`] goes over the
+//! Building the box tree checks the structure (table parts, `align-top` and
+//! `align-bottom` on inline boxes, `mix-blend-*`, SVG paint and paths). Then [`walk`] goes over the
 //! boxes for what needs the whole inline formatting context or table:
 //! `vertical-align` shifts `inline.rs` cannot place, the collapsed borders
 //! of each table, and whether text has a font to be set in.
@@ -247,7 +246,7 @@ pub(crate) fn walk(
                             content |= slot.is_some() || is_content(text, ctx.style(*style));
                         }
                         InlineItem::Break { .. } => content = true,
-                        InlineItem::Open { style, node } => {
+                        InlineItem::Open { style, node, .. } => {
                             let own = ctx.style(*style);
                             content |= painted(own);
                             let next = match shift(scope_shift, parent_style, own, false) {

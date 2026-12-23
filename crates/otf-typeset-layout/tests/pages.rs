@@ -526,6 +526,52 @@ fn a_box_cut_by_a_break_reaches_the_page_end() {
     assert_eq!(at(&pages, 2), (1, 0.0));
 }
 
+/// `box-decoration-clone`: each piece has its border and padding, and the
+/// content makes room for them at every cut.
+#[test]
+fn a_cloned_box_keeps_its_edges_on_every_page() {
+    let doc = |class: &str| paginate(&div(&format!("p-4 border-2 {class}"), &boxes(&["h-16"; 9])));
+    let pages = doc("box-decoration-clone");
+    let found = pieces(&pages, 0);
+    // 300 - 2 × 18 holds four 64 px boxes a page.
+    assert_eq!(found.len(), 3);
+    for (page, rect, f) in &found {
+        assert!(!f.cut_before && !f.cut_after);
+        assert_eq!(rect.y, 0.0);
+        let height = if *page < 2 { 300.0 } else { 18.0 + 64.0 + 18.0 };
+        assert!((rect.height - height).abs() < 0.01, "{rect:?}");
+    }
+    for (node, page, y) in [(1, 0, 18.0), (4, 0, 210.0), (5, 1, 18.0), (9, 2, 18.0)] {
+        let (p, top) = at(&pages, node);
+        assert_eq!(p, page, "node {node}");
+        assert!((top - y).abs() < 0.01, "node {node}: {top}");
+    }
+    // Sliced: cut edges, and no room for them.
+    let pages = doc("");
+    let found = pieces(&pages, 0);
+    assert!(found[0].2.cut_after && found[1].2.cut_before);
+    assert_eq!(at(&pages, 5), (1, 0.0));
+
+    // Nested, around a paragraph's own lines: the outer box's edges are
+    // outside the inner one's.
+    let pages = paginate(&div(
+        "p-2 box-decoration-clone",
+        &format!(
+            r#"{{"type": "p", "className": "p-3 text-base/6 box-decoration-clone", "children": [{}]}}"#,
+            (0..30)
+                .map(|_| r##"{"type": "#text", "text": "x"}, {"type": "br"}"##)
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+    ));
+    // (300 - 2 × 8 - 2 × 12) / 24 = 10 lines.
+    let ranges = line_ranges(&pages, 1);
+    assert_eq!(ranges[0].1, 0..10, "{ranges:?}");
+    assert_eq!(ranges[1].1, 10..20);
+    let inner = pieces(&pages, 1);
+    assert_eq!((inner[1].1.y, inner[1].1.height), (8.0, 284.0));
+}
+
 #[test]
 fn content_with_no_break_is_cut_at_the_page_end() {
     let pages = paginate(&div("", &boxes(&["h-[700px]"])));

@@ -4,12 +4,14 @@
 use std::rc::Rc;
 
 use otf_fonts::{
-    Align, Atom, BaselineShift, Direction, InlineBox as FontBox, InlineEdge, LayoutOptions,
-    LineHeight as FontLineHeight, Span, SpanStyle, WordBreak as FontWordBreak, layout_spans,
+    Align, Atom, BaselineShift, DecorationBreak, Direction, InlineBox as FontBox, InlineEdge,
+    LayoutOptions, LineHeight as FontLineHeight, Span, SpanStyle, WordBreak as FontWordBreak,
+    layout_spans,
 };
 use otf_typeset_style::{
-    ComputedStyle, Direction as CssDirection, Length, LineClamp, LineHeight, Overflow,
-    OverflowWrap, TextAlign, TextOverflow, TextTransform, VerticalAlign, WhiteSpace, WordBreak,
+    BoxDecorationBreak, ComputedStyle, Direction as CssDirection, Length, LineClamp, LineHeight,
+    Overflow, OverflowWrap, TextAlign, TextOverflow, TextTransform, VerticalAlign, WhiteSpace,
+    WordBreak,
 };
 use otf_typeset_tree::Error;
 
@@ -21,6 +23,17 @@ use crate::fragment::{
 };
 
 const OBJECT: char = '\u{FFFC}';
+
+/// The controls CSS gives an isolated inline box (CSS Writing Modes 4
+/// §2.4.2): one before its text, by its direction, and one after.
+const LRI: char = '\u{2066}';
+const RLI: char = '\u{2067}';
+const PDI: char = '\u{2069}';
+
+/// A bidi control this module put in a paragraph's text: it draws nothing.
+pub(crate) fn is_isolate_control(c: char) -> bool {
+    matches!(c, LRI | RLI | PDI)
+}
 
 /// A laid-out paragraph.
 pub(crate) struct Para {
@@ -97,6 +110,8 @@ struct Elem {
     shift: Shift,
     offset: (f32, f32),
     spans: std::ops::Range<usize>,
+    /// Its text is isolated: a control follows it.
+    isolated: bool,
     /// Its text, in the paragraph's.
     range: std::ops::Range<usize>,
 }
@@ -255,7 +270,11 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         decorations: Vec::new(),
                     });
                 }
-                InlineItem::Open { style, node } => {
+                InlineItem::Open {
+                    style,
+                    node,
+                    isolate,
+                } => {
                     let parent = scope_of(&open, &elems);
                     let s = self.style(*style);
                     let edge = |margin, border: f32, padding: f32| {
@@ -271,7 +290,15 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     };
                     let shift = self.shift(parent, *style, None)?;
                     let (dx, dy) = crate::block::relative_offset(s, avail, None);
+                    if let Some(direction) = isolate {
+                        let control = match direction {
+                            CssDirection::Ltr => LRI,
+                            CssDirection::Rtl => RLI,
+                        };
+                        push_control(&mut text, &mut specs, control, parent);
+                    }
                     elems.push(Elem {
+                        isolated: isolate.is_some(),
                         style: *style,
                         node: *node,
                         start,
@@ -314,6 +341,10 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     if let Some(e) = elems.get_mut(i) {
                         e.spans.end = specs.len();
                         e.range.end = text.len();
+                    }
+                    if elems.get(i).is_some_and(|e| e.isolated) {
+                        let scope = scope_of(&open, &elems);
+                        push_control(&mut text, &mut specs, PDI, scope);
                     }
                 }
                 InlineItem::Atomic(b) => {
@@ -411,7 +442,9 @@ impl<'a, 'b> Ctx<'a, 'b> {
 
         let has_content = !atoms.is_empty()
             || specs.iter().any(|s| matches!(s.kind, SpanKind::Static(_)))
-            || text.chars().any(|c| !matches!(c, ' ' | OBJECT));
+            || text
+                .chars()
+                .any(|c| !matches!(c, ' ' | OBJECT) && !is_isolate_control(c));
         let any_painted = elems.iter().any(|e| self.painted(e.style));
         if !has_content && !any_painted {
             return Ok(Para {
@@ -448,13 +481,12 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 Some(stack) => {
                     let s = self.style(spec.style);
                     let size = font_px(s);
-                    Span::text(
-                        spec.range.clone(),
-                        SpanStyle::new(&stack.shapers, size)
-                            .line_height(line_height(s.line_height))
-                            .letter_spacing(len(s.letter_spacing, size))
-                            .baseline_shift(spec.shift.to_fonts()),
-                    )
+                    let mut style = SpanStyle::new(&stack.shapers, size)
+                        .line_height(line_height(s.line_height))
+                        .letter_spacing(len(s.letter_spacing, size))
+                        .baseline_shift(spec.shift.to_fonts());
+                    style.language = self.lang(spec.style);
+                    Span::text(spec.range.clone(), style)
                 }
                 None => Span::atom(
                     spec.range.clone(),
@@ -476,7 +508,15 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 || self.anchors.contains(&e.node)
             {
                 boxed.push(i);
-                boxes.push(FontBox::new(e.range.clone()).edges(e.start, e.end));
+                let decoration = match self.style(e.style).box_decoration_break {
+                    BoxDecorationBreak::Slice => DecorationBreak::Slice,
+                    BoxDecorationBreak::Clone => DecorationBreak::Clone,
+                };
+                boxes.push(
+                    FontBox::new(e.range.clone())
+                        .edges(e.start, e.end)
+                        .decoration_break(decoration),
+                );
             }
         }
         let options = options(cstyle, self.lang(container), width, base_size);
@@ -484,6 +524,15 @@ impl<'a, 'b> Ctx<'a, 'b> {
             .map_err(|e| self.err(Error::invalid(format!("text layout: {e}"))))?;
         drop(spans);
         self.round_normal_lines(&mut layout, &specs, &stacks, cstyle, &base_stack);
+        if elems.iter().any(|e| e.isolated) {
+            // The controls did their work; nothing is drawn for them.
+            for run in layout.lines.iter_mut().flat_map(|l| &mut l.runs) {
+                run.glyphs.retain(|g| {
+                    let at = text.get(g.cluster as usize..).unwrap_or_default();
+                    !at.chars().next().is_some_and(is_isolate_control)
+                });
+            }
+        }
 
         let height = layout.height;
         let block_width = layout.width;
@@ -556,6 +605,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     padding: padding(s, avail),
                     border: border(s),
                     offset: e.offset,
+                    rtl: cstyle.direction == CssDirection::Rtl,
                     pieces: pieces(index, e, &specs, &layout),
                 });
             }
@@ -762,6 +812,23 @@ impl<'a, 'b> Ctx<'a, 'b> {
         };
         parent.shift.raised(by)
     }
+}
+
+/// Adds a bidi control to the text, in a span of its own in `scope`.
+fn push_control(text: &mut String, specs: &mut Vec<SpanSpec>, control: char, scope: Scope) {
+    let start = text.len();
+    text.push(control);
+    specs.push(SpanSpec {
+        range: start..text.len(),
+        style: scope.style,
+        kind: SpanKind::Text,
+        width: 0.0,
+        ascent: 0.0,
+        descent: 0.0,
+        shift: scope.shift,
+        offset: scope.offset,
+        decorations: Vec::new(),
+    });
 }
 
 /// The pieces of the inline box Fonts numbers `index`: its border box on

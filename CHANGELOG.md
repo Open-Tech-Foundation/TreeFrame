@@ -9,6 +9,19 @@ versioning: [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **otf-typeset-style, otf-typeset-layout, otf-typeset:**
+  `box-decoration-clone` (`boxDecorationBreak: "clone"`). A span that wraps
+  has its border, padding, rounded corners and background on every line's
+  piece, and a box a page break cuts has them on every page's; both make
+  room for them. A sliced span's gradient now runs over all its pieces, as
+  in browsers, not over each.
+- **otf-typeset-layout:** `lang` and `dir` on inline elements. `lang` goes
+  to Fonts with the element's text, for its glyphs, line breaks and case;
+  `dir` isolates the text (HTML's `[dir] { unicode-bidi: isolate }`), so it
+  does not reorder what is around it. Both were errors.
+- `tsr chrome:check`, also in CI: every golden document as HTML with the
+  pinned Tailwind, rendered by Chrome, must match its golden within
+  tolerance. New golden: `inline-boxes`.
 - **otf-typeset, otf-typeset-style, otf-typeset-layout:** box shadows and
   rings, in PNG, SVG and PDF. `box-shadow` in `style` objects takes a CSS
   list, outer and `inset`, and the classes `shadow-*` (sizes, `shadow-[…]`,
@@ -29,6 +42,9 @@ versioning: [SemVer](https://semver.org/).
   fuzz seeds.
 
 ### Fixed
+- **otf-typeset-layout:** a character only a bundled font has (`✓`) no
+  longer puts the text after it in the bundled font when `font-family`
+  names no added font. Added fonts always come first.
 - **otf-typeset-layout:** grids follow `justify-content` and
   `align-content` (`justify-*`, `content-*`), which they ignored: `auto`
   tracks always stretched into the free space, and other tracks stayed at

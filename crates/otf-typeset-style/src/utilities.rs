@@ -919,8 +919,12 @@ fn keyword_effects(root: &str, name: &str) -> Option<Effects> {
             BreakInside(values::keyword(name, BREAK_INSIDE, "").ok()?),
             "break-inside",
         ),
-        "box-decoration" if name == "slice" => (
-            BoxDecorationBreak(values::BoxDecorationBreak::Slice),
+        "box-decoration" => (
+            BoxDecorationBreak(match name {
+                "slice" => values::BoxDecorationBreak::Slice,
+                "clone" => values::BoxDecorationBreak::Clone,
+                _ => return None,
+            }),
             "box-decoration-break",
         ),
         "overflow" => return None,
@@ -935,9 +939,6 @@ fn keyword_effects(root: &str, name: &str) -> Option<Effects> {
 fn utility_effects(utility: &str, class: &Class<'_>) -> Result<Effects, Error> {
     if let Some(effects) = statics(utility) {
         return Ok(effects);
-    }
-    if utility == "box-decoration-clone" {
-        return Err(class.invalid(crate::properties::DECORATION_CLONE.to_owned()));
     }
     let parts = parts(utility).ok_or_else(|| class.unsupported())?;
     if let (Value::Named(name), None, false) = (&parts.value, &parts.modifier, parts.negative)

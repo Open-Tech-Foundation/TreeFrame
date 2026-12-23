@@ -30,7 +30,7 @@ const MISTAKES: &str = r##"{"type": "div", "id": "invoice", "className": "float-
         {"type": "div", "className": "p-4 p-4 focus:text-white", "style": {"width": "wide"}}
     ]},
     {"type": "img", "src": "logo", "className": "w-10"},
-    {"type": "span", "className": "box-decoration-clone w-[40ch] frobnicate-3"}
+    {"type": "span", "className": "outline-2 w-[40ch] frobnicate-3"}
 ]}"##;
 
 #[test]
@@ -66,7 +66,7 @@ fn a_tree_with_several_mistakes_reports_all_of_them_in_document_order() {
             (U, "div#invoice > div[1] > div[2]", "focus:text-white", true),
             // A bad value: no alternative to suggest.
             (I, "div#invoice > div[1] > div[2]", "width", false),
-            (U, "div#invoice > span[1]", "box-decoration-clone", true),
+            (U, "div#invoice > span[1]", "outline-2", true),
             (U, "div#invoice > span[1]", "w-[40ch]", true),
             // Not a Tailwind class at all: no gap covers it.
             (U, "div#invoice > span[1]", "frobnicate-3", false),
@@ -87,7 +87,6 @@ fn a_tree_with_several_mistakes_reports_all_of_them_in_document_order() {
     assert!(hint("text-shadow-md").contains("Only boxes"));
     assert!(hint("textShadow").contains("Only boxes"));
     assert!(hint("col-start-2").contains("source order"));
-    assert!(hint("box-decoration-clone").contains("Not supported"));
     assert!(hint("hover:bg-sky-100").contains("not interactive"));
     // Every render returns the first.
     let first = found[0].to_string();
@@ -396,8 +395,6 @@ fn layout_checks_are_validated() {
             "outermost",
         ),
         (span(r#""className": "align-text-top","#), "p > span[1]", "align-super"),
-        (span(r#""lang": "fr","#), "p > span[1]", "on a block"),
-        (span(r#""dir": "rtl","#), "p > span[1]", "on a block"),
         (
             r##"{"type": "table", "children": [{"type": "#text", "text": "a"}]}"##.into(),
             "table > #text[1]",

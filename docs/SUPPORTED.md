@@ -240,7 +240,7 @@ Breakpoints (`sm:` to `2xl:`) compare with the page area's width; `print:` alway
 | Class | Values |
 |---|---|
 | `bottom-*` | spacing scale (`4` = 1rem, any multiple of 0.25; `px` = 1px); fractions (`1/2`, `2/3`); arbitrary values (`[…]`); `auto`, `full`; negative |
-| `box-decoration-*` | `slice` |
+| `box-decoration-*` | `clone`, `slice` |
 | `break-after-*` | `all`, `auto`, `avoid`, `avoid-page`, `column`, `left`, `page`, `right` |
 | `break-before-*` | `all`, `auto`, `avoid`, `avoid-page`, `column`, `left`, `page`, `right` |
 | `break-inside-*` | `auto`, `avoid`, `avoid-column`, `avoid-page` |
@@ -475,7 +475,6 @@ Each refusal carries the hint below. `*` stands for any text.
 | `*-safe` | Use the plain value, such as `justify-center`. |
 | `*[*ch]`, `*[*ex]`, `*[*cqw]`, `*[*cqh]`, `*[*cap]`, `*[*ic]`, `*[*lh]` | Use px, rem, em, % or the theme's scale. |
 | `*[calc(*`, `*[min(*`, `*[max(*`, `*[clamp(*`, `*[var(*` | Use a fixed value, or let `flex` or `grid` size it. |
-| `box-decoration-clone` | Not supported: `box-decoration-slice` is the default and the only mode. |
 | `object-fill`, `object-none`, `object-scale-down`, `object-top*`, `object-bottom*`, `object-left*`, `object-right*`, `object-center` | Use `object-contain` or `object-cover`; images are centred. |
 | `sr-only`, `not-sr-only` | Text is drawn or it is not: leave it out of the tree, or use `hidden`. |
 | `content-none`, `content-[*` | Pseudo-elements are not drawn: add a real element to the tree. |
@@ -515,7 +514,6 @@ Each refusal carries the hint below. `*` stands for any text.
 | `background-blend-mode` | Only normal blending, until 2D-Engine has blend modes. |
 | `perspective*`, `transform-style`, `backface-visibility` | Transforms are 2D: `rotate-*`, `scale-*` and `translate-*`. |
 | `transform-origin` | Not supported yet: transforms turn and scale about the box's centre. |
-| `box-decoration-break` | Not supported: `slice` is the default and the only mode. |
 | `isolation` | Not needed: positioned boxes with `zIndex` already make their own stacking context. |
 | `font-variant-numeric`, `font-feature-settings` | Not supported yet: numbers use the font's default figures. |
 | `background-size`, `background-position*`, `background-repeat`, `background-attachment`, `background-origin`, `background-clip` | Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`). |
@@ -530,7 +528,5 @@ Each refusal carries the hint below. `*` stands for any text.
 | `align-top`, `align-bottom` | Not supported yet on inline boxes: use `align-middle`, or `flex items-start` / `items-end` on the parent. |
 | `align-text-top`, `align-text-bottom` | On text, use `align-super`, `align-sub` or a length such as `align-[4px]`; on images and inline blocks they work. |
 | `nested align-middle` | Put `align-middle` on the outermost inline box only. |
-| `lang on an inline element` | Set `lang` on a block: a paragraph has one language until otf-fonts takes one per span. |
-| `dir on an inline element` | Set `dir` on a block: bidi isolation inside a paragraph is not supported. |
 | `misplaced table content` | Put cells in rows (`tr`/`table-row`) and rows in the table or a row group: Typeset makes no anonymous table boxes, except a `tbody` for rows directly in a `table`. |
 | `dashed or dotted collapsed borders` | Use `border-separate`, or solid or double borders, in a collapsing table. |

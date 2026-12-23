@@ -310,10 +310,6 @@ pub const GAPS: &[Gap] = &[
         "Use a fixed value, or let `flex` or `grid` size it.",
     ),
     class(
-        &["box-decoration-clone"],
-        "Not supported: `box-decoration-slice` is the default and the only mode.",
-    ),
-    class(
         &[
             "object-fill",
             "object-none",
@@ -529,10 +525,6 @@ pub const GAPS: &[Gap] = &[
         "Not supported yet: transforms turn and scale about the box's centre.",
     ),
     property(
-        &["box-decoration-break"],
-        "Not supported: `slice` is the default and the only mode.",
-    ),
-    property(
         &["isolation"],
         "Not needed: positioned boxes with `zIndex` already make their own stacking context.",
     ),
@@ -570,14 +562,6 @@ pub const GAPS: &[Gap] = &[
     layout(
         &["nested align-middle"],
         "Put `align-middle` on the outermost inline box only.",
-    ),
-    layout(
-        &["lang on an inline element"],
-        "Set `lang` on a block: a paragraph has one language until otf-fonts takes one per span.",
-    ),
-    layout(
-        &["dir on an inline element"],
-        "Set `dir` on a block: bidi isolation inside a paragraph is not supported.",
     ),
     layout(
         &["misplaced table content"],

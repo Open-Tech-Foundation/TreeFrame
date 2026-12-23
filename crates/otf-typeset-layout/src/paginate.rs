@@ -21,10 +21,11 @@
 //! row, a table row, `thead` and `tfoot`, images and transformed boxes.
 //! Inline blocks and positioned boxes go with the line or position they
 //! have. A box cut by a break loses its borders, padding and corners at the
-//! cut (`box-decoration-break: slice`); a box going on to the next page
-//! reaches the page area's end, as Chrome draws it, but a table ends after
-//! its last row on the page, and its `tfoot`, repeated. Its `thead` repeats
-//! at the top of each page it goes on to.
+//! cut (`box-decoration-break: slice`), or has them on every piece, with
+//! room made for them (`clone`). A box going on to the next page reaches
+//! the page area's end, as Chrome draws it, but a table ends after its last
+//! row on the page, and its `tfoot`, repeated. Its `thead` repeats at the
+//! top of each page it goes on to.
 //!
 //! `fixed` boxes repeat on every page, placed on the whole sheet (D6).
 //! `<PageNumber/>` and `<PageCount/>` are filled in after the pages are
@@ -35,8 +36,8 @@
 use std::collections::HashMap;
 
 use otf_typeset_style::{
-    BreakBetween, BreakInside, ComputedStyle, Direction, Display, FlexDirection, LengthAuto,
-    Overflow, Position, Styles,
+    BoxDecorationBreak, BreakBetween, BreakInside, ComputedStyle, Direction, Display,
+    FlexDirection, LengthAuto, Overflow, Position, Styles,
 };
 use otf_typeset_tree::{Error, Limit, Tree};
 
@@ -132,8 +133,9 @@ struct Candidate {
     forced: bool,
     /// The side of the page a forced break goes on to, if it asks for one.
     side: Option<PageSide>,
-    /// The tables (by element) whose body it cuts, outermost first: their
-    /// `thead` and `tfoot` repeat around it.
+    /// The boxes (by element) it cuts that have something to repeat around
+    /// it, outermost first: tables, their `thead` and `tfoot`; boxes with
+    /// `box-decoration-break: clone`, their edges.
     open: Vec<usize>,
 }
 
@@ -197,20 +199,23 @@ struct Repeat {
     borders: Vec<TableBorder>,
 }
 
-/// A table that may break, by element.
+/// What a table or a cloned box that may break repeats.
 #[derive(Clone, Debug, Default)]
 struct Table {
     head: Option<Repeat>,
     foot: Option<Repeat>,
+    /// The border and padding a cloned box has at the top and bottom of
+    /// each piece, outside the rest.
+    edges: (f32, f32),
 }
 
 impl Table {
     fn head_height(&self) -> f32 {
-        self.head.as_ref().map_or(0.0, |r| r.frag.rect.height)
+        self.edges.0 + self.head.as_ref().map_or(0.0, |r| r.frag.rect.height)
     }
 
     fn foot_height(&self) -> f32 {
-        self.foot.as_ref().map_or(0.0, |r| r.frag.rect.height)
+        self.edges.1 + self.foot.as_ref().map_or(0.0, |r| r.frag.rect.height)
     }
 }
 
@@ -221,9 +226,9 @@ struct Range {
     a: f32,
     /// Where its content ends; infinite on the last page.
     b: f32,
-    /// Tables going on from the page before, outermost first.
+    /// Tables and cloned boxes going on from the page before, outermost first.
     start_open: Vec<usize>,
-    /// Tables going on to the next page, outermost first.
+    /// Those going on to the next page, outermost first.
     end_open: Vec<usize>,
     /// A page added so the next one is on the side a break asks for: it
     /// holds no content.
@@ -360,6 +365,18 @@ impl<'p> Walk<'p> {
                 Class::Allowed
             }
         };
+        let mono = monolithic(f, style);
+        if mono && f.rect.height <= self.area_h + 0.5 {
+            return;
+        }
+        let resort = resort || mono;
+        let mut inner = open.to_vec();
+        let table = style.display == Display::Table && f.node.is_some();
+        let cloned = style.box_decoration_break == BoxDecorationBreak::Clone;
+        if let Some(node) = f.node.filter(|_| table || cloned) {
+            self.repeats(f, node, table, cloned);
+            inner.push(node);
+        }
         if let Content::Text(t) = &f.content {
             let lines = &t.layout.lines;
             let n = lines.len();
@@ -371,25 +388,11 @@ impl<'p> Walk<'p> {
                 let end = y + t.y + prev.top + prev.height;
                 let start = y + t.y + next.top;
                 let avoided = avoid || i < orphans || n - i < widows;
-                self.push(end, start, class(avoided), false, None, open);
+                self.push(end, start, class(avoided), false, None, &inner);
             }
             // Atoms on the lines go with their lines.
             return;
         }
-        let mono = monolithic(f, style);
-        if mono && f.rect.height <= self.area_h + 0.5 {
-            return;
-        }
-        let resort = resort || mono;
-        let mut inner = open.to_vec();
-        let table = match f.node {
-            Some(node) if style.display == Display::Table => {
-                self.table(f, node);
-                inner.push(node);
-                true
-            }
-            _ => false,
-        };
         let mut kids: Vec<&Fragment> = f
             .children
             .iter()
@@ -425,8 +428,9 @@ impl<'p> Walk<'p> {
         }
     }
 
-    /// Notes a table's repeating `thead` and `tfoot`.
-    fn table(&mut self, f: &Fragment, node: usize) {
+    /// Notes a table's repeating `thead` and `tfoot`, and a cloned box's
+    /// edges.
+    fn repeats(&mut self, f: &Fragment, node: usize, is_table: bool, cloned: bool) {
         let borders: &[TableBorder] = match &f.content {
             Content::TableBorders(list) => list,
             _ => &[],
@@ -439,14 +443,21 @@ impl<'p> Walk<'p> {
         let head = f
             .children
             .first()
-            .filter(|c| display(c) == Display::TableHeaderGroup);
-        let foot = f
-            .children
-            .last()
-            .filter(|c| f.children.len() > 1 && display(c) == Display::TableFooterGroup);
+            .filter(|c| is_table && display(c) == Display::TableHeaderGroup);
+        let foot = f.children.last().filter(|c| {
+            is_table && f.children.len() > 1 && display(c) == Display::TableFooterGroup
+        });
         let table = Table {
             head: head.map(repeat),
             foot: foot.map(repeat),
+            edges: if cloned {
+                (
+                    f.border.top + f.padding.top,
+                    f.border.bottom + f.padding.bottom,
+                )
+            } else {
+                (0.0, 0.0)
+            },
         };
         self.tables.insert(node, table);
     }
@@ -718,7 +729,7 @@ impl<'p> Plan<'p> {
                 .iter()
                 .filter(|c| !c.fixed && !range.blank);
             for c in flow {
-                if let Some((mut f, top)) = slice.slice(c, c.rect.y, 0.0, false) {
+                if let Some((mut f, top)) = slice.slice(c, c.rect.y, Around::default()) {
                     f.rect.y = top;
                     root.children.push(f);
                 }
@@ -787,8 +798,22 @@ struct Slice<'s, 'p> {
     hi: f32,
     first: bool,
     last: bool,
-    /// The repeated `thead`s' height at the top.
+    /// The height of what repeats at the top.
     head: f32,
+}
+
+/// What surrounds a box on a page.
+#[derive(Clone, Copy, Default)]
+struct Around {
+    /// The height of what the boxes around it repeat at the page's top.
+    heads: f32,
+    /// The height of what they repeat at its end.
+    feet: f32,
+    /// How many of the boxes around it go on to the next page and repeat
+    /// something.
+    open: usize,
+    /// One of those is a table.
+    in_table: bool,
 }
 
 impl<'s, 'p> Slice<'s, 'p> {
@@ -820,32 +845,21 @@ impl<'s, 'p> Slice<'s, 'p> {
         self.map(self.range.b)
     }
 
-    /// Where table `node`'s repeated `tfoot` goes: after the last row, below
-    /// the `tfoot`s of the tables inside it.
-    fn foot_y(&self, node: usize) -> f32 {
-        let inner: f32 = self
-            .range
+    /// The height of what repeats after the content before the break, for
+    /// the open boxes past the `depth` outermost.
+    fn feet_inside(&self, depth: usize) -> f32 {
+        self.range
             .end_open
             .iter()
-            .skip_while(|n| **n != node)
-            .skip(1)
+            .skip(depth)
             .filter_map(|n| self.plan.tables.get(n))
             .map(Table::foot_height)
-            .sum();
-        self.end() + inner
+            .sum()
     }
 
     /// `f`, whose top is at `y` in the layout, as it shows on this page, and
-    /// its top on the page; `None` if it is not on it. `head_above` is the
-    /// height of the repeated `thead`s of the tables around it; `in_open` is
-    /// whether it is inside a table going on to the next page.
-    fn slice(
-        &self,
-        f: &Fragment,
-        y: f32,
-        head_above: f32,
-        in_open: bool,
-    ) -> Option<(Fragment, f32)> {
+    /// its top on the page; `None` if it is not on it.
+    fn slice(&self, f: &Fragment, y: f32, around: Around) -> Option<(Fragment, f32)> {
         let bottom = y + f.rect.height;
         let visible = if f.rect.height <= EPS {
             y >= self.lo - EPS && y < self.hi - EPS
@@ -858,23 +872,22 @@ impl<'s, 'p> Slice<'s, 'p> {
         let style = self.plan.style(f.style);
         let cut_before = !self.first && y < self.lo - EPS;
         let cut_after = !self.last && bottom > self.hi + EPS;
-        let table = f.node.filter(|_| style.display == Display::Table);
+        let is_table = style.display == Display::Table;
+        let table = f.node;
         let table_info = table.and_then(|n| self.plan.tables.get(&n));
         let starts_open = table.is_some_and(|n| self.range.start_open.contains(&n));
         let ends_open = table.is_some_and(|n| self.range.end_open.contains(&n));
         let top = if cut_before {
-            self.plan.area.y + head_above
+            self.plan.area.y + around.heads
         } else {
             self.map(y)
         };
         let bottom = if !cut_after {
             self.map(bottom)
-        } else if let (true, Some(n), Some(t)) = (ends_open, table, table_info) {
-            self.foot_y(n) + t.foot_height()
-        } else if in_open {
-            self.end()
+        } else if is_table || around.in_table {
+            self.end() + self.feet_inside(around.open)
         } else {
-            self.plan.area.y + self.plan.area.height
+            self.plan.area.y + self.plan.area.height - around.feet
         };
         // Content placed relative to the box moves by this.
         let delta = self.map(y) - top;
@@ -888,17 +901,15 @@ impl<'s, 'p> Slice<'s, 'p> {
         if !cut_before {
             out.marker.clone_from(&f.marker);
         }
-        out.cut_before = cut_before || f.cut_before;
-        out.cut_after = cut_after || f.cut_after;
+        let cloned = style.box_decoration_break == BoxDecorationBreak::Clone;
+        out.cut_before = (cut_before && !(cloned && starts_open)) || f.cut_before;
+        out.cut_after = (cut_after && !(cloned && ends_open)) || f.cut_after;
         // Where the repeated `thead` and `tfoot` go, relative to the table.
-        let head_at = (starts_open && table_info.is_some_and(|t| t.head.is_some()))
-            .then_some(self.plan.area.y + head_above - top);
-        let foot_at = match (ends_open, table) {
-            (true, Some(n)) if table_info.is_some_and(|t| t.foot.is_some()) => {
-                Some(self.foot_y(n) - top)
-            }
-            _ => None,
-        };
+        let head_at = (starts_open && table_info.is_some_and(|t| t.head.is_some())).then_some(
+            self.plan.area.y + around.heads + table_info.map_or(0.0, |t| t.edges.0) - top,
+        );
+        let foot_at = (ends_open && table_info.is_some_and(|t| t.foot.is_some()))
+            .then_some(self.end() + self.feet_inside(around.open + 1) - top);
         out.content = self.content(
             f,
             y,
@@ -909,20 +920,21 @@ impl<'s, 'p> Slice<'s, 'p> {
             foot_at,
             table_info,
         );
-        let child_head = head_above
-            + if starts_open {
-                table_info.map_or(0.0, Table::head_height)
-            } else {
-                0.0
-            };
-        let child_open = in_open || ends_open;
+        let repeated =
+            |on: bool, height: fn(&Table) -> f32| table_info.filter(|_| on).map_or(0.0, height);
+        let inside = Around {
+            heads: around.heads + repeated(starts_open, Table::head_height),
+            feet: around.feet + repeated(ends_open, Table::foot_height),
+            open: around.open + usize::from(ends_open),
+            in_table: around.in_table || (is_table && ends_open),
+        };
         if let (Some(at), Some(head)) = (head_at, table_info.and_then(|t| t.head.as_ref())) {
             let mut copy = head.frag.clone();
             copy.rect.y = at;
             out.children.push(copy);
         }
         for c in &f.children {
-            if let Some((mut cf, ctop)) = self.slice(c, y + c.rect.y, child_head, child_open) {
+            if let Some((mut cf, ctop)) = self.slice(c, y + c.rect.y, inside) {
                 cf.rect.y = ctop - top;
                 out.children.push(cf);
             }

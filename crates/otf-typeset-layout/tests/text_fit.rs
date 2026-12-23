@@ -971,52 +971,151 @@ fn a_paragraph_language_cases_text_its_way() {
     assert_eq!(text(&laid.page).2.text, "İ");
 }
 
+/// `lang` on an inline element: its text is a span of its own, in that
+/// language.
 #[test]
-fn an_inline_element_cannot_change_the_paragraph_language_or_direction() {
-    let span = |attrs: &str| {
-        p_with(
-            r#""lang": "en","#,
-            "",
-            &format!(
-                r#"{}, {{"type": "span", {attrs} "children": [{}]}}"#,
-                t("a "),
-                t("b")
-            ),
-        )
-    };
-    let e = try_lay(&span(r#""lang": "fr","#)).unwrap_err();
-    assert_eq!(e.code(), ErrorCode::Unsupported);
-    assert!(
-        e.to_string().contains(r#"lang "fr" on an inline element"#),
-        "{e}"
-    );
-    assert_eq!(
-        e.path().map(ToString::to_string).as_deref(),
-        Some("p > span[1]")
-    );
-    assert!(e.hint().is_some_and(|h| h.contains("on a block")), "{e}");
-    // The same language, and a block child with its own, are fine.
-    lay(&span(r#""lang": "en","#));
-    lay(&format!(
-        r#"{{"type": "div", "lang": "en", "children": [{}, {}]}}"#,
-        t("a"),
-        p_with(r#""lang": "he","#, "", &t("שלום"))
-    ));
-    // `dir` on an inline element: only its paragraph's own direction.
-    let e = try_lay(&span(r#""dir": "rtl","#)).unwrap_err();
-    assert_eq!(e.code(), ErrorCode::Unsupported);
-    assert!(e.to_string().contains("bidi isolation"), "{e}");
-    assert!(e.hint().is_some_and(|h| h.contains("on a block")), "{e}");
-    lay(&span(r#""dir": "ltr","#));
-    // `auto` resolving to the paragraph's direction is fine, too.
-    lay(&span(r#""dir": "auto","#));
-    let e = try_lay(&p(
+fn an_inline_element_has_its_own_language() {
+    let laid = lay(&p_with(
+        r#""lang": "en","#,
         "",
         &format!(
-            r#"{{"type": "span", "dir": "auto", "children": [{}]}}"#,
-            t("שלום")
+            r#"{}, {{"type": "span", "lang": "tr", "children": [{}]}}, {}"#,
+            t("title "),
+            t("istanbul"),
+            t(" in")
         ),
-    ))
-    .unwrap_err();
-    assert_eq!(e.code(), ErrorCode::Unsupported);
+    ));
+    let (_, _, para) = text(&laid.page);
+    assert_eq!(para.text, "title istanbul in");
+    let ranges: Vec<_> = lines(&laid.page)[0]
+        .runs
+        .iter()
+        .map(|r| r.range.clone())
+        .collect();
+    assert_eq!(ranges.len(), 3, "{ranges:?}");
+}
+
+/// `dir` on an inline element isolates its text (HTML's `[dir] {
+/// unicode-bidi: isolate }`): what is inside does not reorder what is
+/// around it.
+#[test]
+fn an_inline_dir_isolates_its_text() {
+    // Without isolation, "1" after Hebrew joins its right-to-left run and
+    // goes to its left.
+    let row = |attrs: &str| {
+        let laid = lay(&p(
+            "",
+            &format!(
+                r#"{{"type": "span", {attrs} "children": [{}]}}, {}"#,
+                t("שלום"),
+                t(" 1 x")
+            ),
+        ));
+        let (_, _, para) = text(&laid.page);
+        let x = |c: char| {
+            let at = para.text.find(c).unwrap() as u32;
+            runs(&para.layout)
+                .flat_map(|r| &r.glyphs)
+                .find(|g| g.cluster == at)
+                .unwrap()
+                .x
+        };
+        let glyphs = runs(&para.layout).flat_map(|r| &r.glyphs).count();
+        let width = para.layout.lines[0].width;
+        (x('1') > x('ש'), glyphs, width)
+    };
+    let (after, plain_glyphs, plain_width) = row("");
+    assert!(!after, "the plain digit joins the Hebrew");
+    for attrs in [r#""dir": "rtl","#, r#""dir": "auto","#] {
+        let (after, glyphs, width) = row(attrs);
+        assert!(after, "{attrs}: the digit stays after the Hebrew");
+        // The controls draw nothing and take no room.
+        assert_eq!(glyphs, plain_glyphs, "{attrs}");
+        // (The space is in the other font now, so not quite equal.)
+        assert!((width - plain_width).abs() < 1.0, "{width} {plain_width}");
+    }
+    // Inside: `ltr` in a right-to-left paragraph keeps its own order.
+    let laid = lay(&p_with(
+        r#""dir": "rtl","#,
+        "",
+        &format!(
+            r#"{}, {{"type": "span", "dir": "ltr", "className": "px-1 bg-red-500", "children": [{}]}}"#,
+            t("שלום "),
+            t("+1 555!")
+        ),
+    ));
+    let (_, _, para) = text(&laid.page);
+    let xs: Vec<f32> = "+!"
+        .chars()
+        .map(|c| {
+            let at = para.text.find(c).unwrap() as u32;
+            runs(&para.layout)
+                .flat_map(|r| &r.glyphs)
+                .find(|g| g.cluster == at)
+                .unwrap()
+                .x
+        })
+        .collect();
+    assert!(xs[0] < xs[1], "{xs:?}");
+    let piece = &boxes(&laid)[0].pieces;
+    assert_eq!(piece.len(), 1);
+    assert!(piece[0].x < xs[0] && piece[0].left && piece[0].right);
+    // An empty one takes no line.
+    let laid = lay(&p("", r#"{"type": "span", "dir": "rtl"}"#));
+    assert_eq!(laid.page.root.children[0].rect.height, 0.0);
+}
+
+/// `box-decoration-clone`: every line's piece has both edges, and they take
+/// room there.
+#[test]
+fn a_cloned_inline_box_has_its_edges_on_every_line() {
+    let span = |class: &str| {
+        lay(&p(
+            "w-28",
+            &el(
+                "span",
+                &format!("px-2 border bg-red-500 {class}"),
+                &t("one two three four five"),
+            ),
+        ))
+    };
+    let laid = span("box-decoration-clone");
+    let (_, _, para) = text(&laid.page);
+    let pieces = &boxes(&laid)[0].pieces;
+    assert!(pieces.len() >= 2);
+    for (piece, line) in pieces.iter().zip(&para.layout.lines) {
+        assert!(piece.left && piece.right, "{piece:?}");
+        let first = line.runs.first().unwrap().glyphs.first().unwrap();
+        near(piece.x, first.x - 9.0, "8 px padding and 1 px border");
+        assert!(piece.x + piece.width <= 112.0 + 0.01, "{piece:?}");
+    }
+    let sliced = span("");
+    let sliced = &boxes(&sliced)[0].pieces;
+    assert!(!sliced[0].right && !sliced[sliced.len() - 1].left);
+}
+
+/// The bundled fonts only draw what the added ones lack, whichever comes
+/// first in the text and whether or not `font-family` names an added one.
+#[cfg(feature = "bundled-fonts")]
+#[test]
+fn a_leading_fallback_does_not_change_the_font_after_it() {
+    let glyphs = |json: &str| {
+        let laid = lay(json);
+        let (_, _, para) = text(&laid.page);
+        let at = para.text.find("hello").unwrap() as u32;
+        runs(&para.layout)
+            .flat_map(|r| &r.glyphs)
+            .filter(|g| g.cluster >= at)
+            .map(|g| (g.id, g.advance))
+            .collect::<Vec<_>>()
+    };
+    let plain = glyphs(&p("", &t("hello")));
+    assert_eq!(plain.len(), 5);
+    assert_eq!(glyphs(&p("", &t("✓ hello"))), plain, "after a check mark");
+    let isolated = format!(
+        r#"{{"type": "span", "dir": "rtl", "children": [{}]}}, {}"#,
+        t("שלום"),
+        t(" hello")
+    );
+    assert_eq!(glyphs(&p("", &isolated)), plain, "after an isolate");
 }
