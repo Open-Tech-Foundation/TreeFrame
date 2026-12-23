@@ -146,14 +146,8 @@ pub const GAPS: &[Gap] = &[
         "Use `flex` or `grid` on a block, or wrap the content in an `inline-block`.",
     ),
     class(
-        &[
-            "inline-table",
-            "table-caption",
-            "table-column",
-            "table-column-group",
-        ],
-        "Use `table` (or the `table` tag) with rows of cells; put a caption in a block above \
-         the table.",
+        &["inline-table", "table-column", "table-column-group"],
+        "Use `table` (or the `table` tag) with rows of cells, sized by the first row (`w-*`).",
     ),
     class(
         &["sticky"],
@@ -613,6 +607,10 @@ pub const GAPS: &[Gap] = &[
         &["misplaced table content"],
         "Put cells in rows (`tr`/`table-row`) and rows in the table or a row group: Typeset \
          makes no anonymous table boxes, except a `tbody` for rows directly in a `table`.",
+    ),
+    layout(
+        &["a table too large"],
+        "Split it into several tables, or give fewer `colSpan`s.",
     ),
     layout(
         &["dashed or dotted collapsed borders"],

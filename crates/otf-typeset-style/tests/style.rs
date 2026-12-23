@@ -5,9 +5,9 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use otf_typeset_style::{
-    Base, BorderCollapse, BorderSpacing, BorderStyle, BreakBetween, Color, ColorScheme,
-    ComputedStyle, Direction, Display, FontWeight, Length, LengthAuto, LineHeight, Media, Size,
-    Styles, TableLayout, TextAlign, Theme, VerticalAlign, ZIndex, compute,
+    Base, BorderCollapse, BorderSpacing, BorderStyle, BreakBetween, CaptionSide, Color,
+    ColorScheme, ComputedStyle, Direction, Display, FontWeight, Length, LengthAuto, LineHeight,
+    Media, Size, Styles, TableLayout, TextAlign, Theme, VerticalAlign, ZIndex, compute,
 };
 use otf_typeset_tree::{Element, ErrorCode, Limits, Node, Tag, Tree};
 
@@ -557,13 +557,10 @@ fn table_classes_set_layout_and_spacing() {
             y: Length::Px(5.0)
         }
     );
-    // Captions and columns are not supported yet.
-    for class in [
-        "table-caption",
-        "table-column",
-        "table-column-group",
-        "caption-top",
-    ] {
+    assert_eq!(one("caption-bottom").caption_side, CaptionSide::Bottom);
+    assert_eq!(one("caption-top").caption_side, CaptionSide::Top);
+    // Columns are not supported yet.
+    for class in ["table-column", "table-column-group"] {
         let json = format!(r#"{{"type": "div", "className": "{class}"}}"#);
         assert!(error(&json).contains("ERR_TYPESET_UNSUPPORTED"), "{class}");
     }
@@ -725,6 +722,7 @@ fn table_displays_in_style_objects_and_classes() {
         ("table-footer-group", Display::TableFooterGroup),
         ("table-row", Display::TableRow),
         ("table-cell", Display::TableCell),
+        ("table-caption", Display::TableCaption),
     ] {
         let s = styles(&format!(
             r#"{{"type":"div","style":{{"display":"{value}"}}}}"#
@@ -732,12 +730,7 @@ fn table_displays_in_style_objects_and_classes() {
         assert_eq!(s.get(0).unwrap().display, want, "style {value}");
         assert_eq!(one(value).display, want, "class {value}");
     }
-    for value in [
-        "table-caption",
-        "table-column",
-        "table-column-group",
-        "inline-table",
-    ] {
+    for value in ["table-column", "table-column-group", "inline-table"] {
         let e = error(&format!(
             r#"{{"type":"div","style":{{"display":"{value}"}}}}"#
         ));

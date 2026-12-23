@@ -992,6 +992,134 @@ pub const INLINE_BOXES: &str = r##"{"type": "div", "className": "flex h-full gap
 ]}"##;
 
 /// The golden documents: name, tree, page size, and base styles with the
+/// Tables: `rowSpan`, captions on both sides, and the backgrounds of rows
+/// behind cells that span them.
+pub fn tables() -> String {
+    let cell = |tag: &str, attrs: &str, class: &str, text: &str| {
+        format!(
+            r##"{{"type": "{tag}", {attrs} "className": "{class}", "children": [{{"type": "#text", "text": "{text}"}}]}}"##
+        )
+    };
+    let row = |class: &str, cells: &[String]| {
+        format!(
+            r##"{{"type": "tr", "className": "{class}", "children": [{}]}}"##,
+            cells.join(",")
+        )
+    };
+    let el = |tag: &str, class: &str, children: &[String]| {
+        format!(
+            r##"{{"type": "{tag}", "className": "{class}", "children": [{}]}}"##,
+            children.join(",")
+        )
+    };
+    let c = "border border-slate-400 px-2 py-1";
+    let collapsed = el(
+        "table",
+        "w-full border-2 border-slate-700",
+        &[
+            cell(
+                "caption",
+                "",
+                "caption-top pb-2 text-base font-bold",
+                "Collapsed borders",
+            ),
+            el(
+                "thead",
+                "bg-slate-200",
+                &[
+                    row(
+                        "",
+                        &[
+                            cell("th", r#""rowSpan": 2,"#, c, "Region"),
+                            cell("th", r#""colSpan": 2,"#, c, "Sales"),
+                            cell("th", r#""rowSpan": 2,"#, c, "Total"),
+                        ],
+                    ),
+                    row("", &[cell("th", "", c, "Q1"), cell("th", "", c, "Q2")]),
+                ],
+            ),
+            el(
+                "tbody",
+                "",
+                &[
+                    row(
+                        "bg-amber-100",
+                        &[
+                            cell(
+                                "td",
+                                r#""rowSpan": 3,"#,
+                                c,
+                                "North, with a longer name that wraps",
+                            ),
+                            cell("td", "", c, "10"),
+                            cell("td", "", c, "20"),
+                            cell("td", "", c, "30"),
+                        ],
+                    ),
+                    row(
+                        "bg-sky-100",
+                        &[
+                            cell("td", "", c, "11"),
+                            cell(
+                                "td",
+                                r#""rowSpan": 2,"#,
+                                "border-4 border-rose-500 px-2 align-bottom",
+                                "21",
+                            ),
+                            cell("td", "", c, "32"),
+                        ],
+                    ),
+                    row(
+                        "bg-emerald-100",
+                        &[cell("td", "", c, "12"), cell("td", "", c, "33")],
+                    ),
+                ],
+            ),
+        ],
+    );
+    let s = "border border-indigo-300 px-2 py-1";
+    let separate = el(
+        "table",
+        "w-full border-separate border-spacing-2 rounded-xl border-2 border-indigo-500 bg-indigo-50 caption-bottom",
+        &[
+            cell(
+                "caption",
+                "",
+                "pt-2 text-left text-xs text-slate-500 italic",
+                "Below the table, a caption that is long enough to take more than one line of the table's width.",
+            ),
+            el(
+                "tbody",
+                "bg-linear-to-b from-white to-indigo-300",
+                &[
+                    row(
+                        "",
+                        &[
+                            cell("td", r#""rowSpan": 2,"#, s, "2 rows"),
+                            cell("td", "", s, "one"),
+                            cell("td", r#""rowSpan": 0,"#, s, "to the end"),
+                        ],
+                    ),
+                    row("bg-rose-400/50", &[cell("td", "", s, "two")]),
+                    row("", &[cell("td", r#""colSpan": 2,"#, s, "2 columns")]),
+                    row(
+                        "h-14",
+                        &[
+                            cell("td", "", s, "a"),
+                            cell("td", "", "align-top px-2", "b"),
+                        ],
+                    ),
+                ],
+            ),
+        ],
+    );
+    el(
+        "div",
+        "grid h-full w-full grid-cols-2 items-start gap-6 bg-white p-6 text-sm text-slate-800",
+        &[collapsed, separate],
+    )
+}
+
 /// colour scheme.
 pub fn cases() -> Vec<(&'static str, String, f32, f32, Look)> {
     vec![
@@ -1070,6 +1198,7 @@ pub fn cases() -> Vec<(&'static str, String, f32, f32, Look)> {
             424.0,
             TAILWIND,
         ),
+        ("tables", tables(), 720.0, 320.0, TAILWIND),
         ("masks", MASKS.to_owned(), 720.0, 524.0, TAILWIND),
         (
             "cast-shadows",

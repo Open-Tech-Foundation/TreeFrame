@@ -401,6 +401,17 @@ fn element(tag: Tag, fields: &mut Fields) -> Result<Element, Error> {
         }
         element.col_span = Some(span as u32);
     }
+    if tag.has_col_span()
+        && let Some(value) = fields.take_either("rowSpan", "rowspan")?
+    {
+        let span = number(value, "rowSpan")?;
+        if span.fract() != 0.0 || !(0.0..=65534.0).contains(&span) {
+            return Err(Error::invalid(format!(
+                "\"rowSpan\" must be a whole number from 0 to 65534, not {span}"
+            )));
+        }
+        element.row_span = Some(span as u32);
+    }
     Ok(element)
 }
 

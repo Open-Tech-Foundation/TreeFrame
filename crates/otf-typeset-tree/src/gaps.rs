@@ -109,11 +109,6 @@ pub const GAPS: &[Gap] = &[
     },
     Gap {
         kind: GapKind::Tag,
-        patterns: &["caption"],
-        hint: "Table captions are not supported yet: put the caption in a block above the table.",
-    },
-    Gap {
-        kind: GapKind::Tag,
         patterns: &["col", "colgroup"],
         hint: "Table columns are not supported yet: size the cells of the first row (`w-*`), \
                with `table-fixed` to keep those widths.",
@@ -155,18 +150,13 @@ pub const GAPS: &[Gap] = &[
     },
     Gap {
         kind: GapKind::Attribute,
-        patterns: &["rowSpan", "rowspan"],
-        hint: "Row spans are not supported yet: split the cell, or use a grid.",
-    },
-    Gap {
-        kind: GapKind::Attribute,
         patterns: &[
             "onClick", "on*", "tabIndex", "tabindex", "role", "aria-*", "data-*", "key", "ref",
             "title", "alt", "target", "rel",
         ],
         hint: "Remove it: pages are not interactive, and only `className`, `style`, `id`, \
                `dir`, `lang`, `children` and the element's own attributes (`href`, `src`, \
-               `colSpan`) are read.",
+               `colSpan`, `rowSpan`) are read.",
     },
 ];
 
@@ -192,7 +182,7 @@ mod tests {
     #[test]
     fn tags_and_attributes_have_hints() {
         assert!(hint(GAPS, GapKind::Tag, "form").is_some());
-        assert!(hint(GAPS, GapKind::Tag, "caption").is_some());
+        assert!(hint(GAPS, GapKind::Tag, "colgroup").is_some());
         assert_eq!(hint(GAPS, GapKind::Tag, "div"), None);
         assert_eq!(
             hint(GAPS, GapKind::Attribute, "class"),

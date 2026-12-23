@@ -431,9 +431,23 @@ fn inline_box_padding_takes_room_on_the_line() {
 
 #[test]
 fn unsupported_layout_is_an_error_with_a_path() {
-    // A table caption: not laid out yet.
-    let e = try_lay(&div("", &div("table-caption", "")), 400.0, 300.0).unwrap_err();
-    assert_eq!(e.code(), ErrorCode::Unsupported, "{e}");
+    // Table parts where there is no table.
+    for part in ["table-row", "table-row-group", "table-caption"] {
+        let e = try_lay(&div("", &div(part, "")), 400.0, 300.0).unwrap_err();
+        assert_eq!(e.code(), ErrorCode::Unsupported, "{e}");
+        assert!(e.path().is_some() && e.hint().is_some(), "{e}");
+        assert!(e.to_string().contains("outside a table"), "{e}");
+    }
+    // A grid too large to lay out.
+    let row = |n: usize| {
+        el(
+            "tr",
+            "",
+            &vec![r#"{"type":"td","colSpan":1000}"#; n].join(","),
+        )
+    };
+    let e = try_lay(&el("table", "", &row(1001)), 400.0, 300.0).unwrap_err();
+    assert!(e.to_string().contains("more than 1000000 cells"), "{e}");
     assert!(e.path().is_some(), "{e}");
 }
 
@@ -1249,4 +1263,202 @@ fn table_displays_make_tables_of_any_element() {
             close(rect(&got, node), rect(&want, node));
         }
     }
+}
+
+/// A table: its name and height (0: `auto`), its rows, each with its height
+/// (0: `auto`) and cells (`rowSpan`, `colSpan`, content height, `height`), and
+/// Chrome's top and height of every row with no border spacing and with 4 px.
+type SpanCase = (
+    &'static str,
+    u32,
+    &'static [(u32, &'static [(u32, u32, u32, u32)])],
+    &'static [(f32, f32)],
+    &'static [(f32, f32)],
+);
+
+/// Measured in headless Chrome 159.
+#[rustfmt::skip]
+const ROW_SPANS: &[SpanCase] = &[
+    ("plain-excess", 0, &[(0, &[(2, 1, 100, 0), (1, 1, 20, 0)]), (0, &[(1, 1, 30, 0)])], &[(0.0, 40.0), (40.0, 60.0)], &[(4.0, 38.391), (46.391, 57.609)]),
+    ("first-fixed", 0, &[(20, &[(2, 1, 100, 0), (1, 1, 20, 0)]), (0, &[(1, 1, 30, 0)])], &[(0.0, 20.0), (20.0, 80.0)], &[(4.0, 20.0), (28.0, 76.0)]),
+    ("both-fixed", 0, &[(20, &[(2, 1, 100, 0), (1, 1, 20, 0)]), (40, &[(1, 1, 30, 0)])], &[(0.0, 33.328), (33.328, 66.672)], &[(4.0, 32.0), (40.0, 64.0)]),
+    ("second-empty", 0, &[(0, &[(2, 1, 100, 0), (1, 1, 20, 0)]), (0, &[])], &[(0.0, 100.0), (100.0, 0.0)], &[(4.0, 96.0), (104.0, 0.0)]),
+    ("both-empty", 0, &[(0, &[(2, 1, 100, 0)]), (0, &[])], &[(0.0, 0.0), (0.0, 100.0)], &[(4.0, 0.0), (8.0, 96.0)]),
+    ("three-empty", 0, &[(0, &[(3, 1, 90, 0)]), (0, &[]), (0, &[(1, 1, 10, 0)])], &[(0.0, 0.0), (0.0, 0.0), (0.0, 90.0)], &[(4.0, 0.0), (8.0, 0.0), (12.0, 82.0)]),
+    ("three-mid-empty", 0, &[(0, &[(3, 1, 90, 0), (1, 1, 20, 0)]), (0, &[]), (0, &[(1, 1, 10, 0)])], &[(0.0, 60.0), (60.0, 0.0), (60.0, 30.0)], &[(4.0, 54.656), (62.656, 0.0), (66.656, 27.344)]),
+    ("nested", 0, &[(0, &[(3, 1, 120, 0), (2, 1, 60, 0), (1, 1, 10, 0)]), (0, &[(1, 1, 10, 0)]), (0, &[(1, 1, 10, 0), (1, 1, 30, 0)])], &[(0.0, 40.0), (40.0, 40.0), (80.0, 40.0)], &[(4.0, 36.453), (44.453, 36.453), (84.906, 39.094)]),
+    ("orig-mid", 0, &[(0, &[(3, 1, 120, 0), (1, 1, 10, 0)]), (0, &[(2, 1, 20, 0)]), (0, &[])], &[(0.0, 10.0), (10.0, 90.0), (100.0, 20.0)], &[(4.0, 10.0), (18.0, 86.0), (108.0, 16.0)]),
+    ("over-end", 0, &[(0, &[(5, 1, 80, 0), (1, 1, 10, 0)]), (0, &[(1, 1, 20, 0)])], &[(0.0, 26.656), (26.656, 53.344)], &[(4.0, 25.328), (33.328, 50.672)]),
+    ("zero", 0, &[(0, &[(0, 1, 80, 0), (1, 1, 10, 0)]), (0, &[(1, 1, 20, 0)]), (0, &[(1, 1, 20, 0)])], &[(0.0, 16.0), (16.0, 32.0), (48.0, 32.0)], &[(4.0, 14.391), (22.391, 28.797), (55.188, 28.813)]),
+    ("first-only-span", 0, &[(0, &[(2, 1, 100, 0)]), (0, &[(1, 1, 20, 0)])], &[(0.0, 0.0), (0.0, 100.0)], &[(4.0, 0.0), (8.0, 96.0)]),
+    ("rowh-in-cell", 0, &[(0, &[(2, 1, 100, 0), (1, 1, 20, 25)]), (0, &[(1, 1, 30, 0)])], &[(0.0, 25.0), (25.0, 75.0)], &[(4.0, 25.0), (33.0, 71.0)]),
+    ("tall-auto", 180, &[(0, &[(1, 1, 20, 0)]), (0, &[(1, 1, 40, 0)])], &[(0.0, 60.0), (60.0, 120.0)], &[(4.0, 56.0), (64.0, 112.0)]),
+    ("tall-fixed", 180, &[(20, &[(1, 1, 20, 0)]), (0, &[(1, 1, 40, 0)])], &[(0.0, 20.0), (20.0, 160.0)], &[(4.0, 20.0), (28.0, 148.0)]),
+    ("tall-span", 200, &[(0, &[(2, 1, 100, 0), (1, 1, 20, 0)]), (0, &[(1, 1, 30, 0)])], &[(0.0, 80.0), (80.0, 120.0)], &[(4.0, 75.172), (83.172, 112.828)]),
+    ("tall-empty", 140, &[(0, &[(2, 1, 50, 0)]), (0, &[]), (0, &[(1, 1, 20, 0)])], &[(0.0, 0.0), (0.0, 100.0), (100.0, 40.0)], &[(4.0, 0.0), (8.0, 86.422), (98.422, 37.578)]),
+    ("fix+empty", 0, &[(20, &[(2, 1, 100, 0), (1, 1, 20, 0)]), (0, &[])], &[(0.0, 100.0), (100.0, 0.0)], &[(4.0, 96.0), (104.0, 0.0)]),
+    ("two-orig", 0, &[(0, &[(4, 1, 120, 0), (1, 1, 10, 0)]), (0, &[(2, 1, 0, 0)]), (0, &[(2, 1, 0, 0)]), (0, &[])], &[(0.0, 10.0), (10.0, 55.0), (65.0, 55.0), (120.0, 0.0)], &[(4.0, 10.0), (18.0, 49.0), (71.0, 49.0), (124.0, 0.0)]),
+    ("orig-nonempty", 0, &[(0, &[(3, 1, 120, 0), (1, 1, 10, 0)]), (0, &[(2, 1, 20, 0), (1, 1, 10, 0)]), (0, &[(1, 1, 10, 0)])], &[(0.0, 10.0), (10.0, 100.0), (110.0, 10.0)], &[(4.0, 10.0), (18.0, 92.0), (114.0, 10.0)]),
+    ("orig-empty-then-full", 0, &[(0, &[(3, 1, 120, 0), (1, 1, 10, 0)]), (0, &[(2, 1, 20, 0)]), (0, &[(1, 1, 10, 0)])], &[(0.0, 10.0), (10.0, 90.0), (100.0, 20.0)], &[(4.0, 10.0), (18.0, 86.0), (108.0, 16.0)]),
+    ("fixed-empty", 0, &[(20, &[(3, 1, 120, 0)]), (0, &[]), (0, &[(1, 1, 10, 0)])], &[(0.0, 20.0), (20.0, 0.0), (20.0, 100.0)], &[(4.0, 20.0), (28.0, 0.0), (32.0, 92.0)]),
+    ("fixedempty2", 0, &[(0, &[(2, 1, 100, 0)]), (20, &[])], &[(0.0, 0.0), (0.0, 100.0)], &[(4.0, 0.0), (8.0, 96.0)]),
+    ("overlap", 0, &[(0, &[(1, 1, 10, 0), (2, 1, 30, 0)]), (0, &[(1, 2, 10, 0)])], &[(0.0, 15.0), (15.0, 15.0)], &[(4.0, 13.0), (21.0, 13.0)]),
+    ("t-fixed-all", 180, &[(20, &[(1, 1, 20, 0)]), (40, &[(1, 1, 40, 0)])], &[(0.0, 60.0), (60.0, 120.0)], &[(4.0, 56.0), (64.0, 112.0)]),
+    ("t-fixed-empty", 180, &[(20, &[(1, 1, 20, 0)]), (0, &[])], &[(0.0, 20.0), (20.0, 160.0)], &[(4.0, 20.0), (28.0, 148.0)]),
+    ("t-fixed-empty2", 180, &[(20, &[(1, 1, 20, 0)]), (0, &[]), (0, &[])], &[(0.0, 20.0), (20.0, 80.0), (100.0, 80.0)], &[(4.0, 20.0), (28.0, 72.0), (104.0, 72.0)]),
+    ("t-cellh", 180, &[(0, &[(1, 1, 20, 20)]), (0, &[(1, 1, 40, 0)])], &[(0.0, 20.0), (20.0, 160.0)], &[(4.0, 20.0), (28.0, 148.0)]),
+];
+
+#[test]
+fn row_heights_are_shared_as_in_chrome() {
+    for (name, height, rows, none, four) in ROW_SPANS {
+        for (spacing, want) in [(0, none), (4, four)] {
+            let px = |h: u32| match h {
+                0 => String::new(),
+                h => format!("h-[{h}px]"),
+            };
+            let mut nodes = Vec::new();
+            let mut node = 2;
+            let rows: Vec<String> = rows
+                .iter()
+                .map(|(h, cells)| {
+                    nodes.push(node);
+                    node += 1 + 2 * cells.len();
+                    let cells: Vec<String> = cells
+                        .iter()
+                        .map(|(down, across, content, h)| {
+                            format!(
+                                r#"{{"type":"td","rowSpan":{down},"colSpan":{across},"className":"{}","children":[{}]}}"#,
+                                px(*h),
+                                div(&format!("w-5 h-[{content}px]"), "")
+                            )
+                        })
+                        .collect();
+                    el("tr", &px(*h), &cells.join(","))
+                })
+                .collect();
+            let class = format!(
+                "border-separate border-spacing-[{spacing}px] {}",
+                px(*height)
+            );
+            let page = lay(&el("table", &class, &el("tbody", "", &rows.join(","))));
+            for (i, (y, h)) in want.iter().enumerate() {
+                let r = rect(&page, nodes[i]);
+                assert!(
+                    (r.1 - y).abs() < 0.05 && (r.3 - h).abs() < 0.05,
+                    "{name}, spacing {spacing}, row {i}: {r:?}, Chrome has {y} {h}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn spanning_cells_take_their_columns_in_the_rows_below() {
+    let cell = |attrs: &str| format!(r#"{{"type":"td","className":"w-10 h-5"{attrs}}}"#);
+    let page = lay(&el(
+        "table",
+        "",
+        &el(
+            "tbody",
+            "",
+            &[
+                el(
+                    "tr",
+                    "",
+                    &[cell(r#","rowSpan":2"#), cell(""), cell(r#","rowSpan":0"#)].join(","),
+                ),
+                el("tr", "", &cell("")),
+                el("tr", "", &[cell(""), cell("")].join(",")),
+            ]
+            .join(","),
+        ),
+    ));
+    let at = |n| rect(&page, n);
+    close(at(3), (0.0, 0.0, 40.0, 40.0));
+    close(at(4), (40.0, 0.0, 40.0, 20.0));
+    // To the end of the group.
+    close(at(5), (80.0, 0.0, 40.0, 60.0));
+    close(at(7), (40.0, 20.0, 40.0, 20.0));
+    close(at(9), (0.0, 40.0, 40.0, 20.0));
+    close(at(10), (40.0, 40.0, 40.0, 20.0));
+    // The backgrounds of rows show behind their own cells only.
+    let (_, first) = find(&page, 2);
+    assert_eq!(first.areas.len(), 3);
+    let (_, second) = find(&page, 6);
+    assert_eq!(second.areas, [Rect::new(40.0, 0.0, 40.0, 20.0)]);
+}
+
+#[test]
+fn a_row_span_stops_at_its_group() {
+    let cell = |attrs: &str| format!(r#"{{"type":"td","className":"w-10 h-5"{attrs}}}"#);
+    let page = lay(&el(
+        "table",
+        "",
+        &[
+            el("thead", "", &el("tr", "", &cell(r#","rowSpan":65534"#))),
+            el("tbody", "", &el("tr", "", &[cell(""), cell("")].join(","))),
+        ]
+        .join(","),
+    ));
+    close(rect(&page, 3), (0.0, 0.0, 40.0, 20.0));
+    close(rect(&page, 6), (0.0, 20.0, 40.0, 20.0));
+}
+
+#[test]
+fn columns_only_a_col_span_makes_take_no_room() {
+    // As in browsers: `colSpan: 1000` is a common way to write "all".
+    let row = |cells: &[String]| el("tr", "", &cells.join(","));
+    let page = lay(&el(
+        "table",
+        "w-[108px] border-separate border-spacing-1",
+        &[
+            row(&[r#"{"type":"td","colSpan":1000,"className":"h-5"}"#.to_owned()]),
+            row(&[el("td", "h-5", ""), el("td", "h-5", "")]),
+        ]
+        .join(","),
+    ));
+    close(rect(&page, 2), (4.0, 4.0, 100.0, 20.0));
+    close(rect(&page, 5), (56.0, 28.0, 48.0, 20.0));
+}
+
+#[test]
+fn captions_go_above_and_below_as_in_chrome() {
+    let row = el("tr", "", &el("td", "h-[10px]", ""));
+    let caption = |class: &str| el("caption", class, &div("h-[10px] w-5", ""));
+    // Chrome: 100 × 43, the caption at 5 (12 high), the cell at 28.
+    let page = lay(&el(
+        "table",
+        "w-[100px] border-2 p-[3px] border-separate border-spacing-0",
+        &[caption("mt-[5px] mb-[6px] p-px"), row.clone()].join(","),
+    ));
+    close(rect(&page, 0), (0.0, 0.0, 100.0, 43.0));
+    close(rect(&page, 1), (0.0, 5.0, 100.0, 12.0));
+    close(rect(&page, 4), (5.0, 28.0, 90.0, 10.0));
+    let (_, table) = find(&page, 0);
+    assert_eq!(table.captions, (23.0, 0.0));
+    // The table's height is its grid's; the side is inherited.
+    let page = lay(&el(
+        "table",
+        "w-[100px] h-20 caption-bottom",
+        &[caption(""), caption("caption-top w-10"), row.clone()].join(","),
+    ));
+    close(rect(&page, 0), (0.0, 0.0, 100.0, 100.0));
+    close(rect(&page, 1), (0.0, 90.0, 100.0, 10.0));
+    close(rect(&page, 3), (0.0, 0.0, 40.0, 10.0));
+    close(rect(&page, 6), (0.0, 10.0, 100.0, 80.0));
+    // A flex item's height holds both.
+    let page = lay(&div(
+        "flex h-[100px]",
+        &el("table", "", &[caption(""), row.clone()].join(",")),
+    ));
+    close(rect(&page, 1), (0.0, 0.0, 20.0, 100.0));
+    close(rect(&page, 5), (0.0, 10.0, 20.0, 90.0));
+    // At least as wide as its caption needs.
+    let page = lay(&el(
+        "table",
+        "",
+        &[el("caption", "", &div("h-1 w-[120px]", "")), row].join(","),
+    ));
+    close(rect(&page, 0), (0.0, 0.0, 120.0, 14.0));
 }

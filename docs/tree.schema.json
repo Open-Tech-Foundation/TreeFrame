@@ -170,7 +170,7 @@
       "required": ["type"],
       "properties": {
         "type": {
-          "enum": ["div", "p", "span", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "table", "thead", "tbody", "tfoot", "tr", "strong", "em", "b", "i", "u", "s", "small", "sub", "sup", "br", "hr", "code", "pre", "section", "article", "header", "footer", "nav", "main", "aside", "figure", "figcaption", "blockquote", "address", "mark"]
+          "enum": ["div", "p", "span", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "table", "caption", "thead", "tbody", "tfoot", "tr", "strong", "em", "b", "i", "u", "s", "small", "sub", "sup", "br", "hr", "code", "pre", "section", "article", "header", "footer", "nav", "main", "aside", "figure", "figcaption", "blockquote", "address", "mark"]
         },
         "className": {
           "$ref": "#/$defs/className"
@@ -253,6 +253,12 @@
         },
         "colspan": {
           "$ref": "#/$defs/span"
+        },
+        "rowSpan": {
+          "$ref": "#/$defs/rowSpan"
+        },
+        "rowspan": {
+          "$ref": "#/$defs/rowSpan"
         },
         "children": {
           "$ref": "#/$defs/children"
@@ -375,6 +381,12 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 1000
+    },
+    "rowSpan": {
+      "type": "integer",
+      "description": "0 is to the end of the row group.",
+      "minimum": 0,
+      "maximum": 65534
     },
     "paintValue": {
       "type": "string",

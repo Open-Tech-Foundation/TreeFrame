@@ -234,6 +234,18 @@ fn check_element<'a>(
             )));
         }
     }
+    if let Some(span) = element.row_span {
+        if !element.tag.has_col_span() {
+            return Err(Error::invalid(format!(
+                "<{name}> cannot have a rowSpan; only <th> and <td> can"
+            )));
+        }
+        if span > 65534 {
+            return Err(Error::invalid(format!(
+                "\"rowSpan\" must be a whole number from 0 to 65534, not {span}"
+            )));
+        }
+    }
     Ok(())
 }
 

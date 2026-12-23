@@ -1,7 +1,11 @@
-//! Table layout (docs/PLAN.md §5): row groups, rows and cells; `colspan`;
-//! automatic and fixed column widths; the separate and collapsing border
-//! models; vertical alignment in cells. `rowspan`, captions and column
-//! elements come later.
+//! Table layout (docs/PLAN.md §5): row groups, rows and cells; `colspan` and
+//! `rowspan`; captions; automatic and fixed column widths; the separate and
+//! collapsing border models; vertical alignment in cells. Column elements
+//! come later.
+//!
+//! Heights go to rows as in Chrome (measured, see `share`), and the
+//! background of a row or row group shows behind its cells only, a cell
+//! that spans rows showing that of the row it starts in.
 //!
 //! In the collapsing model (Tailwind's preflight default) each grid line
 //! between cells gets one border, chosen as CSS 2 §17.6.2.1 says: the
@@ -14,8 +18,8 @@
 use std::ops::Range;
 
 use otf_typeset_style::{
-    BorderCollapse, BorderStyle, Color, ComputedStyle, Direction, Display, Length, Size,
-    TableLayout, VerticalAlign,
+    BorderCollapse, BorderStyle, CaptionSide, Color, ComputedStyle, Direction, Display, Length,
+    Size, TableLayout, VerticalAlign,
 };
 use otf_typeset_tree::Error;
 
@@ -42,16 +46,30 @@ type Between = (Vec<f32>, Vec<f32>, Option<Lines>);
 /// A row, in display order.
 struct Row<'b> {
     node: &'b BoxNode,
-    /// Its row group, as an index into the groups.
-    group: Option<usize>,
-    /// Each cell, its first column and its span.
-    cells: Vec<(&'b BoxNode, usize, usize)>,
+    cells: Vec<Cell<'b>>,
 }
+
+/// A cell at its place in the grid.
+#[derive(Clone, Copy)]
+struct Cell<'b> {
+    node: &'b BoxNode,
+    /// Its first column.
+    col: usize,
+    /// How many columns and rows it spans, 1 or more, within its row group.
+    cols: usize,
+    rows: usize,
+}
+
+/// The most cells (columns times rows) a table's grid may have.
+const MAX_GRID: usize = 1_000_000;
 
 struct Group<'b> {
     node: &'b BoxNode,
     rows: Range<usize>,
 }
+
+/// A table's rows, their groups and the number of columns.
+type Table<'b> = (Vec<Row<'b>>, Vec<Group<'b>>, usize);
 
 /// One border candidate on a grid line.
 #[derive(Clone, Debug)]
@@ -180,22 +198,65 @@ impl<'a, 'b> Ctx<'a, 'b> {
             && (matches!(b.kind, BoxKind::Table(_)) || style.display == Display::TableCell)
     }
 
-    /// For a collapsing table: resolves its borders as layout will, for
-    /// the styles it refuses there (dashed and dotted lines).
-    pub(crate) fn check_collapsed(&self, table: &'b BoxNode) -> Result<(), Error> {
+    /// Finds what layout refuses in a table: a grid that is too large, and
+    /// dashed and dotted lines in a collapsing one.
+    pub(crate) fn check_table(&self, table: &'b BoxNode) -> Result<(), Error> {
         let BoxKind::Table(parts) = &table.kind else {
             return Ok(());
         };
+        let (rows, groups, ncols) = self.rows(parts)?;
         if self.style(table.style).border_collapse != BorderCollapse::Collapse {
             return Ok(());
         }
-        let (rows, groups, ncols) = self.rows(parts);
         self.resolve_lines(table, &rows, &groups, ncols).map(|_| ())
     }
 
+    /// A table's captions, laid out across its border box `width` wide, each
+    /// at its `y` from the top of the ones on its side; and the height of
+    /// those above and below.
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn captions(
+        &mut self,
+        b: &'b BoxNode,
+        width: f32,
+    ) -> Result<(Vec<(CaptionSide, Fragment)>, (f32, f32)), Error> {
+        let mut out = Vec::new();
+        let mut heights = (0.0, 0.0);
+        let BoxKind::Table(parts) = &b.kind else {
+            return Ok((out, heights));
+        };
+        for part in parts {
+            let style = self.style(part.style);
+            if style.display != Display::TableCaption {
+                continue;
+            }
+            let sizing = Sizing {
+                bfc: true,
+                rtl_parent: self.style(b.style).direction == Direction::Rtl,
+                ..Sizing::default()
+            };
+            let mut laid = self.layout(part, width, None, sizing)?;
+            self.adopt(std::mem::take(&mut laid.pending));
+            let side = match style.caption_side {
+                CaptionSide::Top => &mut heights.0,
+                CaptionSide::Bottom => &mut heights.1,
+            };
+            let y = *side + laid.margin.top;
+            *side = y + laid.frag.rect.height + laid.margin.bottom;
+            place(&mut laid.frag, laid.margin.left, y, style, width, None);
+            out.push((style.caption_side, laid.frag));
+        }
+        Ok((out, heights))
+    }
+
     /// Rows in display order (the first header group first, the first
-    /// footer group last) and their groups.
-    fn rows(&self, parts: &'b [BoxNode]) -> (Vec<Row<'b>>, Vec<Group<'b>>, usize) {
+    /// footer group last), their groups, and the number of columns.
+    ///
+    /// Cells take the first free columns, as in HTML's table model
+    /// (§4.9.12.1): a cell from a row above that reaches down holds its own.
+    /// Columns no cell starts in, which only a `colspan` makes, are dropped,
+    /// as in browsers: `colSpan: 1000` spans a table of three columns.
+    fn rows(&self, parts: &'b [BoxNode]) -> Result<Table<'b>, Error> {
         let display = |b: &BoxNode| self.style(b.style).display;
         let head = parts
             .iter()
@@ -207,39 +268,89 @@ impl<'a, 'b> Ctx<'a, 'b> {
         order.extend(head);
         order.extend((0..parts.len()).filter(|i| Some(*i) != head && Some(*i) != foot));
         order.extend(foot);
-        let (mut rows, mut groups) = (Vec::new(), Vec::new());
-        let mut ncols = 0;
-        let mut add_row = |node: &'b BoxNode, group: Option<usize>, rows: &mut Vec<Row<'b>>| {
-            let mut cells = Vec::new();
-            let mut col = 0;
-            if let BoxKind::TableRow(list) = &node.kind {
-                for (cell, span) in list {
-                    let span = usize::try_from(*span).unwrap_or(1).max(1);
-                    cells.push((cell, col, span));
-                    col += span;
-                }
-            }
-            ncols = ncols.max(col);
-            rows.push(Row { node, group, cells });
+        let too_large = || {
+            Error::unsupported(format!(
+                "a table of more than {MAX_GRID} cells, columns times rows"
+            ))
+            .with_hint(otf_typeset_style::gaps::layout_hint("a table too large"))
         };
-        for i in order {
-            let Some(part) = parts.get(i) else { continue };
-            match &part.kind {
-                BoxKind::TableGroup(list) => {
-                    let start = rows.len();
-                    let g = groups.len();
-                    for row in list {
-                        add_row(row, Some(g), &mut rows);
+        let (mut rows, mut groups) = (Vec::new(), Vec::new());
+        // Whether a cell starts in each column.
+        let mut starts: Vec<bool> = Vec::new();
+        for part in order.into_iter().filter_map(|i| parts.get(i)) {
+            let BoxKind::TableGroup(list) = &part.kind else {
+                continue;
+            };
+            let first = rows.len();
+            // How many more rows each column is taken for.
+            let mut taken: Vec<usize> = Vec::new();
+            for (k, node) in list.iter().enumerate() {
+                let mut cells = Vec::new();
+                let mut col = 0;
+                if let BoxKind::TableRow(row) = &node.kind {
+                    for (cell, span) in row {
+                        while taken.get(col).is_some_and(|n| *n > 0) {
+                            col += 1;
+                        }
+                        let cols = usize::try_from(span.cols).unwrap_or(1).max(1);
+                        let left = list.len() - k;
+                        let down = match usize::try_from(span.rows).unwrap_or(1) {
+                            0 => left,
+                            n => n.min(left),
+                        };
+                        let end = col + cols;
+                        if end > MAX_GRID {
+                            return Err(too_large());
+                        }
+                        if taken.len() < end {
+                            taken.resize(end, 0);
+                        }
+                        if starts.len() < end {
+                            starts.resize(end, false);
+                        }
+                        if let Some(start) = starts.get_mut(col) {
+                            *start = true;
+                        }
+                        for n in taken.get_mut(col..end).into_iter().flatten() {
+                            *n = down.max(*n);
+                        }
+                        cells.push(Cell {
+                            node: cell,
+                            col,
+                            cols,
+                            rows: down,
+                        });
+                        col = end;
                     }
-                    groups.push(Group {
-                        node: part,
-                        rows: start..rows.len(),
-                    });
                 }
-                _ => add_row(part, None, &mut rows),
+                for n in &mut taken {
+                    *n = n.saturating_sub(1);
+                }
+                rows.push(Row { node, cells });
             }
+            groups.push(Group {
+                node: part,
+                rows: first..rows.len(),
+            });
         }
-        (rows, groups, ncols)
+        // Each column's index among those a cell starts in.
+        let mut ncols = 0;
+        let mut index = Vec::with_capacity(starts.len() + 1);
+        for start in starts {
+            index.push(ncols);
+            ncols += usize::from(start);
+        }
+        index.push(ncols);
+        if ncols.saturating_mul(rows.len()) > MAX_GRID {
+            return Err(too_large());
+        }
+        let at = |i: usize| index.get(i).copied().unwrap_or(ncols);
+        for cell in rows.iter_mut().flat_map(|r: &mut Row<'_>| &mut r.cells) {
+            let end = at(cell.col + cell.cols);
+            cell.col = at(cell.col);
+            cell.cols = end - cell.col;
+        }
+        Ok((rows, groups, ncols))
     }
 
     fn resolve_lines(
@@ -325,35 +436,35 @@ impl<'a, 'b> Ctx<'a, 'b> {
         // Cells, top left first: of two equal cell borders the earlier (the
         // one above or to the left) stays.
         for (r, row) in rows.iter().enumerate() {
-            for &(cell, col, span) in &row.cells {
-                let s = self.style(cell.style);
-                let cols = col..col + span;
+            for cell in &row.cells {
+                let owner = cell.node.style;
+                let s = self.style(owner);
+                let cols = cell.col..cell.col + cell.cols;
+                let end = r + cell.rows;
+                set_h(&mut lines, r, cols.clone(), edge(s, owner, 3, Side::Top));
                 set_h(
                     &mut lines,
-                    r,
+                    end,
                     cols.clone(),
-                    edge(s, cell.style, 3, Side::Top),
+                    edge(s, owner, 3, Side::Bottom),
                 );
-                set_h(
-                    &mut lines,
-                    r + 1,
-                    cols,
-                    edge(s, cell.style, 3, Side::Bottom),
-                );
-                set_v(&mut lines, r, col, edge(s, cell.style, 3, Side::Left));
-                set_v(
-                    &mut lines,
-                    r,
-                    col + span,
-                    edge(s, cell.style, 3, Side::Right),
-                );
+                for row in r..end {
+                    set_v(&mut lines, row, cols.start, edge(s, owner, 3, Side::Left));
+                    set_v(&mut lines, row, cols.end, edge(s, owner, 3, Side::Right));
+                }
             }
         }
         // No line inside a spanning cell.
         for (r, row) in rows.iter().enumerate() {
-            for &(_, col, span) in &row.cells {
-                for i in col + 1..col + span {
-                    if let Some(slot) = lines.v.get_mut(r).and_then(|row| row.get_mut(i)) {
+            for cell in &row.cells {
+                let (cols, end) = (cell.col..cell.col + cell.cols, r + cell.rows);
+                for line in lines.v.get_mut(r..end).into_iter().flatten() {
+                    for slot in line.get_mut(cols.start + 1..cols.end).into_iter().flatten() {
+                        *slot = None;
+                    }
+                }
+                for line in lines.h.get_mut(r + 1..end).into_iter().flatten() {
+                    for slot in line.get_mut(cols.clone()).into_iter().flatten() {
                         *slot = None;
                     }
                 }
@@ -384,7 +495,13 @@ impl<'a, 'b> Ctx<'a, 'b> {
             (vec![0.0f32; ncols], vec![0.0f32; ncols], vec![false; ncols]);
         let mut spanning = Vec::new();
         for row in rows {
-            for &(cell, col, span) in &row.cells {
+            for &Cell {
+                node: cell,
+                col,
+                cols: span,
+                ..
+            } in &row.cells
+            {
                 let (mut cmin, mut cmax) = self.intrinsic(cell)?;
                 let specified = self.cell_width(cell, width);
                 if let Some(w) = specified {
@@ -441,7 +558,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
         b: &'b BoxNode,
         parts: &'b [BoxNode],
     ) -> Result<(f32, f32), Error> {
-        let (rows, groups, ncols) = self.rows(parts);
+        let (rows, groups, ncols) = self.rows(parts)?;
         let between = self.between(b, &rows, &groups, ncols)?.0;
         let (min, max, _) = self.column_widths(&rows, ncols, None, &between)?;
         let lines: f32 = between.iter().sum();
@@ -492,7 +609,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
     ) -> Result<TableOut, Error> {
         let style = self.style(b.style);
         let rtl = style.direction == Direction::Rtl;
-        let (rows, groups, ncols) = self.rows(parts);
+        let (rows, groups, ncols) = self.rows(parts)?;
         let (vlines, hlines, lines) = self.between(b, &rows, &groups, ncols)?;
         let assignable = (width - vlines.iter().sum::<f32>()).max(0.0);
 
@@ -517,39 +634,65 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     .map_or(0.0, |v| v.iter().sum::<f32>())
         };
 
-        // Row heights, from each cell's height at its width.
+        // Row heights, from the height of each cell in one row at its width.
         let mut heights = Vec::with_capacity(rows.len());
+        // Rows with a height of their own, or a cell with one.
+        let mut fixed = Vec::with_capacity(rows.len());
         let mut naturals: Vec<Vec<(f32, Option<f32>)>> = Vec::with_capacity(rows.len());
-        for row in &rows {
-            let rs = self.style(row.node.style);
-            let mut h = definite(rs.height, None).unwrap_or(0.0);
+        let mut spanning = Vec::new();
+        for (r, row) in rows.iter().enumerate() {
+            let own = definite(self.style(row.node.style).height, None);
+            let mut h = own.unwrap_or(0.0);
+            let mut set = own.is_some();
             let (mut above, mut below) = (0.0f32, 0.0f32);
             let mut list = Vec::new();
-            for &(cell, col, span) in &row.cells {
-                let w = span_w(col, span);
-                let laid = self.layout(cell, w, None, cell_sizing(w, None))?;
+            for cell in &row.cells {
+                let w = span_w(cell.col, cell.cols);
+                let laid = self.layout(cell.node, w, None, cell_sizing(w, None))?;
                 let ch = laid.frag.rect.height;
-                h = h.max(ch);
-                if self.style(cell.style).vertical_align == VerticalAlign::Baseline {
+                let cs = self.style(cell.node.style);
+                if cell.rows == 1 {
+                    h = h.max(ch);
+                    set |= definite(cs.height, None).is_some();
+                } else {
+                    spanning.push((r, cell.rows, ch));
+                }
+                if cs.vertical_align == VerticalAlign::Baseline {
                     let base = laid.first_baseline.unwrap_or(ch);
                     above = above.max(base);
-                    below = below.max(ch - base);
+                    // How far down a spanning cell goes is not this row's.
+                    if cell.rows == 1 {
+                        below = below.max(ch - base);
+                    }
                 }
                 list.push((ch, laid.first_baseline));
             }
             heights.push(h.max(above + below));
+            fixed.push(set);
             naturals.push(list);
+        }
+        // What spanning cells need beyond their rows, the shortest first.
+        let spans: Vec<bool> = rows
+            .iter()
+            .map(|r| r.cells.iter().any(|c| c.rows > 1))
+            .collect();
+        spanning.sort_by_key(|s| s.1);
+        for (r, n, need) in spanning {
+            let end = r + n;
+            let inner: f32 = hlines.get(r + 1..end).map_or(0.0, |l| l.iter().sum());
+            if let (Some(heights), Some(fixed), Some(spans)) = (
+                heights.get_mut(r..end),
+                fixed.get(r..end),
+                spans.get(r..end),
+            ) {
+                let extra = need - inner - heights.iter().sum::<f32>();
+                share(heights, fixed, Some(spans), extra);
+            }
         }
         // A taller table shares the extra among its rows.
         let used = heights.iter().sum::<f32>() + hlines.iter().sum::<f32>();
-        if let Some(h) = height
-            && h > used
-            && !heights.is_empty()
-        {
-            let share = (h - used) / heights.len() as f32;
-            for row_h in &mut heights {
-                *row_h += share;
-            }
+        if let Some(h) = height {
+            share(&mut heights, &fixed, None, h - used);
         }
         let mut row_y = Vec::with_capacity(rows.len());
         let mut y = hlines.first().copied().unwrap_or(0.0);
@@ -562,6 +705,15 @@ impl<'a, 'b> Ctx<'a, 'b> {
         // The span of the columns, which rows and groups cover.
         let first_x = col_x.first().copied().unwrap_or(0.0);
         let cover_w = span_w(0, ncols);
+        // The height of `n` rows from row `r`, with what is between them.
+        let span_h = |r: usize, n: usize| {
+            let end = (r + n).min(rows.len());
+            heights.get(r..end).map_or(0.0, |h| h.iter().sum::<f32>())
+                + hlines
+                    .get(r + 1..end)
+                    .map_or(0.0, |l| l.iter().sum::<f32>())
+        };
+        let collapse = lines.is_some();
         let mirror = |x: f32, w: f32| if rtl { width - x - w } else { x };
 
         let mut row_frags: Vec<Fragment> = Vec::with_capacity(rows.len());
@@ -572,8 +724,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 .cells
                 .iter()
                 .zip(naturals.get(r).into_iter().flatten())
-                .filter(|((cell, _, _), _)| {
-                    self.style(cell.style).vertical_align == VerticalAlign::Baseline
+                .filter(|(cell, _)| {
+                    self.style(cell.node.style).vertical_align == VerticalAlign::Baseline
                 })
                 .filter_map(|(_, (_, b))| *b)
                 .fold(None, |m: Option<f32>, b| Some(m.map_or(b, |m| m.max(b))));
@@ -583,19 +735,21 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 row.node.node,
                 Rect::new(rx, row_y.get(r).copied().unwrap_or(0.0), cover_w, row_h),
             );
-            for (k, &(cell, col, span)) in row.cells.iter().enumerate() {
-                let w = span_w(col, span);
-                let mut laid = self.layout(cell, w, Some(row_h), cell_sizing(w, Some(row_h)))?;
+            for (k, cell) in row.cells.iter().enumerate() {
+                let w = span_w(cell.col, cell.cols);
+                let cell_h = span_h(r, cell.rows);
+                let mut laid =
+                    self.layout(cell.node, w, Some(cell_h), cell_sizing(w, Some(cell_h)))?;
                 self.adopt(std::mem::take(&mut laid.pending));
                 let (natural, base) = naturals
                     .get(r)
                     .and_then(|l| l.get(k))
                     .copied()
-                    .unwrap_or((row_h, None));
-                let cs = self.style(cell.style);
+                    .unwrap_or((cell_h, None));
+                let cs = self.style(cell.node.style);
                 let dy = match cs.vertical_align {
-                    VerticalAlign::Middle => (row_h - natural) / 2.0,
-                    VerticalAlign::Bottom | VerticalAlign::TextBottom => row_h - natural,
+                    VerticalAlign::Middle => (cell_h - natural) / 2.0,
+                    VerticalAlign::Bottom | VerticalAlign::TextBottom => cell_h - natural,
                     VerticalAlign::Top | VerticalAlign::TextTop => 0.0,
                     _ => match (max_base, base) {
                         (Some(m), Some(b)) => m - b,
@@ -607,48 +761,57 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 if baseline.is_none() && r == 0 {
                     baseline = base.map(|b| b + dy.max(0.0) + row_frag.rect.y);
                 }
-                let cx = mirror(col_x.get(col).copied().unwrap_or(0.0), w) - rx;
-                place(&mut frag, cx, 0.0, cs, w, Some(row_h));
+                let left = col_x.get(cell.col).copied().unwrap_or(0.0);
+                let cx = mirror(left, w) - rx;
+                // In the collapsing model cells meet in the middle of the
+                // room for a line, which may be wider than their own line.
+                let mut area = Rect::new(cx, 0.0, w, cell_h);
+                if collapse {
+                    let part = |list: &[f32], i: usize, n: usize, after: bool| {
+                        let room = list.get(i).copied().filter(|_| i > 0 && i < n);
+                        let (before, rest) = halves(room.unwrap_or(0.0));
+                        if after { rest } else { before }
+                    };
+                    let end = cell.col + cell.cols;
+                    let mut left = part(&vlines, cell.col, ncols, true);
+                    let mut right = part(&vlines, end, ncols, false);
+                    if rtl {
+                        std::mem::swap(&mut left, &mut right);
+                    }
+                    let up = part(&hlines, r, rows.len(), true);
+                    let down = part(&hlines, r + cell.rows, rows.len(), false);
+                    area = Rect::new(cx - left, -up, w + left + right, cell_h + up + down);
+                    frag.areas = vec![Rect::new(-left, -up, area.width, area.height)];
+                }
+                add_area(&mut row_frag.areas, area);
+                place(&mut frag, cx, 0.0, cs, w, Some(cell_h));
                 row_frag.children.push(frag);
             }
             row_frags.push(row_frag);
         }
 
-        // Groups take their rows; rows without one go straight in.
+        // Groups take their rows.
         let mut children = Vec::new();
-        let mut row_frags: Vec<Option<Fragment>> = row_frags.into_iter().map(Some).collect();
-        let mut r = 0;
-        while r < rows.len() {
-            match rows.get(r).and_then(|row| row.group) {
-                Some(g) => {
-                    let Some(group) = groups.get(g) else { break };
-                    let top = row_y.get(group.rows.start).copied().unwrap_or(0.0);
-                    let bottom = group.rows.clone().last().map_or(top, |last| {
-                        row_y.get(last).copied().unwrap_or(0.0)
-                            + heights.get(last).copied().unwrap_or(0.0)
-                    });
-                    let gx = mirror(first_x, cover_w);
-                    let mut frag = Fragment::new(
-                        group.node.style,
-                        group.node.node,
-                        Rect::new(gx, top, cover_w, bottom - top),
-                    );
-                    for i in group.rows.clone() {
-                        if let Some(mut row) = row_frags.get_mut(i).and_then(Option::take) {
-                            row.shift(-gx, -top);
-                            frag.children.push(row);
-                        }
-                    }
-                    children.push(frag);
-                    r = group.rows.end.max(r + 1);
+        let mut row_frags = row_frags.into_iter();
+        for group in &groups {
+            let top = row_y.get(group.rows.start).copied().unwrap_or(0.0);
+            let gx = mirror(first_x, cover_w);
+            let mut frag = Fragment::new(
+                group.node.style,
+                group.node.node,
+                Rect::new(gx, top, cover_w, span_h(group.rows.start, group.rows.len())),
+            );
+            for mut row in row_frags.by_ref().take(group.rows.len()) {
+                row.shift(-gx, -top);
+                for area in &row.areas {
+                    let mut area = *area;
+                    area.x += row.rect.x;
+                    area.y += row.rect.y;
+                    add_area(&mut frag.areas, area);
                 }
-                None => {
-                    if let Some(row) = row_frags.get_mut(r).and_then(Option::take) {
-                        children.push(row);
-                    }
-                    r += 1;
-                }
+                frag.children.push(row);
             }
+            children.push(frag);
         }
 
         // Collapsed lines: verticals within rows, then horizontals across
@@ -672,12 +835,42 @@ impl<'a, 'b> Ctx<'a, 'b> {
             for (r, row) in lines.v.iter().enumerate() {
                 for (i, e) in row.iter().enumerate() {
                     let Some(e) = e else { continue };
-                    let x = mirror(line_x(i), e.width);
+                    let room = vlines.get(i).copied().unwrap_or(0.0);
+                    let x = mirror(line_x(i) + around(room - e.width, i, ncols).0, e.width);
+                    // Up and down to the horizontal lines it meets, which may
+                    // be thinner than the room between the rows; past the
+                    // joint where there is none.
+                    let meets = |j: usize| {
+                        let at = |c: Option<usize>| {
+                            c.and_then(|c| lines.h.get(j).and_then(|l| l.get(c)))
+                                .and_then(Option::as_ref)
+                                .map_or(0.0, |e| e.width)
+                        };
+                        let thick = at(i.checked_sub(1)).max(at(Some(i)));
+                        let room = hlines.get(j).copied().unwrap_or(0.0);
+                        (thick, around(room - thick, j, rows.len()), room)
+                    };
+                    let follows = |r: Option<usize>| {
+                        r.and_then(|r| lines.v.get(r).and_then(|l| l.get(i)))
+                            .is_some_and(Option::is_some)
+                    };
+                    let (above, (_, up), _) = meets(r);
+                    let up = if above <= 0.0 && follows(r.checked_sub(1)) {
+                        0.0
+                    } else {
+                        up
+                    };
+                    let (below, (down, _), room) = meets(r + 1);
+                    let down = if below <= 0.0 && follows(Some(r + 1)) {
+                        room
+                    } else {
+                        down
+                    };
                     let rect = Rect::new(
                         x,
-                        row_y.get(r).copied().unwrap_or(0.0),
+                        row_y.get(r).copied().unwrap_or(0.0) - up,
                         e.width,
-                        heights.get(r).copied().unwrap_or(0.0),
+                        heights.get(r).copied().unwrap_or(0.0) + up + down,
                     );
                     borders.push(TableBorder::new(
                         rect,
@@ -695,7 +888,9 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     let w = vlines.get(c).copied().unwrap_or(0.0)
                         + cols.get(c).copied().unwrap_or(0.0)
                         + vlines.get(c + 1).copied().unwrap_or(0.0);
-                    let rect = Rect::new(mirror(x0, w), line_y(j), w, e.width);
+                    let room = hlines.get(j).copied().unwrap_or(0.0);
+                    let y = line_y(j) + around(room - e.width, j, rows.len()).0;
+                    let rect = Rect::new(mirror(x0, w), y, w, e.width);
                     borders.push(TableBorder::new(
                         rect,
                         e.color.clone(),
@@ -706,6 +901,17 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 }
             }
         }
+        // The widest wins where lines meet.
+        borders.sort_by(|a, b| {
+            let thick = |b: &TableBorder| {
+                if b.vertical {
+                    b.rect.width
+                } else {
+                    b.rect.height
+                }
+            };
+            thick(a).total_cmp(&thick(b))
+        });
         Ok(TableOut {
             children,
             height: content_h,
@@ -734,7 +940,13 @@ impl<'a, 'b> Ctx<'a, 'b> {
     fn fixed_columns(&self, rows: &[Row<'b>], ncols: usize, assignable: f32) -> Vec<f32> {
         let mut cols: Vec<Option<f32>> = vec![None; ncols];
         if let Some(first) = rows.first() {
-            for &(cell, col, span) in &first.cells {
+            for &Cell {
+                node: cell,
+                col,
+                cols: span,
+                ..
+            } in &first.cells
+            {
                 if let Some(w) = self.cell_width(cell, Some(assignable)) {
                     let each = w / span as f32;
                     for c in cols.get_mut(col..col + span).into_iter().flatten() {
@@ -752,6 +964,121 @@ impl<'a, 'b> Ctx<'a, 'b> {
         } else {
             let extra = if ncols > 0 { left / ncols as f32 } else { 0.0 };
             cols.iter().map(|c| c.unwrap_or(0.0) + extra).collect()
+        }
+    }
+}
+
+/// Below this, a size is rounding.
+const EPS: f32 = 0.001;
+
+/// `room` in two, whole pixels before the middle.
+fn halves(room: f32) -> (f32, f32) {
+    let before = (room / 2.0).floor().max(0.0);
+    (before, (room - before).max(0.0))
+}
+
+/// The room left before and after a line thinner than others on grid line
+/// `i` of `n`: it is in the middle, or against the cells on the outside.
+fn around(room: f32, i: usize, n: usize) -> (f32, f32) {
+    match i {
+        0 => (room, 0.0),
+        _ if i == n => (0.0, room),
+        _ => halves(room),
+    }
+}
+
+/// Adds where a row's or group's background shows, joining it to the last
+/// area when they meet in one rectangle: a seam between two would show.
+fn add_area(areas: &mut Vec<Rect>, area: Rect) {
+    let close = |a: f32, b: f32| (a - b).abs() <= EPS;
+    if let Some(last) = areas.last_mut() {
+        if close(last.y, area.y) && close(last.height, area.height) {
+            // The next cell, to the right or (right to left) to the left.
+            if close(last.x + last.width, area.x) {
+                last.width += area.width;
+                return;
+            }
+            if close(area.x + area.width, last.x) {
+                last.x = area.x;
+                last.width += area.width;
+                return;
+            }
+        }
+        if close(last.x, area.x)
+            && close(last.width, area.width)
+            && close(last.y + last.height, area.y)
+        {
+            last.height += area.height;
+            return;
+        }
+    }
+    areas.push(area);
+}
+
+/// Puts a table's captions above and below its border box, `heights` tall
+/// together.
+pub(crate) fn add_captions(
+    frag: &mut Fragment,
+    captions: Vec<(CaptionSide, Fragment)>,
+    heights: (f32, f32),
+) {
+    let bottom = heights.0 + frag.rect.height;
+    frag.rect.height = bottom + heights.1;
+    frag.captions = heights;
+    for child in &mut frag.children {
+        child.shift(0.0, heights.0);
+    }
+    if let Content::TableBorders(borders) = &mut frag.content {
+        for border in borders {
+            border.rect.y += heights.0;
+        }
+    }
+    let mut above = 0;
+    for (side, mut caption) in captions {
+        if side == CaptionSide::Top {
+            frag.children.insert(above, caption);
+            above += 1;
+        } else {
+            caption.shift(0.0, bottom);
+            frag.children.push(caption);
+        }
+    }
+}
+
+/// Shares `extra` height among rows, as Chrome does (measured in tests):
+/// `spans`, given for the rows one cell spans, says which have a cell of
+/// their own that spans rows.
+fn share(heights: &mut [f32], fixed: &[bool], spans: Option<&[bool]>, extra: f32) {
+    if extra <= 0.0 || heights.is_empty() {
+        return;
+    }
+    let n = heights.len();
+    let all = |keep: &dyn Fn(usize) -> bool| (0..n).filter(|i| keep(*i)).collect::<Vec<_>>();
+    let height = |i: usize| heights.get(i).copied().unwrap_or(0.0);
+    let flag = |list: &[bool], i: usize| list.get(i) == Some(&true);
+    // Rows inside the span where another spanning cell starts.
+    let starting = all(&|i| i > 0 && spans.is_some_and(|s| flag(s, i)));
+    let empty = all(&|i| height(i) <= 0.0);
+    let growing = all(&|i| height(i) > 0.0 && !flag(fixed, i));
+    let (rows, equal) = if !starting.is_empty() {
+        (starting, true)
+    } else if !growing.is_empty() {
+        (growing, false)
+    } else if spans.is_none() && !empty.is_empty() {
+        (empty, true)
+    } else if empty.len() == n {
+        (vec![n - 1], true)
+    } else {
+        (all(&|_| true), false)
+    };
+    let sum: f32 = rows.iter().map(|i| height(*i)).sum();
+    for i in &rows {
+        if let Some(h) = heights.get_mut(*i) {
+            *h += if equal {
+                extra / rows.len() as f32
+            } else {
+                extra * *h / sum
+            };
         }
     }
 }
@@ -829,7 +1156,23 @@ fn distribute(min: &[f32], max: &[f32], fixed: &[bool], space: f32) -> Vec<f32> 
 
 #[cfg(test)]
 mod tests {
-    use super::distribute;
+    use super::{distribute, share};
+
+    #[test]
+    fn rows_share_height_as_chrome_does() {
+        let shared = |heights: &[f32], fixed: &[bool], spans: Option<&[bool]>, extra| {
+            let mut heights = heights.to_vec();
+            share(&mut heights, fixed, spans, extra);
+            heights
+        };
+        let no = [false; 3];
+        // A table with nothing in it: equally. One cell over it: the last.
+        assert_eq!(shared(&[0.0; 3], &no, None, 90.0), [30.0; 3]);
+        assert_eq!(shared(&[0.0; 3], &no, Some(&no), 90.0), [0.0, 0.0, 90.0]);
+        // Nothing to share, or no rows.
+        assert_eq!(shared(&[1.0, 2.0], &no, None, -5.0), [1.0, 2.0]);
+        assert_eq!(shared(&[], &[], None, 5.0), [0.0; 0]);
+    }
 
     #[test]
     fn columns_share_space_as_browsers_do() {

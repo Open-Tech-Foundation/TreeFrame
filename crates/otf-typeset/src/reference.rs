@@ -281,7 +281,7 @@ impl Supported {
              | `img` | An image, by the key its bytes were registered under | `src` (required) |\n\
              | `svg` | Inline SVG | `viewBox`, `width`, `height`, `xmlns`, paint |\n\
              | `a` | A link | `href`: `https://…`, `mailto:…`, `tel:…` or `#id` |\n\
-             | `td`, `th` | A table cell | `colSpan` (1–1000) |\n\
+             | `td`, `th` | A table cell | `colSpan` (1–1000), `rowSpan` (0–65534; 0 is to the end of the row group) |\n\
              | any other container tag | A box | none |\n\n\
              SVG children: {}, and `g` (a group). Paint: `fill`, `stroke`, `strokeWidth`, \
              `strokeLinecap`, `strokeLinejoin` (SVG's `stroke-width` spellings too).\n",

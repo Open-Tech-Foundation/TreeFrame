@@ -669,3 +669,97 @@ fn margins_must_be_finite_and_not_negative() {
     let err = try_paginate(&json, Sides::all(f32::NAN), 10).unwrap_err();
     assert_eq!(err.code(), ErrorCode::Invalid);
 }
+
+fn el(tag: &str, props: &str, children: &[String]) -> String {
+    format!(
+        r#"{{"type": "{tag}", {props} "children": [{}]}}"#,
+        children.join(",")
+    )
+}
+
+/// A cell `h` px tall that spans `rows`.
+fn cell(h: u32, rows: u32) -> String {
+    el(
+        "td",
+        &format!(r#""rowSpan": {rows},"#),
+        &[div(&format!("w-10 h-[{h}px]"), "")],
+    )
+}
+
+#[test]
+fn rows_a_cell_spans_stay_together() {
+    // Three rows of 80 px, then two a cell spans: the break goes before
+    // them, not between, though the first would fit.
+    let mut rows = vec![el("tr", "", &[cell(80, 1), cell(80, 1)]); 2];
+    rows.push(el("tr", "", &[cell(80, 2), cell(80, 1)]));
+    rows.push(el("tr", "", &[cell(80, 1)]));
+    let pages = paginate(&el("table", "", &[el("tbody", "", &rows)]));
+    // table 0, tbody 1, rows 2, 7, 12, 17 (each cell holds a div).
+    assert_eq!(at(&pages, 7), (0, 80.0));
+    assert_eq!(at(&pages, 12), (1, 0.0));
+    assert_eq!(at(&pages, 17), (1, 80.0));
+}
+
+#[test]
+fn a_cell_spanning_more_than_a_page_goes_on_with_its_rows() {
+    // Five rows of 100 px beside one cell: rows do not break, the cell does.
+    let tall = el(
+        "td",
+        r#""rowSpan": 0, "className": "align-top","#,
+        &[lines(24, "")],
+    );
+    let mut rows = vec![el("tr", "", &[tall, cell(100, 1)])];
+    rows.extend(vec![el("tr", "", &[cell(100, 1)]); 4]);
+    let head = el("thead", "", &[el("tr", "", &[cell(20, 1), cell(20, 1)])]);
+    let pages = paginate(&el("table", "", &[head, el("tbody", "", &rows)]));
+    // thead 1–6, tbody 7, tr 8, td 9, p 10 (23 `br`s), td 34.
+    let found = pieces(&pages, 9);
+    let on: Vec<(usize, f32, f32)> = found.iter().map(|(p, r, _)| (*p, r.y, r.height)).collect();
+    assert_eq!(on, [(0, 20.0, 200.0), (1, 20.0, 200.0), (2, 20.0, 100.0)]);
+    // Every line shows once, under the repeated header.
+    assert_eq!(
+        line_ranges(&pages, 10),
+        [(0, 0..10), (1, 10..20), (2, 20..24)]
+    );
+    assert_eq!(pieces(&pages, 1).len(), 3);
+    // Its background goes on with it, not that of the row, which is over.
+    let row: Vec<f32> = pieces(&pages, 8)
+        .iter()
+        .map(|(_, r, f)| {
+            assert_eq!(
+                f.areas.iter().map(|a| a.height).fold(0.0, f32::max),
+                r.height.max(f.areas[0].height)
+            );
+            r.height
+        })
+        .collect();
+    assert_eq!(row, [100.0, 0.0, 0.0]);
+}
+
+#[test]
+fn captions_stay_with_their_table() {
+    let caption = |class: &str| el("caption", &format!(r#""className": "{class} h-10","#), &[]);
+    let head = el("thead", "", &[el("tr", "", &[cell(20, 1)])]);
+    let body = |n: usize| el("tbody", "", &vec![el("tr", "", &[cell(100, 1)]); n]);
+    // 240 px, then a caption, header and row that do not fit: all move on.
+    let table = el("table", "", &[caption(""), head.clone(), body(1)]);
+    let pages = paginate(&div("", &[boxes(&["h-[240px]"]), table].join(",")));
+    assert_eq!(at(&pages, 3), (1, 0.0));
+    assert_eq!(at(&pages, 4), (1, 40.0));
+    // The header repeats, captions do not; the lower one is last.
+    let table = el(
+        "table",
+        "",
+        &[caption(""), caption("caption-bottom"), head, body(5)],
+    );
+    let pages = paginate(&table);
+    assert_eq!(at(&pages, 1), (0, 0.0));
+    let heads: Vec<(usize, f32)> = pieces(&pages, 3)
+        .iter()
+        .map(|(p, r, _)| (*p, r.y))
+        .collect();
+    assert_eq!(heads, [(0, 40.0), (1, 0.0), (2, 0.0)]);
+    assert_eq!(at(&pages, 2), (2, 120.0));
+    let captions: Vec<(f32, f32)> = pieces(&pages, 0).iter().map(|(.., f)| f.captions).collect();
+    assert_eq!(captions, [(40.0, 0.0), (0.0, 0.0), (0.0, 40.0)]);
+}

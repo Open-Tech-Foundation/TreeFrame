@@ -354,6 +354,7 @@ properties! {
     Rotate { field: rotate, ty: f32, css: "rotate", initial: 0.0, inherited: false, parse: rotate },
     Scale { field: scale, ty: Scale, css: "scale", initial: Scale { x: 1.0, y: 1.0 }, inherited: false, parse: scale },
     BorderCollapse { field: border_collapse, ty: BorderCollapse, css: "border-collapse", initial: BorderCollapse::Separate, inherited: true, parse: keyword_of(BORDER_COLLAPSE, "border-collapse") },
+    CaptionSide { field: caption_side, ty: CaptionSide, css: "caption-side", initial: CaptionSide::Top, inherited: true, parse: keyword_of(CAPTION_SIDE, "caption-side") },
     TableLayout { field: table_layout, ty: TableLayout, css: "table-layout", initial: TableLayout::Auto, inherited: false, parse: keyword_of(TABLE_LAYOUT, "table-layout") },
     BoxShadow { field: box_shadow, ty: Vec<BoxShadow>, css: "box-shadow", initial: Vec::new(), inherited: false, parse: values::box_shadow },
     BorderSpacing { field: border_spacing, ty: BorderSpacing, css: "border-spacing", initial: BorderSpacing { x: Length::ZERO, y: Length::ZERO }, inherited: true, parse: values::border_spacing },

@@ -265,8 +265,8 @@ fn unsupported_input_is_refused_never_dropped() {
             r##"property "href" on <div>"##,
         ),
         (
-            r##"{ "type": "td", "rowSpan": 2 }"##,
-            r##"property "rowSpan" on <td>"##,
+            r##"{ "type": "tr", "rowSpan": 2 }"##,
+            r##"property "rowSpan" on <tr>"##,
         ),
         (
             r##"{ "type": "img", "src": "a", "children": [] }"##,
@@ -837,24 +837,12 @@ fn lang_takes_the_shape_of_bcp_47() {
 fn table_parts_not_yet_supported_are_errors() {
     for (json, message) in [
         (
-            r#"{"type": "table", "children": [{"type": "caption"}]}"#,
-            "ERR_TYPESET_UNSUPPORTED: tag \"caption\" at table > caption[1]",
-        ),
-        (
             r#"{"type": "table", "children": [{"type": "colgroup", "children": [{"type": "col"}]}]}"#,
             "ERR_TYPESET_UNSUPPORTED: tag \"colgroup\" at table > colgroup[1]",
         ),
         (
             r#"{"type": "table", "children": [{"type": "col"}]}"#,
             "ERR_TYPESET_UNSUPPORTED: tag \"col\" at table > col[1]",
-        ),
-        (
-            r#"{"type": "tr", "children": [{"type": "td", "rowSpan": 2}]}"#,
-            "ERR_TYPESET_UNSUPPORTED: property \"rowSpan\" on <td> at tr > td[1]",
-        ),
-        (
-            r#"{"type": "th", "rowspan": 2}"#,
-            "ERR_TYPESET_UNSUPPORTED: property \"rowspan\" on <th> at th",
         ),
     ] {
         let e = Tree::from_json(json.as_bytes()).unwrap_err();
@@ -930,4 +918,33 @@ fn mailto_and_tel_links_are_checked() {
         Tree::from_json(br##"{ "type": "p", "children": [{ "type": "a", "href": "tel:12" }] }"##)
             .unwrap_err();
     assert!(e.to_string().ends_with("at p > a[1]"), "{e}");
+}
+
+#[test]
+fn row_spans() {
+    let span = |value: &str| {
+        let json = format!(r#"{{"type": "th", {value}}}"#);
+        Tree::from_json(json.as_bytes()).map(|t| match t.root() {
+            Node::Element(e) => e.row_span,
+            other => panic!("{other:?}"),
+        })
+    };
+    assert_eq!(span(r#""rowSpan": 0"#).unwrap(), Some(0));
+    assert_eq!(span(r#""rowspan": "65534""#).unwrap(), Some(65534));
+    for (bad, message) in [
+        (r#""rowSpan": 65535"#, "from 0 to 65534, not 65535"),
+        (r#""rowSpan": -1"#, "from 0 to 65534, not -1"),
+        (r#""rowSpan": 1.5"#, "not 1.5"),
+        (r#""rowSpan": "all""#, "must be a number"),
+        (r#""rowSpan": 1, "rowspan": 1"#, "rowspan"),
+    ] {
+        let e = span(bad).unwrap_err();
+        assert_eq!(e.code(), ErrorCode::Invalid, "{bad}");
+        assert!(e.to_string().contains(message), "{bad}: {e}");
+    }
+    // And for trees built in Rust.
+    let e = Tree::new(Element::new(Tag::Div).row_span(2).into()).unwrap_err();
+    assert!(e.to_string().contains("cannot have a rowSpan"), "{e}");
+    let e = Tree::new(Element::new(Tag::Td).row_span(70_000).into()).unwrap_err();
+    assert!(e.to_string().contains("not 70000"), "{e}");
 }

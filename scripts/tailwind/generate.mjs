@@ -99,7 +99,7 @@ const SUPPORTED = [
   /^(block|flex|grid|inline|inline-block|hidden|list-item)$/,
   /^box-(border|content)$/,
   /^list-(none|disc|decimal|outside)$/,
-  /^table(-header-group|-row-group|-footer-group|-row|-cell)?$/,
+  /^table(-header-group|-row-group|-footer-group|-row|-cell|-caption)?$/,
   /^(static|relative|absolute|fixed)$/,
   new RegExp(`^-?(inset|inset-x|inset-y|top|right|bottom|left)-(${SPACING}|auto|full|\\d+/\\d+)$`),
   /^overflow-(hidden|visible)$/,
@@ -141,6 +141,7 @@ const SUPPORTED = [
   new RegExp(`^decoration-${COLOR}$`),
   /^border-(collapse|separate)$/,
   /^table-(auto|fixed)$/,
+  /^caption-(top|bottom)$/,
   new RegExp(`^border-spacing(-[xy])?-${SPACING}$`),
   /^fill-none$/,
   new RegExp(`^fill-${COLOR}$`),
@@ -261,7 +262,7 @@ const SETS = [
 // Classes Tailwind generates that Typeset must refuse (docs/PLAN.md D4).
 const UNSUPPORTED = [
   'float-left', 'shadow-inherit', 'text-shadow-inherit', 'drop-shadow-inherit', 'mix-blend-plus-lighter', 'mask-t-from-inherit', 'mask-x-to-inherit', 'mask-radial-from-inherit', 'mask-linear-to-inherit', 'mask-conic-90', 'mask-conic-from-20%', 'mask-subtract', 'mask-exclude', 'mask-repeat-round', 'mask-repeat-space', 'mask-type-alpha', 'mask-clip-fill', 'mask-origin-view', 'inset-shadow-inherit', 'ring-inherit', 'inset-ring-inherit', 'ring-offset-inherit', 'blur-sm', 'inline-flex', 'inline-table',
-  'table-caption', 'table-column', 'table-column-group',
+  'table-column', 'table-column-group',
   'sticky', 'overflow-scroll', 'hover:p-2', 'focus:underline', 'dark:hover:bg-black', 'group-hover:flex',
   'peer-checked:block', 'before:content-none', 'animate-spin', 'transition', 'cursor-pointer',
   'grid-flow-col', 'col-start-2', 'order-1', 'aspect-square',

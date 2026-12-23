@@ -55,12 +55,12 @@ pub(crate) enum BoxKind {
     Flex(Vec<BoxNode>),
     /// A grid container and its items.
     Grid(Vec<BoxNode>),
-    /// A table: its row groups and rows, in source order.
+    /// A table: its row groups and captions, in source order.
     Table(Vec<BoxNode>),
     /// A row group (`thead`, `tbody`, `tfoot`) and its rows.
     TableGroup(Vec<BoxNode>),
-    /// A row: its cells, each a block container, with its column span.
-    TableRow(Vec<(BoxNode, u32)>),
+    /// A row: its cells, each a block container, with its span.
+    TableRow(Vec<(BoxNode, Span)>),
     /// An image or inline `svg`, with its intrinsic size in CSS px.
     Image {
         node: usize,
@@ -154,6 +154,14 @@ fn short(text: &str) -> String {
     }
 }
 
+/// How far a table cell reaches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Span {
+    pub cols: u32,
+    /// 0 is to the end of the row group.
+    pub rows: u32,
+}
+
 /// Which table part's children are being read.
 #[derive(Clone, Copy)]
 enum Part {
@@ -187,6 +195,8 @@ pub(crate) struct Builder<'a> {
     /// `ul` and `ol` start one at 0, each list item adds 1 (HTML's
     /// `counter-reset: list-item`).
     counters: Vec<u32>,
+    /// The next node is a table part's child: it may be a table part.
+    pub table_part: bool,
 }
 
 /// What one child turns into.
@@ -215,6 +225,7 @@ impl<'a> Builder<'a> {
             next_number: 0,
             anchors: std::collections::HashSet::new(),
             problems: None,
+            table_part: false,
             counters: vec![0],
         }
     }
@@ -337,6 +348,28 @@ impl<'a> Builder<'a> {
             if let Err(e) = (self.image_size)(index, &ImageSource::Key(key)) {
                 self.report(e)?;
             }
+        }
+        let in_table = std::mem::take(&mut self.table_part);
+        if !in_table
+            && matches!(
+                display,
+                Display::TableHeaderGroup
+                    | Display::TableRowGroup
+                    | Display::TableFooterGroup
+                    | Display::TableRow
+                    | Display::TableCaption
+            )
+        {
+            self.report(
+                Error::unsupported(format!(
+                    "<{}> with display {display:?} outside a table (Typeset makes no anonymous \
+                     table boxes)",
+                    node.name()
+                ))
+                .with_hint(otf_typeset_style::gaps::layout_hint(
+                    "misplaced table content",
+                )),
+            )?;
         }
         let id = self.id();
         let make = |kind, out_of_flow| BoxNode {
@@ -527,7 +560,11 @@ impl<'a> Builder<'a> {
     /// groups or rows in a table, rows in a group, cells in a row (each with
     /// its column span). Whitespace text between them is dropped; anything
     /// else is unsupported (CSS would wrap it in anonymous table boxes).
-    fn table_parts(&mut self, children: &[Node], part: Part) -> Result<Vec<(BoxNode, u32)>, Error> {
+    fn table_parts(
+        &mut self,
+        children: &[Node],
+        part: Part,
+    ) -> Result<Vec<(BoxNode, Span)>, Error> {
         let mut out = Vec::new();
         let mut counts: std::collections::HashMap<&'static str, usize> =
             std::collections::HashMap::new();
@@ -563,10 +600,14 @@ impl<'a> Builder<'a> {
                 self.report(e)?;
                 continue;
             }
-            let col_span = match child {
-                Node::Element(e) => e.col_span.unwrap_or(1).max(1),
-                _ => 1,
+            let span = match child {
+                Node::Element(e) => Span {
+                    cols: e.col_span.unwrap_or(1).max(1),
+                    rows: e.row_span.unwrap_or(1),
+                },
+                _ => Span { cols: 1, rows: 1 },
             };
+            self.table_part = true;
             match self.node(child, segment.clone())? {
                 Built::None => {}
                 Built::Block(b) => {
@@ -578,6 +619,7 @@ impl<'a> Builder<'a> {
                                 | Display::TableRowGroup
                                 | Display::TableFooterGroup
                                 | Display::TableRow
+                                | Display::TableCaption
                         ),
                         Part::Group => display == Display::TableRow,
                         Part::Row => display == Display::TableCell,
@@ -588,7 +630,7 @@ impl<'a> Builder<'a> {
                         self.report(e)?;
                         continue;
                     }
-                    out.push((b, col_span));
+                    out.push((b, span));
                 }
                 Built::Inline(_) => {
                     let e = misplaced(&format!("inline <{}>", child.name()), &self.path);
@@ -640,7 +682,7 @@ impl<'a> Builder<'a> {
 
     /// Wraps each run of rows directly in a table in a `tbody`, as HTML's
     /// parser does: an anonymous group with the browser's `tbody` style.
-    fn imply_tbody(&mut self, parts: Vec<(BoxNode, u32)>, table: usize) -> Vec<BoxNode> {
+    fn imply_tbody(&mut self, parts: Vec<(BoxNode, Span)>, table: usize) -> Vec<BoxNode> {
         let mut out = Vec::new();
         let mut run: Vec<BoxNode> = Vec::new();
         let close = |this: &mut Self, run: &mut Vec<BoxNode>, out: &mut Vec<BoxNode>| {

@@ -150,6 +150,7 @@ fn display(tag: Tag) -> Option<Display> {
         Tag::Tfoot => Display::TableFooterGroup,
         Tag::Tr => Display::TableRow,
         Tag::Td | Tag::Th => Display::TableCell,
+        Tag::Caption => Display::TableCaption,
         _ => return None,
     })
 }
@@ -244,6 +245,7 @@ fn browser(node: &Node, cx: &Context<'_>) -> Vec<Op> {
             SPACING,
             D::BorderCollapse(BorderCollapse::Separate),
         ]),
+        Tag::Caption => d.push(D::TextAlign(TextAlign::Center)),
         Tag::Thead | Tag::Tbody | Tag::Tfoot | Tag::Tr => {
             d.push(D::VerticalAlign(VerticalAlign::Middle));
         }
@@ -341,6 +343,7 @@ fn preflight(node: &Node, parent: &ComputedStyle, theme: &Theme) -> Vec<D> {
             D::BorderBottomColor(parent.border_bottom_color.clone()),
             D::BorderLeftColor(parent.border_left_color.clone()),
         ]),
+        Tag::Caption => d.push(D::TextAlign(TextAlign::Center)),
         Tag::Thead | Tag::Tbody | Tag::Tfoot | Tag::Tr => {
             d.push(D::VerticalAlign(VerticalAlign::Middle));
         }

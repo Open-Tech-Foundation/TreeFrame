@@ -127,6 +127,15 @@ pub struct Fragment {
     /// The [`InlineGroup`] of its parent's text it paints in: an atomic
     /// inline in an inline element with an opacity, say.
     pub group: Option<usize>,
+    /// How much of the box's top and bottom is a table's captions, which
+    /// lie outside its border box: its background and borders leave them
+    /// out.
+    pub captions: (f32, f32),
+    /// For a table's row or row group: where its background shows, behind
+    /// its cells; for a cell with collapsed borders: its background, on to
+    /// the middle of the lines. Relative to the border box, which a cell
+    /// spanning rows reaches out of.
+    pub areas: Vec<Rect>,
     /// The box goes on to a later page: no bottom border, padding or
     /// corners on this piece.
     pub cut_after: bool,
@@ -148,6 +157,8 @@ impl Fragment {
             cut_before: false,
             cut_after: false,
             group: None,
+            captions: (0.0, 0.0),
+            areas: Vec::new(),
         }
     }
 

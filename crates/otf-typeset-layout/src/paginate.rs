@@ -372,6 +372,12 @@ impl<'p> Walk<'p> {
         let resort = resort || mono;
         let mut inner = open.to_vec();
         let table = style.display == Display::Table && f.node.is_some();
+        let styles = self.styles;
+        let caption = |c: &Fragment| {
+            styles
+                .get(c.style)
+                .is_some_and(|s| s.display == Display::TableCaption)
+        };
         let cloned = style.box_decoration_break == BoxDecorationBreak::Clone;
         if let Some(node) = f.node.filter(|_| table || cloned) {
             self.repeats(f, node, table, cloned);
@@ -398,11 +404,17 @@ impl<'p> Walk<'p> {
             .iter()
             .filter(|c| !out_of_flow(self.style(c.style)))
             .collect();
+        // A break in or next to a caption does not cut the table's grid, so
+        // nothing repeats there.
         for c in &kids {
-            self.walk(c, y + c.rect.y, avoid, resort, &inner);
+            let open = if table && caption(c) { open } else { &inner };
+            self.walk(c, y + c.rect.y, avoid, resort, open);
         }
         kids.sort_by(|p, q| p.rect.y.total_cmp(&q.rect.y));
         let mut low = f32::NEG_INFINITY;
+        // Cells spanning rows, past the row they start in: their tops and
+        // bottoms.
+        let mut spanning: Vec<(&Fragment, f32, f32)> = Vec::new();
         let mut prev: Option<&Fragment> = None;
         for c in kids {
             let top = y + c.rect.y;
@@ -421,7 +433,28 @@ impl<'p> Walk<'p> {
                     || (table
                         && (group(p, Display::TableHeaderGroup)
                             || group(c, Display::TableFooterGroup)));
-                self.push(low, top, class(avoided), forced, side, &inner);
+                let captioned = table && (caption(p) || caption(c));
+                spanning.retain(|(_, _, bottom)| *bottom > low + EPS);
+                let class = if spanning.is_empty() {
+                    class(avoided || captioned)
+                } else if spanning.iter().any(|(f, y, _)| cuts_a_line(f, *y, low)) {
+                    Class::LastResort
+                } else {
+                    class(true)
+                };
+                let open = if captioned { open } else { &inner };
+                self.push(low, top, class, forced, side, open);
+            }
+            if self.style(c.style).display == Display::TableRow {
+                spanning.extend(
+                    c.children
+                        .iter()
+                        .filter(|cell| cell.rect.height > c.rect.height + EPS)
+                        .map(|cell| {
+                            let y = top + cell.rect.y;
+                            (cell, y, y + cell.rect.height)
+                        }),
+                );
             }
             low = low.max(top + c.rect.height);
             prev = Some(c);
@@ -440,16 +473,20 @@ impl<'p> Walk<'p> {
             frag: c.clone(),
             borders: band(borders, c.rect.y, c.rect.y + c.rect.height),
         };
-        let head = f
+        let groups: Vec<&Fragment> = f
             .children
+            .iter()
+            .filter(|c| is_table && display(c) != Display::TableCaption)
+            .collect();
+        let head = groups
             .first()
-            .filter(|c| is_table && display(c) == Display::TableHeaderGroup);
-        let foot = f.children.last().filter(|c| {
-            is_table && f.children.len() > 1 && display(c) == Display::TableFooterGroup
-        });
+            .filter(|c| display(c) == Display::TableHeaderGroup);
+        let foot = groups
+            .last()
+            .filter(|c| groups.len() > 1 && display(c) == Display::TableFooterGroup);
         let table = Table {
-            head: head.map(repeat),
-            foot: foot.map(repeat),
+            head: head.map(|c| repeat(c)),
+            foot: foot.map(|c| repeat(c)),
             edges: if cloned {
                 (
                     f.border.top + f.padding.top,
@@ -461,6 +498,21 @@ impl<'p> Walk<'p> {
         };
         self.tables.insert(node, table);
     }
+}
+
+/// Whether a break at `at` goes through a line of text or an image in `f`,
+/// whose top is at `y`.
+fn cuts_a_line(f: &Fragment, y: f32, at: f32) -> bool {
+    let cuts = |top: f32, bottom: f32| top < at - EPS && bottom > at + EPS;
+    let own = match &f.content {
+        Content::Text(t) => t.layout.lines.iter().any(|l| {
+            let top = y + t.y + l.top;
+            cuts(top, top + l.height)
+        }),
+        Content::Image { .. } | Content::Vector { .. } => cuts(y, y + f.rect.height),
+        _ => false,
+    };
+    own || f.children.iter().any(|c| cuts_a_line(c, y + c.rect.y, at))
 }
 
 /// The collapsed borders in the band `y0..y1` of a table, relative to `y0`:
@@ -861,10 +913,15 @@ impl<'s, 'p> Slice<'s, 'p> {
     /// its top on the page; `None` if it is not on it.
     fn slice(&self, f: &Fragment, y: f32, around: Around) -> Option<(Fragment, f32)> {
         let bottom = y + f.rect.height;
-        let visible = if f.rect.height <= EPS {
+        // Cells reach out of their row when they span more.
+        let reach = f
+            .areas
+            .iter()
+            .fold(bottom, |low, a| low.max(y + a.y + a.height));
+        let visible = if reach - y <= EPS {
             y >= self.lo - EPS && y < self.hi - EPS
         } else {
-            y < self.hi - EPS && bottom > self.lo + EPS
+            y < self.hi - EPS && reach > self.lo + EPS
         };
         if !visible {
             return None;
@@ -897,13 +954,34 @@ impl<'s, 'p> Slice<'s, 'p> {
         out.padding = f.padding;
         out.positioned = f.positioned;
         out.fixed = f.fixed;
+        // Captions are outside the box that is cut.
+        let (box_top, box_bottom) = (y + f.captions.0, y + f.rect.height - f.captions.1);
+        if f.captions != (0.0, 0.0) {
+            if box_top >= self.lo - EPS {
+                out.captions.0 = (self.map(box_top.min(self.hi)) - top).min(out.rect.height);
+            }
+            if box_bottom <= self.hi + EPS {
+                out.captions.1 = (bottom - self.map(box_bottom.max(self.lo))).max(0.0);
+            }
+        }
+        out.areas = f
+            .areas
+            .iter()
+            .filter_map(|a| {
+                let t = (y + a.y).max(self.lo);
+                let b = (y + a.y + a.height).min(self.hi);
+                (b - t > EPS).then(|| Rect::new(a.x, self.map(t) - top, a.width, b - t))
+            })
+            .collect();
         // The marker is on the item's first line, so on its first page.
         if !cut_before {
             out.marker.clone_from(&f.marker);
         }
         let cloned = style.box_decoration_break == BoxDecorationBreak::Clone;
-        out.cut_before = (cut_before && !(cloned && starts_open)) || f.cut_before;
-        out.cut_after = (cut_after && !(cloned && ends_open)) || f.cut_after;
+        out.cut_before =
+            (cut_before && box_top < self.lo - EPS && !(cloned && starts_open)) || f.cut_before;
+        out.cut_after =
+            (cut_after && box_bottom > self.hi + EPS && !(cloned && ends_open)) || f.cut_after;
         // Where the repeated `thead` and `tfoot` go, relative to the table.
         let head_at = (starts_open && table_info.is_some_and(|t| t.head.is_some())).then_some(
             self.plan.area.y + around.heads + table_info.map_or(0.0, |t| t.edges.0) - top,

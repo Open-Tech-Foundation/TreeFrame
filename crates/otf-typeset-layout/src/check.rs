@@ -225,7 +225,7 @@ pub(crate) fn walk(
             | BoxKind::Grid(boxes)
             | BoxKind::TableGroup(boxes) => children.extend(boxes),
             BoxKind::Table(boxes) => {
-                if let Err(e) = ctx.check_collapsed(b) {
+                if let Err(e) = ctx.check_table(b) {
                     report(at(e, b.node))?;
                 }
                 children.extend(boxes);

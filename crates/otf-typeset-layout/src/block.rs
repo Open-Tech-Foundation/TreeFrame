@@ -8,8 +8,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use otf_typeset_style::{
-    BoxSizing, ComputedStyle, Direction, Length, LengthAuto, LineHeight, ObjectFit, Overflow,
-    Position, Size,
+    BoxSizing, ComputedStyle, Direction, Display, Length, LengthAuto, LineHeight, ObjectFit,
+    Overflow, Position, Size,
 };
 use otf_typeset_tree::{Error, NodePath};
 
@@ -17,6 +17,7 @@ use crate::boxtree::{BoxKind, BoxNode, Marker};
 use crate::fonts::FontCache;
 use crate::fragment::{Content, Fragment, Rect, Sides};
 use crate::inline::NormalMetrics;
+use crate::table::add_captions;
 
 /// Collapsible margins: the largest positive and the most negative.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -435,7 +436,17 @@ impl<'a, 'b> Ctx<'a, 'b> {
         // Height, when known before the content.
         let min_h = definite_box(style, style.min_height, cb_height, floor_h);
         let max_h = definite_box(style, style.max_height, cb_height, floor_h);
-        let known_h = sizing.height.or(image_height).or_else(|| {
+        // A table's captions take the width of its border box; a height it is
+        // given from outside (a flex item's) holds them too.
+        let (captions, caption_h) = if is_table {
+            self.captions(b, width)?
+        } else {
+            (Vec::new(), (0.0, 0.0))
+        };
+        let given_h = sizing
+            .height
+            .map(|h| (h - caption_h.0 - caption_h.1).max(0.0));
+        let known_h = given_h.or(image_height).or_else(|| {
             definite_box(style, style.height, cb_height, floor_h)
                 .map(|h| clamp(h, min_h, max_h, floor_h))
         });
@@ -523,50 +534,14 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 }
                 h
             }
-            BoxKind::Table(parts) => {
-                let table = self.table(b, parts, content_w, content_h_known)?;
-                first_baseline = table.baseline.map(|y| y + origin.1);
-                last_baseline = first_baseline;
-                for mut child in table.children {
-                    child.shift(origin.0, origin.1);
-                    frag.children.push(child);
-                }
-                if !table.borders.is_empty() {
-                    let mut borders = table.borders;
-                    for border in &mut borders {
-                        border.rect.x += origin.0;
-                        border.rect.y += origin.1;
-                    }
-                    frag.content = Content::TableBorders(borders);
-                }
-                table.height
-            }
-            // Parts are laid out by their table.
-            BoxKind::TableGroup(_) | BoxKind::TableRow(_) => 0.0,
-            BoxKind::Grid(items) => {
-                let grid = {
-                    let inner = |h: Option<f32>| h.map(|h| (h - floor_h).max(0.0));
-                    let limits = (inner(min_h), inner(max_h));
-                    self.grid(b, items, content_w, content_h_known, limits)?
-                };
-                first_baseline = grid.baseline.map(|y| y + origin.1);
-                last_baseline = first_baseline;
-                for mut child in grid.children {
-                    child.shift(origin.0, origin.1);
-                    frag.children.push(child);
-                }
-                grid.height
-            }
-            BoxKind::Flex(items) => {
-                let flex =
-                    self.flex(b, items, content_w, content_h_known, min_h, max_h, floor_h)?;
-                first_baseline = flex.baseline.map(|y| y + origin.1);
-                last_baseline = first_baseline;
-                for mut child in flex.children {
-                    child.shift(origin.0, origin.1);
-                    frag.children.push(child);
-                }
-                flex.height
+            _ => {
+                let inner = |h: Option<f32>| h.map(|h| (h - floor_h).max(0.0));
+                let limits = (inner(min_h), inner(max_h));
+                let (height, baseline) =
+                    self.container(b, &mut frag, origin, content_w, content_h_known, limits)?;
+                first_baseline = baseline;
+                last_baseline = baseline;
+                height
             }
         };
         let mut content_h = content_h;
@@ -587,6 +562,12 @@ impl<'a, 'b> Ctx<'a, 'b> {
         }
         let height = known_h.unwrap_or_else(|| clamp(content_h + floor_h, min_h, max_h, floor_h));
         frag.rect.height = height;
+        if !captions.is_empty() {
+            add_captions(&mut frag, captions, caption_h);
+            for baseline in [&mut first_baseline, &mut last_baseline] {
+                *baseline = baseline.map(|y| y + caption_h.0);
+            }
+        }
         Ok(Laid {
             frag,
             margin,
@@ -597,6 +578,50 @@ impl<'a, 'b> Ctx<'a, 'b> {
             last_baseline,
             pending: Vec::new(),
         })
+    }
+
+    /// Lays out what a table, grid or flex container holds into `frag`, its
+    /// content box at `origin`. Gives the content's height and the first
+    /// baseline. (Apart from `layout_inner`, so that a level of nesting
+    /// takes less of the stack.)
+    fn container(
+        &mut self,
+        b: &'b BoxNode,
+        frag: &mut Fragment,
+        origin: (f32, f32),
+        width: f32,
+        height: Option<f32>,
+        limits: (Option<f32>, Option<f32>),
+    ) -> Result<(f32, Option<f32>), Error> {
+        let (children, height, baseline) = match &b.kind {
+            BoxKind::Table(parts) => {
+                let table = self.table(b, parts, width, height)?;
+                if !table.borders.is_empty() {
+                    let mut borders = table.borders;
+                    for border in &mut borders {
+                        border.rect.x += origin.0;
+                        border.rect.y += origin.1;
+                    }
+                    frag.content = Content::TableBorders(borders);
+                }
+                (table.children, table.height, table.baseline)
+            }
+            BoxKind::Grid(items) => {
+                let grid = self.grid(b, items, width, height, limits)?;
+                (grid.children, grid.height, grid.baseline)
+            }
+            BoxKind::Flex(items) => {
+                let flex = self.flex(b, items, width, height, limits)?;
+                (flex.children, flex.height, flex.baseline)
+            }
+            // A table lays its parts out itself.
+            _ => (Vec::new(), 0.0, None),
+        };
+        frag.children.extend(children.into_iter().map(|mut c| {
+            c.shift(origin.0, origin.1);
+            c
+        }));
+        Ok((height, baseline.map(|y| y + origin.1)))
     }
 
     /// A list item's marker, beside its border box `width` wide, on the
@@ -1001,7 +1026,20 @@ impl<'a, 'b> Ctx<'a, 'b> {
             BoxKind::Table(parts) => self.table_intrinsic(b, parts)?,
             BoxKind::TableGroup(_) | BoxKind::TableRow(_) => (0.0, 0.0),
         };
-        let sizes = (min + extra, max + extra);
+        let mut sizes = (min + extra, max + extra);
+        if let BoxKind::Table(parts) = &b.kind {
+            // As wide as its widest caption needs, at least.
+            for part in parts {
+                let cs = self.style(part.style);
+                if cs.display != Display::TableCaption {
+                    continue;
+                }
+                let margins = len_auto(cs.margin_left, 0.0).unwrap_or(0.0)
+                    + len_auto(cs.margin_right, 0.0).unwrap_or(0.0);
+                let need = self.intrinsic(part)?.0 + margins;
+                sizes = (sizes.0.max(need), sizes.1.max(need));
+            }
+        }
         self.intrinsic.insert(b.id, sizes);
         Ok(sizes)
     }

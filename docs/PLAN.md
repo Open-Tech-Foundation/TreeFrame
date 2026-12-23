@@ -57,7 +57,7 @@ write UI.
   `polygon` and `g`, styled by `fill`, `stroke`, `stroke-width`, `viewBox`). This covers inline
   icon sets such as Lucide, which agents use constantly.
 - **Tags:** default styles for `div p span h1–h6 ul ol li table thead tbody
-  tfoot tr th td a img strong em b i u s small sub sup br hr code pre section
+  tfoot tr th td caption a img strong em b i u s small sub sup br hr code pre section
   article header footer nav main aside figure figcaption blockquote address
   mark`, from the base styles (§4). Any other tag is an error.
 - **`src`:** a key into `resources.images`, or the bytes themselves.
@@ -123,8 +123,8 @@ numbers (decimal, alpha, roman) are text ending a space before the item.
 - **Paint:** `bg-*`, gradients (`bg-linear-to-*`, `bg-radial` with
   `/srgb`, `/oklab` and arbitrary shape, size and `at` position,
   `from/via/to-*`; `bg-conic` is unsupported), the table `display` values
-  (`table`, `table-row`, `table-cell` and the row groups; not
-  `table-caption`, `table-column` or `inline-table`),
+  (`table`, `table-row`, `table-cell`, `table-caption` and the row groups;
+  not `table-column` or `inline-table`), `caption-top` and `caption-bottom`,
   `opacity-*`, `shadow-*`, `inset-shadow-*`, `ring-*` (`ring-offset-*`,
   `ring-inset`), `inset-ring-*`, `rotate-* scale-* translate-*`,
   `mix-blend-*`, `bg-blend-*`, `isolate`, `drop-shadow-*`, `text-shadow-*`,
@@ -201,15 +201,24 @@ script; neither Tailwind nor Node is needed at build or run time.
 - **Grid (simple):** fixed, `fr` and `auto` tracks; `gap`; column and row
   spans; items placed in order; `justify-content` and `align-content`
   place the tracks. No named areas and no subgrid.
-- **Table:** fixed and automatic column widths, and `colspan`. `rowspan` comes
-  later. Both border models: collapsing (preflight's default; borders on the
+- **Table:** fixed and automatic column widths, `colspan` and
+  `rowspan` (0 is to the end of the row group), and captions above or below
+  the grid, as wide as the table and outside its border and background.
+  Both border models: collapsing (preflight's default; borders on the
   table, row groups, rows and cells merge per CSS 2 §17.6.2.1) and separate
   with `border-spacing`. `thead` first and `tfoot` last; cells stretch to
   their row and align their content by `vertical-align` (middle by default).
+  Height that a spanning cell or the table's own `height` adds is shared as
+  Chrome shares it (measured: `row_heights_are_shared_as_in_chrome`). The
+  backgrounds of rows and row groups show behind their cells only, a
+  spanning cell showing those of the row it starts in. Rows a cell spans
+  stay on one page when they fit; past that the cell goes on with its rows.
+  A caption stays with its table's first or last rows. A grid may have a
+  million cells, columns times rows; columns that only a `colspan` makes
+  are dropped, as in browsers.
   A `tr` directly in a `table` gets an implied `tbody`, as HTML's parser
-  gives it. Not yet, each an `ERR_TYPESET_UNSUPPORTED`: `rowSpan`,
-  `caption`, `col` and `colgroup` (and Tailwind's `table-caption`,
-  `table-column*` and `caption-*`); other misplaced table content (text, a
+  gives it. Not yet, each an `ERR_TYPESET_UNSUPPORTED`: `col` and
+  `colgroup` (and Tailwind's `table-column*`); table parts outside a table; other misplaced table content (text, a
   block, or a cell where a row or group belongs); dashed and dotted
   collapsed borders. Collapsed outer borders lie wholly inside the table's
   box. This is deliberate: CSS 2.1 §17.6.2 puts half of each outside, but
@@ -382,7 +391,6 @@ allows that licence for that crate only, as Fonts does.
 - PDF/A-3 with an attached invoice XML (Factur-X/ZUGFeRD), the second release
   after T5.
 - Tagged PDF from tag meaning.
-- `rowspan`.
 - Vertical writing.
 
 ## 10. ES-Runtime integration (its own D-number there)

@@ -451,10 +451,21 @@ impl Painter<'_, '_> {
         (context, z.unwrap_or(0))
     }
 
+    /// A fragment's border box, at (`x`, `y`) and as wide as it: all of it
+    /// but a table's captions. Gives its top and height; `None` for a piece
+    /// of a table that has only captions.
+    fn border_box(frag: &Fragment, y: f32) -> Option<(f32, f32)> {
+        let (above, below) = frag.captions;
+        let h = frag.rect.height - above - below;
+        (h > 0.0 || (above == 0.0 && below == 0.0)).then_some((y + above, h))
+    }
+
     /// A box's content clip (`overflow-hidden`), at border box (`x`, `y`).
     fn clip_of(&self, frag: &Fragment, x: f32, y: f32) -> Option<Path> {
         let style = self.style(frag.style);
-        if style.overflow == Overflow::Visible {
+        // A table's captions are outside its clip, which only its cells
+        // could reach.
+        if style.overflow == Overflow::Visible || frag.captions != (0.0, 0.0) {
             return None;
         }
         let (w, h) = (frag.rect.width, frag.rect.height);
@@ -508,7 +519,9 @@ impl Painter<'_, '_> {
         // Stable: equal z-index keeps document order.
         layers.sort_by_key(|l| l.z);
         let blends = layers.iter().any(|l| l.blend != BlendMode::SrcOver);
-        let (r, b) = sliced(frag, &style, w, h);
+        let own = Self::border_box(frag, y);
+        let (by, bh) = own.unwrap_or((y, 0.0));
+        let (r, b) = sliced(frag, &style, w, bh);
         let area = MaskArea {
             x,
             y,
@@ -537,8 +550,10 @@ impl Painter<'_, '_> {
                 .map_err(encode)?;
         }
         let filters = self.push_filters(&style, inner)?;
-        self.background(&style, x, y, w, h, r, frag, inner)?;
-        self.borders(&style, x, y, w, h, r, &b, inner)?;
+        if own.is_some() {
+            self.background(&style, x, by, w, bh, r, frag, inner)?;
+            self.borders(&style, x, by, w, bh, r, &b, inner)?;
+        }
         let mut clip = self.clip_of(frag, x, y);
         // SVG isolates a clipped group, so when something inside blends
         // each part takes the clip itself.
@@ -955,10 +970,14 @@ impl Painter<'_, '_> {
     fn plain(&mut self, frag: &Fragment, outer: Affine, px0: f32, py0: f32) -> Result<(), Error> {
         let style = self.style(frag.style).clone();
         let (x, y) = (px0 + frag.rect.x, py0 + frag.rect.y);
-        let (w, h) = (frag.rect.width, frag.rect.height);
-        let (r, b) = sliced(frag, &style, w, h);
-        self.background(&style, x, y, w, h, r, frag, outer)?;
-        self.borders(&style, x, y, w, h, r, &b, outer)?;
+        let w = frag.rect.width;
+        let own = Self::border_box(frag, y);
+        let (by, bh) = own.unwrap_or((y, 0.0));
+        let (r, b) = sliced(frag, &style, w, bh);
+        if own.is_some() {
+            self.background(&style, x, by, w, bh, r, frag, outer)?;
+            self.borders(&style, x, by, w, bh, r, &b, outer)?;
+        }
         let clip = self.clip_of(frag, x, y);
         if let Some(clip) = &clip {
             self.sb
@@ -1119,10 +1138,35 @@ impl Painter<'_, '_> {
     ) -> Result<(), Error> {
         let cut = [false, frag.cut_before, false, frag.cut_after];
         self.shadows(style, false, x, y, w, h, r, cut, outer)?;
-        if w <= 0.0 || h <= 0.0 {
+        if (w <= 0.0 || h <= 0.0) && frag.areas.is_empty() {
             return Ok(());
         }
-        let area = rounded(x, y, w, h, r);
+        // A table's row or row group shows behind its cells only, without
+        // corners, as in Chrome; its image is placed on the whole of it, a
+        // cell that spans more rows included.
+        let part = matches!(
+            style.display,
+            Display::TableRow
+                | Display::TableRowGroup
+                | Display::TableHeaderGroup
+                | Display::TableFooterGroup
+        );
+        let (area, place_h) = if part {
+            let mut b = PathBuilder::new();
+            let mut low = h;
+            for a in &frag.areas {
+                let cell = rounded(x + a.x, y + a.y, a.width, a.height, [0.0; 4]);
+                append(&cell, &mut b);
+                low = low.max(a.y + a.height);
+            }
+            (b.build(), low)
+        } else if let ([a], [0.0, 0.0, 0.0, 0.0]) = (frag.areas.as_slice(), r) {
+            // A cell with collapsed borders, on to the middle of its lines.
+            let area = rounded(x + a.x, y + a.y, a.width, a.height, r);
+            (area, h)
+        } else {
+            (rounded(x, y, w, h, r), h)
+        };
         // Positioned on the padding box, painted over the border box.
         let b = &frag.border;
         self.background_fill(
@@ -1130,7 +1174,7 @@ impl Painter<'_, '_> {
             x + b.left,
             y + b.top,
             (w - b.left - b.right).max(0.0),
-            (h - b.top - b.bottom).max(0.0),
+            (place_h - b.top - b.bottom).max(0.0),
             &area,
             outer,
         )?;

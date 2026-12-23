@@ -294,6 +294,8 @@ pub fn json_schema() -> String {
                 with_props(vec![
                     ("colSpan", r#ref("span")),
                     ("colspan", r#ref("span")),
+                    ("rowSpan", r#ref("rowSpan")),
+                    ("rowspan", r#ref("rowSpan")),
                     ("children", r#ref("children")),
                 ]),
             ),
@@ -382,6 +384,15 @@ pub fn json_schema() -> String {
                 ("type", s("integer")),
                 ("minimum", J::Int(1)),
                 ("maximum", J::Int(1000)),
+            ]),
+        ),
+        (
+            "rowSpan",
+            obj(vec![
+                ("type", s("integer")),
+                ("description", s("0 is to the end of the row group.")),
+                ("minimum", J::Int(0)),
+                ("maximum", J::Int(65534)),
             ]),
         ),
         (
@@ -485,7 +496,7 @@ mod tests {
             "style" => r#"{"paddingLeft": 4}"#,
             "children" => "[]",
             "href" => r#""https://example.org/""#,
-            "colSpan" | "colspan" => "2",
+            "colSpan" | "colspan" | "rowSpan" | "rowspan" => "2",
             "src" => r#""logo""#,
             "viewBox" => r#""0 0 24 24""#,
             "xmlns" => r#""http://www.w3.org/2000/svg""#,

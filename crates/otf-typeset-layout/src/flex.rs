@@ -76,9 +76,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
         nodes: &'b [BoxNode],
         width: f32,
         height: Option<f32>,
-        min_h: Option<f32>,
-        max_h: Option<f32>,
-        floor_h: f32,
+        (min, max): (Option<f32>, Option<f32>),
     ) -> Result<FlexOut, Error> {
         let style = self.style(b.style);
         let Axes {
@@ -183,8 +181,6 @@ impl<'a, 'b> Ctx<'a, 'b> {
             None => {
                 let content = container_cross(&line_cross);
                 if row {
-                    let min = min_h.map(|m| (m - floor_h).max(0.0));
-                    let max = max_h.map(|m| (m - floor_h).max(0.0));
                     let mut c = content;
                     if let Some(max) = max {
                         c = c.min(max);

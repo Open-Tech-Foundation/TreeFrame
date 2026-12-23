@@ -47,7 +47,7 @@
 //!
 //! | `type` | Properties |
 //! |---|---|
-//! | a [`Tag`] (`div`, `p`, `td`, …) | `className`, `style`, `id`, `children`; `a` also `href`; `th` and `td` also `colSpan` |
+//! | a [`Tag`] (`div`, `p`, `td`, …) | `className`, `style`, `id`, `children`; `a` also `href`; `th` and `td` also `colSpan` and `rowSpan` |
 //! | `#text` | `text` |
 //! | `PageNumber`, `PageCount` | none |
 //! | `img` | `src` (a key into the render options' images), `className`, `style`, `id` |

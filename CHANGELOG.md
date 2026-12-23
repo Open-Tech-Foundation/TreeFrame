@@ -31,6 +31,12 @@ versioning: [SemVer](https://semver.org/).
   `opacity-*` and the rest also apply to inline elements, as one group;
   opacity there was ignored. New goldens: `blend-modes`, `masks`,
   `cast-shadows`.
+- **otf-typeset-tree, otf-typeset-style, otf-typeset-layout, otf-typeset:**
+  tables take `rowSpan` (0 to 65534; 0 is to the end of the row group) and
+  `caption`, with `caption-top`, `caption-bottom` (`captionSide`) and
+  `table-caption`. Rows share the height a spanning cell needs as in
+  Chrome, stay on one page when they fit, and a caption stays with its
+  table. New golden: `tables`.
 - `tsr chrome:check`, also in CI: every golden document as HTML with the
   pinned Tailwind, rendered by Chrome, must match its golden within
   tolerance. New golden: `inline-boxes`.
@@ -53,6 +59,19 @@ versioning: [SemVer](https://semver.org/).
   fuzz seeds.
 
 ### Fixed
+- **otf-typeset-layout, otf-typeset:** tables, each as in Chrome:
+  - a table taller than its rows shares the rest in proportion to their
+    heights, and leaves rows with a `height` alone; it was shared equally;
+  - backgrounds of rows and row groups show behind cells only, not in the
+    `border-spacing` between them;
+  - with collapsed borders of different widths on one line, backgrounds
+    reach the line, which left a gap, and the widest is on top. Goldens
+    changed, by up to 3 of 255 levels under the row lines:
+    `statement-page-1`, `statement-page-2`, `statement-pages`;
+  - columns that only a `colSpan` makes take no width or spacing, so
+    `colSpan: 1000` works in a table of three columns.
+- **otf-typeset-layout:** a `tr`, `thead`, `tbody` or `tfoot` outside a
+  table is an error; its content was dropped in silence.
 - **otf-typeset-layout:** a character only a bundled font has (`✓`) no
   longer puts the text after it in the bundled font when `font-family`
   names no added font. Added fonts always come first.

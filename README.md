@@ -84,7 +84,7 @@ needs, with headers and footers, page numbers, links and bookmarks.
 | **Output** | PDF, SVG, PNG, JPEG, WebP, AVIF | [SVG](https://github.com/vercel/satori#overview) (PNG through Sharp) | [PDF](https://react-pdf.org/) |
 | **Styling** | `style` objects and Tailwind classes | [`style` objects](https://github.com/vercel/satori#use-without-jsx) and [`<style>` stylesheets](https://github.com/vercel/satori#stylesheets) | [`StyleSheet` and `style` objects](https://react-pdf.org/styling#stylesheet-api) |
 | **Layout** | Block, inline, flex, grid, tables | [Flexbox, grid and block](https://github.com/vercel/satori#css) | [Flexbox](https://react-pdf.org/styling#valid-css-properties) |
-| **Tables** | `table`, both border models, `colspan` | [`display: table` throws](https://github.com/vercel/satori#css) | [`display` is `flex` or `none`](https://react-pdf.org/styling#valid-css-properties) |
+| **Tables** | `table`, both border models, `colspan`, `rowspan`, `caption` | [`display: table` throws](https://github.com/vercel/satori#css) | [`display` is `flex` or `none`](https://react-pdf.org/styling#valid-css-properties) |
 | **Pages** | Breaks, repeated table heads, page numbers | — | [Automatic page wrapping](https://react-pdf.org/docs/v4/advanced/page-wrapping) |
 
 Each Satori and react-pdf entry links to the part of its own documentation
@@ -94,7 +94,7 @@ it comes from; — means that documentation does not cover it.
 
 | Area | |
 | --- | --- |
-| 📐 **Layout** | Block flow with collapsing margins; inline text with real shaping, bidi and line breaking; flexbox; grid; tables (both border models, `colspan`); `relative`, `absolute` and `fixed` positioning and `z-index`; left to right and right to left (`dir`, `rtl:`) |
+| 📐 **Layout** | Block flow with collapsing margins; inline text with real shaping, bidi and line breaking; flexbox; grid; tables (both border models, `colspan`, `rowspan`, captions); `relative`, `absolute` and `fixed` positioning and `z-index`; left to right and right to left (`dir`, `rtl:`) |
 | 📄 **Pages** | A3 to ledger in the CSS page-size keywords, or any size in px, pt, mm or inches, portrait or landscape; breaks between lines (orphans, widows), table rows and blocks; `break-before`, `-after` and `-inside`; `thead` and `tfoot` repeat; `fixed` headers and footers on every sheet; `<PageNumber/>` and `<PageCount/>` |
 | 🎨 **Style** | `style` objects of CSS properties over base styles: plain HTML's, list markers included, or Tailwind's preflight |
 | 🌬️ **Tailwind** | 4.3.5 utilities with breakpoints, `dark:` (the `color_scheme` option), arbitrary values and theme overrides (`@theme`) |

@@ -208,6 +208,8 @@ pub enum Display {
     TableRow,
     /// A `th`'s or `td`'s default.
     TableCell,
+    /// A `caption`'s default.
+    TableCaption,
 }
 
 /// `position`.
@@ -993,6 +995,15 @@ pub enum BorderCollapse {
     Collapse,
 }
 
+/// `caption-side`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CaptionSide {
+    /// `top`: above its table.
+    Top,
+    /// `bottom`: below it.
+    Bottom,
+}
+
 /// `table-layout`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TableLayout {
@@ -1016,6 +1027,8 @@ pub(crate) const BORDER_COLLAPSE: &[(&str, BorderCollapse)] = &[
     ("separate", BorderCollapse::Separate),
     ("collapse", BorderCollapse::Collapse),
 ];
+pub(crate) const CAPTION_SIDE: &[(&str, CaptionSide)] =
+    &[("top", CaptionSide::Top), ("bottom", CaptionSide::Bottom)];
 pub(crate) const TABLE_LAYOUT: &[(&str, TableLayout)] =
     &[("auto", TableLayout::Auto), ("fixed", TableLayout::Fixed)];
 
@@ -2130,8 +2143,7 @@ pub(crate) const DISPLAY: &[(&str, Display)] = &[
     ("grid", Display::Grid),
     ("none", Display::None),
     // What the table tags use, so a `style` object or a class can make the
-    // same boxes. `table-caption`, `table-column(-group)` and
-    // `inline-table` stay unsupported, as their tags are.
+    // same boxes. `table-column(-group)` and `inline-table` stay unsupported, as their tags are.
     ("list-item", Display::ListItem),
     ("table", Display::Table),
     ("table-header-group", Display::TableHeaderGroup),
@@ -2139,6 +2151,7 @@ pub(crate) const DISPLAY: &[(&str, Display)] = &[
     ("table-footer-group", Display::TableFooterGroup),
     ("table-row", Display::TableRow),
     ("table-cell", Display::TableCell),
+    ("table-caption", Display::TableCaption),
 ];
 pub(crate) const POSITION: &[(&str, Position)] = &[
     ("static", Position::Static),
@@ -2640,7 +2653,7 @@ mod tests {
             keyword("table-cell", DISPLAY, "display"),
             Ok(Display::TableCell)
         );
-        assert!(keyword("table-caption", DISPLAY, "display").is_err());
+        assert!(keyword("table-column", DISPLAY, "display").is_err());
         assert!(keyword("inline-table", DISPLAY, "display").is_err());
     }
 }

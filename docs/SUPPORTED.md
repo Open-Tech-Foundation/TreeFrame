@@ -35,7 +35,7 @@ Every node is an object with a `type`. Containers, `img` and `svg` take `style` 
 | `img` | An image, by the key its bytes were registered under | `src` (required) |
 | `svg` | Inline SVG | `viewBox`, `width`, `height`, `xmlns`, paint |
 | `a` | A link | `href`: `https://…`, `mailto:…`, `tel:…` or `#id` |
-| `td`, `th` | A table cell | `colSpan` (1–1000) |
+| `td`, `th` | A table cell | `colSpan` (1–1000), `rowSpan` (0–65534; 0 is to the end of the row group) |
 | any other container tag | A box | none |
 
 SVG children: `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, and `g` (a group). Paint: `fill`, `stroke`, `strokeWidth`, `strokeLinecap`, `strokeLinejoin` (SVG's `stroke-width` spellings too).
@@ -44,7 +44,7 @@ SVG children: `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`
 
 A tag picks its default styles only, from the [base styles](#base-styles).
 
-`div`, `p`, `span`, `h1`, `h2`, `h3`, `h4`, `h5`, `h6`, `ul`, `ol`, `li`, `table`, `thead`, `tbody`, `tfoot`, `tr`, `th`, `td`, `a`, `strong`, `em`, `b`, `i`, `u`, `s`, `small`, `sub`, `sup`, `br`, `hr`, `code`, `pre`, `section`, `article`, `header`, `footer`, `nav`, `main`, `aside`, `figure`, `figcaption`, `blockquote`, `address`, `mark`
+`div`, `p`, `span`, `h1`, `h2`, `h3`, `h4`, `h5`, `h6`, `ul`, `ol`, `li`, `table`, `caption`, `thead`, `tbody`, `tfoot`, `tr`, `th`, `td`, `a`, `strong`, `em`, `b`, `i`, `u`, `s`, `small`, `sub`, `sup`, `br`, `hr`, `code`, `pre`, `section`, `article`, `header`, `footer`, `nav`, `main`, `aside`, `figure`, `figcaption`, `blockquote`, `address`, `mark`
 
 ## Base styles
 
@@ -98,6 +98,7 @@ The `color_scheme` option is `Light` (default) or `Dark`, as CSS's `prefers-colo
 | `break-after` | `breakAfter` | no |
 | `break-before` | `breakBefore` | no |
 | `break-inside` | `breakInside` | no |
+| `caption-side` | `captionSide` | yes |
 | `color` | `color` | yes |
 | `column-gap` | `columnGap` | no |
 | `direction` | `direction` | yes |
@@ -449,7 +450,7 @@ Also: `isolate`, `isolation-auto`
 | `border-spacing-x-*` | spacing scale (`4` = 1rem, any multiple of 0.25; `px` = 1px); arbitrary values (`[…]`) |
 | `border-spacing-y-*` | spacing scale (`4` = 1rem, any multiple of 0.25; `px` = 1px); arbitrary values (`[…]`) |
 
-Also: `border-collapse`, `border-separate`, `table`, `table-auto`, `table-cell`, `table-fixed`, `table-footer-group`, `table-header-group`, `table-row`, `table-row-group`
+Also: `border-collapse`, `border-separate`, `caption-bottom`, `caption-top`, `table`, `table-auto`, `table-caption`, `table-cell`, `table-fixed`, `table-footer-group`, `table-header-group`, `table-row`, `table-row-group`
 
 
 ## Not supported, and what to do instead
@@ -461,7 +462,6 @@ Each refusal carries the hint below. `*` stands for any text.
 | Refused | Instead |
 |---|---|
 | `form`, `input`, `button`, `label`, `select`, `option`, `textarea`, `fieldset`, `legend`, `output`, `progress`, `meter`, `datalist` | Pages are not interactive: draw a field as a `div` with a border (`rounded border px-3 py-2`) and its label as text. |
-| `caption` | Table captions are not supported yet: put the caption in a block above the table. |
 | `col`, `colgroup` | Table columns are not supported yet: size the cells of the first row (`w-*`), with `table-fixed` to keep those widths. |
 | `dl`, `dt`, `dd` | Use `div`s: a `grid grid-cols-[auto_1fr] gap-x-4` holds terms and descriptions. |
 | `abbr`, `cite`, `q`, `kbd`, `samp`, `var`, `dfn`, `time`, `data`, `bdi`, `bdo`, `wbr`, `ins`, `del`, `label` | Use `span` with classes: `font-mono` for code-like text, `italic`, `underline`, `line-through`. |
@@ -473,8 +473,7 @@ Each refusal carries the hint below. `*` stands for any text.
 | Refused | Instead |
 |---|---|
 | `class` | Use `className`. |
-| `rowSpan`, `rowspan` | Row spans are not supported yet: split the cell, or use a grid. |
-| `onClick`, `on*`, `tabIndex`, `tabindex`, `role`, `aria-*`, `data-*`, `key`, `ref`, `title`, `alt`, `target`, `rel` | Remove it: pages are not interactive, and only `className`, `style`, `id`, `dir`, `lang`, `children` and the element's own attributes (`href`, `src`, `colSpan`) are read. |
+| `onClick`, `on*`, `tabIndex`, `tabindex`, `role`, `aria-*`, `data-*`, `key`, `ref`, `title`, `alt`, `target`, `rel` | Remove it: pages are not interactive, and only `className`, `style`, `id`, `dir`, `lang`, `children` and the element's own attributes (`href`, `src`, `colSpan`, `rowSpan`) are read. |
 
 ### Classes
 
@@ -487,7 +486,7 @@ Each refusal carries the hint below. `*` stands for any text.
 | `mask-conic*`, `-mask-conic*`, `mask-subtract`, `mask-exclude`, `mask-repeat-round`, `mask-repeat-space`, `mask-type-*`, `mask-clip-fill`, `mask-clip-stroke`, `mask-clip-view`, `mask-origin-fill`, `mask-origin-stroke`, `mask-origin-view` | Masks combine with `mask-intersect` or `mask-add`, repeat whole (`mask-repeat`, `mask-no-repeat`) and are linear, radial or images. |
 | `blur`, `blur-*`, `backdrop-*`, `filter`, `filter-*`, `brightness-*`, `contrast-*`, `grayscale`, `grayscale-*`, `hue-rotate-*`, `-hue-rotate-*`, `invert`, `invert-*`, `saturate-*`, `sepia`, `sepia-*` | The only filter is `drop-shadow-*`: use the colour you want directly. |
 | `inline-flex`, `inline-grid` | Use `flex` or `grid` on a block, or wrap the content in an `inline-block`. |
-| `inline-table`, `table-caption`, `table-column`, `table-column-group` | Use `table` (or the `table` tag) with rows of cells; put a caption in a block above the table. |
+| `inline-table`, `table-column`, `table-column-group` | Use `table` (or the `table` tag) with rows of cells, sized by the first row (`w-*`). |
 | `sticky` | Pages do not scroll: use `relative`, or `fixed` to repeat a box on every page. |
 | `overflow-auto`, `overflow-scroll`, `overflow-clip`, `overflow-x-*`, `overflow-y-*`, `overscroll-*` | Nothing scrolls on a page: use `overflow-hidden` to clip, or `overflow-visible`. |
 | `animate-*`, `transition`, `transition-*`, `duration-*`, `ease-*`, `delay-*` | Pages are static: remove it. |
@@ -567,4 +566,5 @@ Each refusal carries the hint below. `*` stands for any text.
 | `align-text-top`, `align-text-bottom` | On text, use `align-super`, `align-sub` or a length such as `align-[4px]`; on images and inline blocks they work. |
 | `nested align-middle` | Put `align-middle` on the outermost inline box only. |
 | `misplaced table content` | Put cells in rows (`tr`/`table-row`) and rows in the table or a row group: Typeset makes no anonymous table boxes, except a `tbody` for rows directly in a `table`. |
+| `a table too large` | Split it into several tables, or give fewer `colSpan`s. |
 | `dashed or dotted collapsed borders` | Use `border-separate`, or solid or double borders, in a collapsing table. |

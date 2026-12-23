@@ -48,12 +48,13 @@ tags! {
     Ol => "ol", "`<ol>`";
     Li => "li", "`<li>`";
     Table => "table", "`<table>`";
+    Caption => "caption", "`<caption>`: a table's, above or below it (`caption-side`).";
     Thead => "thead", "`<thead>`";
     Tbody => "tbody", "`<tbody>`";
     Tfoot => "tfoot", "`<tfoot>`";
     Tr => "tr", "`<tr>`";
-    Th => "th", "`<th>`; may have a [`col_span`](Element::col_span).";
-    Td => "td", "`<td>`; may have a [`col_span`](Element::col_span).";
+    Th => "th", "`<th>`; may have a [`col_span`](Element::col_span) and a [`row_span`](Element::row_span).";
+    Td => "td", "`<td>`; may have a [`col_span`](Element::col_span) and a [`row_span`](Element::row_span).";
     A => "a", "`<a>`; may have an [`href`](Element::href).";
     Strong => "strong", "`<strong>`";
     Em => "em", "`<em>`";
@@ -88,7 +89,8 @@ impl Tag {
         matches!(self, Self::Br | Self::Hr)
     }
 
-    /// Whether the tag may have a [`col_span`](Element::col_span).
+    /// Whether the tag may have a [`col_span`](Element::col_span) and a
+    /// [`row_span`](Element::row_span).
     pub const fn has_col_span(self) -> bool {
         matches!(self, Self::Th | Self::Td)
     }
@@ -345,6 +347,10 @@ pub struct Element {
     /// How many columns a `th` or `td` spans, 1 to 1000. Only they may have
     /// one.
     pub col_span: Option<u32>,
+    /// How many rows a `th` or `td` spans, 0 to 65534: at most to the end of
+    /// its row group, which is what 0 asks for, as in HTML. Only they may
+    /// have one.
+    pub row_span: Option<u32>,
     /// The children, in order. `br` and `hr` have none.
     pub children: Vec<Node>,
 }
@@ -357,6 +363,7 @@ impl Element {
             props: Props::new(),
             href: None,
             col_span: None,
+            row_span: None,
             children: Vec::new(),
         }
     }
@@ -386,6 +393,14 @@ impl Element {
     #[must_use]
     pub fn col_span(mut self, col_span: u32) -> Self {
         self.col_span = Some(col_span);
+        self
+    }
+
+    /// Sets how many rows a `th` or `td` spans; 0 is to the end of its row
+    /// group.
+    #[must_use]
+    pub fn row_span(mut self, row_span: u32) -> Self {
+        self.row_span = Some(row_span);
         self
     }
 }
@@ -998,7 +1013,7 @@ mod tests {
 
     #[test]
     fn tag_names_round_trip() {
-        assert_eq!(Tag::ALL.len(), 45);
+        assert_eq!(Tag::ALL.len(), 46);
         for &tag in Tag::ALL {
             assert_eq!(Tag::from_name(tag.name()), Some(tag));
         }
