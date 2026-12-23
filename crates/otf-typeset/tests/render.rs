@@ -932,3 +932,30 @@ fn a_shadow_is_sliced_where_a_line_breaks() {
     let reds = |y0: u32, y1: u32| (y0..y1).any(|y| pixel(&data, 130, 40, y) == RED);
     assert!(reds(20, 40) && reds(60, 80));
 }
+
+/// `to bottom right` in a box that is not square: the halfway colour runs
+/// through the other two corners (CSS Images 3 §3.1.1's "magic corners").
+#[test]
+fn a_corner_gradient_is_halfway_at_the_other_corners() {
+    for (corner, start) in [
+        ("bottom right", (0, 0)),
+        ("bottom left", (199, 0)),
+        ("top right", (0, 49)),
+        ("top left", (199, 49)),
+    ] {
+        let json = format!(
+            r##"{{"type": "div", "className": "h-full", "style": {{"backgroundImage": "linear-gradient(to {corner}, #000, #fff)"}}}}"##
+        );
+        let data = rgba(
+            &tree(&json),
+            &resources(),
+            ImageOptions::new((200.0, 50.0)).base(Base::Tailwind),
+        );
+        let at = |x: u32, y: u32| i32::from(pixel(&data, 200, x, y)[0]);
+        let (x, y) = start;
+        assert!(at(x, y) < 4 && at(199 - x, 49 - y) > 251, "{corner}");
+        for (x, y) in [(199 - x, y), (x, 49 - y)] {
+            assert!((at(x, y) - 128).abs() < 5, "{corner}: {}", at(x, y));
+        }
+    }
+}

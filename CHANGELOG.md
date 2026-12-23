@@ -45,6 +45,9 @@ versioning: [SemVer](https://semver.org/).
 - **otf-typeset-layout:** a character only a bundled font has (`✓`) no
   longer puts the text after it in the bundled font when `font-family`
   names no added font. Added fonts always come first.
+- **otf-typeset:** gradients to a corner (`bg-linear-to-br`) in a box that
+  is not square run at the angle CSS gives them: the halfway colour passes
+  through the two other corners. Golden changed: `social-card`.
 - **otf-typeset-layout:** grids follow `justify-content` and
   `align-content` (`justify-*`, `content-*`), which they ignored: `auto`
   tracks always stretched into the free space, and other tracks stayed at

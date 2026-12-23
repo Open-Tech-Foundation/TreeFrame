@@ -1111,10 +1111,10 @@ impl Painter<'_, '_> {
                 (1, 0) => 90.0,
                 (0, 1) => 180.0,
                 (-1, 0) => 270.0,
-                // Corners: the angle that makes the corner's perpendicular
-                // pass through the neighbouring corners.
+                // Corners: the angle at which the 50 % line passes through
+                // the two neighbouring corners (CSS Images 3 §3.1.1).
                 (sx, sy) => {
-                    let a = (w / h.max(f32::EPSILON)).atan().to_degrees();
+                    let a = h.atan2(w).to_degrees();
                     match (sx > 0, sy > 0) {
                         (true, false) => a,
                         (true, true) => 180.0 - a,
