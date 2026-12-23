@@ -65,7 +65,10 @@ write UI.
   for shape (a `mailto:` holds addresses and `?name=value` headers, RFC 6068;
   a `tel:` a global `+` number or a local one with `phone-context`, RFC 3966);
   `#id` jumps to the node with that `id`. Other schemes are unsupported.
-- **`dir`:** `"ltr"`, `"rtl"` or `"auto"`, inherited, `ltr` when no node
+- **`alt`:** on `img` and `svg` (HTML's `svg` has none): what it shows, in
+  words; `""` says it is decoration. **`scope`:** on `th`, as in HTML. Both
+  are for a PDF's structure (§6).
+- **`dir`:** `"ltr", `"rtl"` or `"auto"`, inherited, `ltr` when no node
   sets it. It sets the base direction of the paragraphs inside (and CSS
   `direction`: `text-start`, logical classes such as `ps-*` and `space-x-*`,
   flex rows and block placement follow it), and decides whether `rtl:` and
@@ -159,13 +162,16 @@ script; neither Tailwind nor Node is needed at build or run time.
   every problem instead of stopping: options, styles, images, then what
   layout checks before measuring (table structure and collapsed borders,
   `vertical-align` on inline boxes,
-  masks on inline elements, SVG paint and paths, text with no font). The first
+  masks on inline elements, SVG paint and paths, text with no font); for
+  PDF/UA, the structure (§6). The first
   diagnostic is always the error a render returns. A test replays the
   fuzz corpus to keep them in step, and the render fuzz target asserts it.
 - Only what needs the layout itself is left to rendering:
   - more pages than `max_pages`;
   - an `#id` link whose target lands on no page (a `hidden` element, say);
-  - more layers inside each other than 2D-Engine takes (256).
+  - more layers inside each other than 2D-Engine takes (256);
+  - under a PDF/A profile, what is drawn: transparency (PDF/A-1) and
+    characters no font has.
 
   When `validate` finds nothing, rendering fails only for these (or when
   an output writer does).
@@ -280,6 +286,24 @@ script; neither Tailwind nor Node is needed at build or run time.
 | `render_image(tree, options)` | One page at `width × height`; PNG, JPEG, WebP or AVIF through otf-pixels; a device-pixel ratio option |
 | `render_scenes(tree, options)` | The page scenes, for callers that draw or write them themselves |
 
+**Structure.** Every PDF is tagged. `structure.rs` makes the elements from
+the tree and its styles, before layout: headings, paragraphs (one around
+each run of text that has none), lists with labels and bodies, tables with
+header scopes and spans, figures with their `alt`, links, and `Span`s for
+another language. The first page's scene opens them all, empty, in the order
+of the tree, and painting names the element of each run of text and each
+image, so reading order does not follow painting order. Everything else is
+an artifact: backgrounds, borders, shadows, text decorations, and what
+repeats on later pages.
+
+**Profiles.** `PdfOptions::profile`: PDF/UA-1 and one of PDF/A-1a, 1b, 2a,
+2b, 2u, 3a, 3b, 3u. otf-pdf's writer holds the rules; `validate` has it check
+the structure alone, with nothing drawn, so the rules are in one place. A
+violation is an error at its node; the writer names boxes only as artifacts,
+so for transparency Typeset looks for the node whose style brings it.
+`tsr verapdf` has veraPDF check the invoice, report and statement (PDF/UA-1,
+PDF/A-2b) and a small document in every profile.
+
 JPEG images pass into the PDF without being decoded and re-encoded where the
 writer allows it.
 
@@ -388,9 +412,7 @@ allows that licence for that crate only, as Fonts does.
   those listed in the docs; every gap found is fixed or documented.
 
 **Later:**
-- PDF/A-3 with an attached invoice XML (Factur-X/ZUGFeRD), the second release
-  after T5.
-- Tagged PDF from tag meaning.
+- An attached invoice XML (Factur-X/ZUGFeRD) in PDF/A-3.
 - Vertical writing.
 
 ## 10. ES-Runtime integration (its own D-number there)

@@ -9,6 +9,21 @@ versioning: [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **otf-typeset:** tagged PDF. Headings, paragraphs, lists, tables with
+  header scopes and spans, figures with their `alt`, links and other
+  languages are elements of the document's structure, in the order of the
+  tree whatever is painted first; backgrounds, borders, shadows and what
+  repeats on later pages are artifacts. Glyphs carry the text they were
+  shaped from.
+- **otf-typeset:** `PdfOptions::profile` and `PdfProfile`: PDF/UA-1, and
+  PDF/A-1a, 1b, 2a, 2b, 2u, 3a, 3b and 3u. What breaks a rule is an error
+  naming the node, such as an `img` without `alt`; `validate` finds what does
+  not depend on the drawing. `tsr verapdf`, also in CI, has veraPDF check
+  the output.
+- **otf-typeset-tree:** `alt` on `img` and `svg`, and `scope` on `th`
+  (`HeaderScope`).
+- **otf-typeset-layout:** `TextSpan::text` (the text node a span is from),
+  `Fragment::repeated` and `node_paths`.
 - **otf-typeset-style, otf-typeset-layout, otf-typeset:**
   `box-decoration-clone` (`boxDecorationBreak: "clone"`). A span that wraps
   has its border, padding, rounded corners and background on every line's

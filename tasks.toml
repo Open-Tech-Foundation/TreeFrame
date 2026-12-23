@@ -97,6 +97,12 @@ run = "./scripts/svg-check.sh"
 [tasks."chrome:check"]
 run = "./scripts/chrome-check.sh"
 
+# veraPDF on the PDFs the tests write to each profile: the invoice, report and
+# statement as PDF/UA-1 and PDF/A-2b, and a small document as every profile.
+# Needs veraPDF, or podman or docker for its container.
+[tasks.verapdf]
+run = "./scripts/verapdf.sh"
+
 # A short run per target: a regression gate, not a discovery campaign. Needs
 # cargo-fuzz and nightly.
 [tasks.fuzz]

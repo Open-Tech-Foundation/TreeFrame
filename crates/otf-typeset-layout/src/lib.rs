@@ -58,7 +58,7 @@ use otf_typeset_tree::{Error, ImageSource, Tree};
 
 use crate::block::{Ctx, Pending, Sizing, place};
 use crate::boxtree::{BoxKind, BoxNode, Builder, InlineItem};
-pub use crate::check::check;
+pub use crate::check::{check, node_paths};
 pub use crate::fonts::{Face, Fonts, Stack};
 pub use crate::fragment::{
     Content, Fragment, InlineBox, InlineGroup, InlinePiece, Page, Placeholder, Rect, Sides,

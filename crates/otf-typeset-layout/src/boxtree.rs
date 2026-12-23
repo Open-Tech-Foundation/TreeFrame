@@ -80,6 +80,8 @@ pub(crate) enum InlineItem {
         text: String,
         style: usize,
         slot: Option<Slot>,
+        /// Which of the tree's text nodes it is; `None` for a marker's.
+        number: Option<usize>,
     },
     /// An inline element starts. With `dir`, its text is ordered apart from
     /// the text around it, in this direction (HTML's `[dir] { unicode-bidi:
@@ -185,6 +187,8 @@ pub(crate) struct Builder<'a> {
     numbers: &'a crate::PageNumbers,
     /// `<PageNumber/>`s met so far.
     next_number: usize,
+    /// How many text nodes came before.
+    next_text: usize,
     /// Elements that are links or have an `id`: their inline boxes are
     /// kept, so their areas are known.
     pub anchors: std::collections::HashSet<usize>,
@@ -223,6 +227,7 @@ impl<'a> Builder<'a> {
             path: NodePath::new(),
             numbers,
             next_number: 0,
+            next_text: 0,
             anchors: std::collections::HashSet::new(),
             problems: None,
             table_part: false,
@@ -550,6 +555,7 @@ impl<'a> Builder<'a> {
                 text,
                 style,
                 slot: None,
+                number: None,
             }]),
             out_of_flow: false,
             marker: None,
@@ -725,8 +731,12 @@ impl<'a> Builder<'a> {
         while let Some(n) = stack.pop() {
             match n {
                 // Placeholders count in document order, shown or not.
-                Node::Text(Text::PageNumber) => self.next_number += 1,
-                Node::Text(_) => {}
+                Node::Text(text) => {
+                    self.next_text += 1;
+                    if *text == Text::PageNumber {
+                        self.next_number += 1;
+                    }
+                }
                 Node::Element(e) => {
                     self.next_style += 1;
                     stack.extend(e.children.iter());
@@ -747,6 +757,8 @@ impl<'a> Builder<'a> {
             *count += 1;
             match child {
                 Node::Text(text) => {
+                    let number = Some(self.next_text);
+                    self.next_text += 1;
                     let (text, slot) = match text {
                         Text::Literal(s) => (s.clone(), None),
                         Text::PageNumber => {
@@ -761,6 +773,7 @@ impl<'a> Builder<'a> {
                         text,
                         style: parent,
                         slot,
+                        number,
                     }));
                 }
                 _ => {

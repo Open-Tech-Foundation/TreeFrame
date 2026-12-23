@@ -18,7 +18,7 @@ use otf_typeset::{
     Base, Color, ErrorCode, ImageFormat, ImageOptions, Limit, PageOptions, PdfOptions, Rendered,
     Resources, Sides, Tree, render_image, render_pdf, render_scenes,
 };
-use otf_typeset::{PageSize, SvgOptions, Unit, render_svg};
+use otf_typeset::{PageSize, PdfProfile, SvgOptions, Unit, render_svg, validate};
 
 const FONT: &[u8] = include_bytes!("fonts/Cantarell-VF.otf");
 
@@ -743,6 +743,59 @@ fn the_invoice_and_report_render_as_pdf() {
         let image = render_image(&tree, &r, &options).unwrap();
         assert!(pixels == image, "{name}: the page differs from the image");
     }
+}
+
+/// Writes `pdf` where `scripts/verapdf.sh` checks it: `pass-` files must
+/// conform to `flavour`, `fail-` files must not.
+fn for_verapdf(flavour: &str, name: &str, pdf: &[u8]) {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("verapdf");
+    let dir = dir.join(flavour);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(format!("{name}.pdf")), pdf).unwrap();
+}
+
+#[test]
+fn the_documents_conform_to_pdf_ua_and_pdf_a() {
+    let letter = || PdfOptions::letter().base(Base::Tailwind);
+    let documents = [
+        (
+            "invoice",
+            documents::invoice(),
+            documents::resources(),
+            letter().title("Invoice"),
+        ),
+        (
+            "report",
+            documents::report(),
+            documents::resources(),
+            letter().title("Report"),
+        ),
+        ("statement", statement(), resources(), statement_options()),
+    ];
+    let failed: Vec<String> = std::thread::scope(|scope| {
+        let runs: Vec<_> = documents
+            .iter()
+            .flat_map(|(name, json, resources, options)| {
+                [("ua1", PdfProfile::Ua1), ("2b", PdfProfile::A2b)].map(|(flavour, profile)| {
+                    scope.spawn(move || {
+                        let tree = Tree::from_json(json.as_bytes()).unwrap();
+                        let options = options.clone().profile(profile);
+                        let found = validate(&tree, resources, &options);
+                        if !found.is_empty() {
+                            return Some(format!("{name}: {found:#?}"));
+                        }
+                        match render_pdf(&tree, resources, &options) {
+                            Ok(pdf) => for_verapdf(flavour, &format!("pass-{name}"), &pdf),
+                            Err(e) => return Some(format!("{name}: {e}")),
+                        }
+                        None
+                    })
+                })
+            })
+            .collect();
+        runs.into_iter().filter_map(|r| r.join().unwrap()).collect()
+    });
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
 #[test]

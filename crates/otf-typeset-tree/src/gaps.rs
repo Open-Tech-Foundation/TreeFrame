@@ -155,8 +155,9 @@ pub const GAPS: &[Gap] = &[
             "title", "alt", "target", "rel",
         ],
         hint: "Remove it: pages are not interactive, and only `className`, `style`, `id`, \
-               `dir`, `lang`, `children` and the element's own attributes (`href`, `src`, \
-               `colSpan`, `rowSpan`) are read.",
+               `dir`, `lang`, `children` and the element's own attributes (`href` on `a`; \
+               `src` and `alt` on `img`; `alt` on `svg`; `colSpan`, `rowSpan` and `scope` on \
+               cells) are read.",
     },
 ];
 

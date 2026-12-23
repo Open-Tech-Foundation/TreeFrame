@@ -198,6 +198,7 @@ pub fn json_schema() -> String {
                         "element",
                         "link",
                         "cell",
+                        "header",
                     ]
                     .into_iter()
                     .map(r#ref)
@@ -238,7 +239,10 @@ pub fn json_schema() -> String {
                 "An image: `src` is a key the caller registered with its bytes.",
                 node_type("img"),
                 &["src"],
-                with_props(vec![("src", obj(vec![("type", s("string"))]))]),
+                with_props(vec![
+                    ("src", obj(vec![("type", s("string"))])),
+                    ("alt", r#ref("alt")),
+                ]),
             ),
         ),
         ("svg", {
@@ -253,6 +257,7 @@ pub fn json_schema() -> String {
                         ),
                     ]),
                 ),
+                ("alt", r#ref("alt")),
                 ("width", r#ref("number")),
                 ("height", r#ref("number")),
                 (
@@ -289,13 +294,41 @@ pub fn json_schema() -> String {
             "cell",
             object(
                 "A table cell.",
-                tags(Tag::has_col_span),
+                tags(|t| t == Tag::Td),
                 &[],
                 with_props(vec![
                     ("colSpan", r#ref("span")),
                     ("colspan", r#ref("span")),
                     ("rowSpan", r#ref("rowSpan")),
                     ("rowspan", r#ref("rowSpan")),
+                    ("children", r#ref("children")),
+                ]),
+            ),
+        ),
+        (
+            "header",
+            object(
+                "A table header cell.",
+                tags(|t| t == Tag::Th),
+                &[],
+                with_props(vec![
+                    ("colSpan", r#ref("span")),
+                    ("colspan", r#ref("span")),
+                    ("rowSpan", r#ref("rowSpan")),
+                    ("rowspan", r#ref("rowSpan")),
+                    (
+                        "scope",
+                        obj(vec![
+                            (
+                                "enum",
+                                J::Arr(crate::HeaderScope::NAMES.into_iter().map(s).collect()),
+                            ),
+                            (
+                                "description",
+                                s("Which cells it is the header of, in a PDF's structure."),
+                            ),
+                        ]),
+                    ),
                     ("children", r#ref("children")),
                 ]),
             ),
@@ -393,6 +426,16 @@ pub fn json_schema() -> String {
                 ("description", s("0 is to the end of the row group.")),
                 ("minimum", J::Int(0)),
                 ("maximum", J::Int(65534)),
+            ]),
+        ),
+        (
+            "alt",
+            obj(vec![
+                ("type", s("string")),
+                (
+                    "description",
+                    s("What it shows, in words; empty for decoration."),
+                ),
             ]),
         ),
         (
@@ -498,6 +541,8 @@ mod tests {
             "href" => r#""https://example.org/""#,
             "colSpan" | "colspan" | "rowSpan" | "rowspan" => "2",
             "src" => r#""logo""#,
+            "alt" => r#""A chart""#,
+            "scope" => r#""row""#,
             "viewBox" => r#""0 0 24 24""#,
             "xmlns" => r#""http://www.w3.org/2000/svg""#,
             "fill" | "stroke" => r#""none""#,
@@ -596,7 +641,7 @@ mod tests {
     fn every_tag_is_in_one_definition() {
         let schema = schema();
         let mut listed = Vec::new();
-        for name in ["element", "link", "cell"] {
+        for name in ["element", "link", "cell", "header"] {
             let ty = get(def(&schema, name), "properties").and_then(|p| get(p, "type"));
             if let Some(Value::Array(tags)) = ty.and_then(|t| get(t, "enum")) {
                 for t in tags {

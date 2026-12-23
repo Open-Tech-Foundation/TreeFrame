@@ -208,6 +208,31 @@ fn thousands(n: u64) -> String {
     out
 }
 
+/// How tags become a PDF's structure, and the profiles.
+const ACCESSIBLE: &str = "
+## Accessible and archival PDF
+
+Every PDF is tagged, so screen readers read it in the order of the tree. The tags decide:
+
+| Tree | In the PDF |
+|---|---|
+| `h1`–`h6` | Headings (and bookmarks) |
+| `p`, `pre`, and text in any other box | Paragraphs |
+| `ul`, `ol`, `li` | Lists, with their markers as labels |
+| `table` and its parts | Tables; a `th` heads its column in a `thead` or in a row of only `th`, else its row, unless `scope` says |
+| `img` with `alt`, `svg` with `alt` | Figures with that text |
+| `img` with `alt: \"\"`, `svg` without `alt` | Decoration |
+| `a` with `href` | Links |
+| `lang` | The language of the text inside |
+| Backgrounds, borders, shadows, repeated `thead`, `tfoot` and `fixed` boxes | Decoration |
+
+`PdfOptions::profile` holds the document to PDF/UA-1 (accessible) and to one of PDF/A-1a, 1b, \
+2a, 2b, 2u, 3a, 3b, 3u (archival). What breaks a rule is an `ERR_TYPESET_INVALID` error at the \
+node. PDF/UA-1 needs a title, `lang` on the root, an `alt` on every `img` and `svg`, headings \
+that start at `h1` and skip no level, `th` cells in every table, and rows of equal length. \
+PDF/A-1 needs a page without transparency.
+";
+
 impl Supported {
     #[cfg(feature = "tailwind")]
     /// Whether `class` (variants included) is one Typeset applies.
@@ -278,10 +303,10 @@ impl Supported {
              | `#text` | Text | `text` (required) |\n\
              | `PageNumber` | The page it lands on, filled in after pagination | none |\n\
              | `PageCount` | The number of pages | none |\n\
-             | `img` | An image, by the key its bytes were registered under | `src` (required) |\n\
-             | `svg` | Inline SVG | `viewBox`, `width`, `height`, `xmlns`, paint |\n\
+             | `img` | An image, by the key its bytes were registered under | `src` (required), `alt` (what it shows; `\"\"` for decoration) |\n\
+             | `svg` | Inline SVG | `viewBox`, `width`, `height`, `xmlns`, `alt`, paint |\n\
              | `a` | A link | `href`: `https://…`, `mailto:…`, `tel:…` or `#id` |\n\
-             | `td`, `th` | A table cell | `colSpan` (1–1000), `rowSpan` (0–65534; 0 is to the end of the row group) |\n\
+             | `td`, `th` | A table cell | `colSpan` (1–1000), `rowSpan` (0–65534; 0 is to the end of the row group); `th` also `scope` (`row`, `col`, `rowgroup`, `colgroup`) |\n\
              | any other container tag | A box | none |\n\n\
              SVG children: {}, and `g` (a group). Paint: `fill`, `stroke`, `strokeWidth`, \
              `strokeLinecap`, `strokeLinejoin` (SVG's `stroke-width` spellings too).\n",
@@ -384,11 +409,14 @@ impl Supported {
         let _ = writeln!(
             o,
             "\n## Checked only when rendering\n\n\
-             `validate` reports every other problem. These two need the layout itself:\n\n\
+             `validate` reports every other problem. These need the layout itself:\n\n\
              - more pages than `max_pages` (`ERR_TYPESET_LIMIT`);\n\
              - an `#id` link whose target lands on no page, such as a `hidden` element \
-             (`ERR_TYPESET_INVALID`)."
+             (`ERR_TYPESET_INVALID`);\n\
+             - with a PDF/A profile, what is drawn: transparency under PDF/A-1, and a \
+             character no font has (`ERR_TYPESET_INVALID`)."
         );
+        o.push_str(ACCESSIBLE);
         if let Some(tailwind) = self.tailwind {
             let _ = writeln!(
                 o,

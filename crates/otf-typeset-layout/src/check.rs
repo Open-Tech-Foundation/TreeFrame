@@ -60,7 +60,7 @@ pub fn check(
 
 /// Each element's path, by its index in document order (text nodes have
 /// none), as the box tree numbers them.
-pub(crate) fn node_paths(tree: &Tree) -> Vec<NodePath> {
+pub fn node_paths(tree: &Tree) -> Vec<NodePath> {
     struct Frame<'t> {
         children: &'t [Node],
         next: usize,
@@ -242,7 +242,9 @@ pub(crate) fn walk(
                         .map_or((b.style, Shift::Px(0.0)), |(s, sh, _)| (*s, *sh));
                     let parent_style = ctx.style(scope_style);
                     match item {
-                        InlineItem::Text { text, style, slot } => {
+                        InlineItem::Text {
+                            text, style, slot, ..
+                        } => {
                             content |= slot.is_some() || is_content(text, ctx.style(*style));
                         }
                         InlineItem::Break { .. } => content = true,

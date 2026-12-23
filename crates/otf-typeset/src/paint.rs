@@ -23,11 +23,11 @@ use otf_2d_engine_geom::{
     Affine, Path, PathBuilder, PathEl, Point, Rect as GeomRect, RectRadii, Vec2,
 };
 use otf_2d_engine_scene::{
-    BoxShadow, Cap, ColorStop, Dash, DropShadow, EncodeError, Extend, FillRule, FontIdentity,
-    FontRef, Glyph, GlyphOptions, ImageRef, Join, LayerOptions, MaskKind, Paint, PaintColor,
-    Sampling, Scene, SceneBuilder, SceneUnit, StrokeStyle, Tiling,
+    BoxShadow, Cap, ColorStop, ContentTag, Dash, DropShadow, EncodeError, Extend, FillRule,
+    FontIdentity, FontRef, Glyph, GlyphOptions, ImageRef, Join, LayerOptions, MaskKind, Paint,
+    PaintColor, Sampling, Scene, SceneBuilder, SceneUnit, SourceText, StrokeStyle, Tiling,
 };
-use otf_fonts::FaceId;
+use otf_fonts::{FaceId, PositionedRun};
 use otf_typeset_layout::{Content, Face, Fragment, InlineBox, Rect, Sides, TableBorder, Text};
 use otf_typeset_style::{
     BackgroundImage, BlendMode as CssBlend, BorderStyle, BoxDecorationBreak, Color, ComputedStyle,
@@ -61,6 +61,53 @@ struct Painter<'p, 's> {
     reg: &'p mut Registry,
     /// The font handles this scene has recorded.
     declared: std::collections::HashSet<u32>,
+    tags: Tags<'p>,
+}
+
+/// The structure a scene's content is tagged with, for PDF.
+#[derive(Default)]
+pub(crate) struct Tags<'p> {
+    #[cfg(feature = "pdf")]
+    pub structure: Option<&'p crate::structure::Structure>,
+    /// Whether to open every element at the start: on the first page.
+    #[cfg(feature = "pdf")]
+    pub outline: bool,
+    /// How many boxes that repeat another page's are around.
+    repeated: usize,
+    /// The list item whose marker is being painted.
+    marker: Option<usize>,
+    lifetime: std::marker::PhantomData<&'p ()>,
+}
+
+impl<'p> Tags<'p> {
+    #[cfg(feature = "pdf")]
+    pub fn new(structure: &'p crate::structure::Structure, outline: bool) -> Self {
+        Self {
+            structure: Some(structure),
+            outline,
+            ..Self::default()
+        }
+    }
+
+    /// Whether the scene is tagged.
+    fn on(&self) -> bool {
+        #[cfg(feature = "pdf")]
+        return self.structure.is_some();
+        #[cfg(not(feature = "pdf"))]
+        false
+    }
+}
+
+/// Content whose element painting asks for.
+#[derive(Clone, Copy)]
+#[cfg_attr(not(feature = "pdf"), allow(dead_code))]
+enum Part {
+    /// A text node, by number.
+    Text(Option<usize>),
+    /// An `img` or `svg`, by node.
+    Figure(usize),
+    /// The marker being painted.
+    Marker,
 }
 
 /// What painting needs of the images: decoded elsewhere.
@@ -79,6 +126,7 @@ pub(crate) fn paint_root(
     root: &Fragment,
     sizes: &ImageSizes,
     reg: &mut Registry,
+    tags: Tags<'_>,
 ) -> Result<Scene, Error> {
     let mut scene = Scene::with_unit(SceneUnit::Pixel);
     {
@@ -88,12 +136,17 @@ pub(crate) fn paint_root(
             sb: SceneBuilder::new(&mut scene),
             reg,
             declared: std::collections::HashSet::new(),
+            tags,
         };
         // CSS composites in gamma-encoded sRGB (2D-Engine D-100).
         painter
             .sb
             .set_blend_space(BlendSpace::Srgb)
             .map_err(encode)?;
+        #[cfg(feature = "pdf")]
+        if let Some(structure) = painter.tags.structure.filter(|_| painter.tags.outline) {
+            structure.outline(&mut painter.sb).map_err(encode)?;
+        }
         painter.context(root, Affine::IDENTITY, 0.0, 0.0, BlendMode::SrcOver)?;
         painter.sb.finish().map_err(encode)?;
     }
@@ -413,6 +466,57 @@ fn ink(color: &Color, current: &Color) -> Option<EngineColor> {
     }
 }
 
+/// Whether a style has what the PDF writer calls `feature`, one of the ways
+/// a page can be transparent.
+#[cfg(feature = "pdf")]
+pub(crate) fn uses(style: &ComputedStyle, feature: &str) -> bool {
+    let shows = |c: &Color| ink(c, &style.color).is_some_and(|c| c.a > 0.0);
+    let partly = |c: &Color| ink(c, &style.color).is_some_and(|c| c.a > 0.0 && c.a < 1.0);
+    let blends = style.mix_blend_mode != CssBlend::Normal;
+    match feature {
+        "an opacity below 1" => {
+            style.opacity < 1.0
+                || [
+                    (&style.border_top_color, style.border_top_width),
+                    (&style.border_right_color, style.border_right_width),
+                    (&style.border_bottom_color, style.border_bottom_width),
+                    (&style.border_left_color, style.border_left_width),
+                ]
+                .iter()
+                .any(|(c, w)| px(*w, 0.0) > 0.0 && partly(c))
+                || partly(&style.color)
+                || partly(&style.background_color)
+                || partly(&style.text_decoration_color)
+                || style.box_shadow.iter().any(|s| partly(&s.color))
+        }
+        "a gradient with varying opacity" => {
+            let stops = match &style.background_image {
+                BackgroundImage::Linear(g) => &g.stops,
+                BackgroundImage::Radial(g) => &g.stops,
+                BackgroundImage::None => return false,
+            };
+            stops
+                .iter()
+                .any(|s| ink(&s.color, &style.color).is_some_and(|c| c.a < 1.0))
+        }
+        "a box shadow" => style.box_shadow.iter().any(|s| shows(&s.color)),
+        "a drop shadow" => {
+            style.filter.iter().any(|s| shows(&s.color))
+                || style.text_shadow.iter().any(|s| shows(&s.color))
+        }
+        "a blend mode" => blends || style.background_blend_mode != CssBlend::Normal,
+        "a soft mask" => !style.mask_image.is_empty(),
+        "an isolated or knockout group" => {
+            style.isolation != Isolation::Auto
+                || blends
+                || style.background_blend_mode != CssBlend::Normal
+                || style.opacity < 1.0
+                || !style.filter.is_empty()
+        }
+        _ => false,
+    }
+}
+
 fn solid(color: EngineColor) -> Paint {
     Paint::Solid(PaintColor::from(color))
 }
@@ -483,6 +587,81 @@ impl Painter<'_, '_> {
     /// `py0`) in the space `outer` maps to the page.
     /// `blend` is how it mixes with what is around it.
     fn context(
+        &mut self,
+        frag: &Fragment,
+        outer: Affine,
+        px0: f32,
+        py0: f32,
+        blend: BlendMode,
+    ) -> Result<(), Error> {
+        self.tags.repeated += usize::from(frag.repeated);
+        let done = self.context_inner(frag, outer, px0, py0, blend);
+        self.tags.repeated -= usize::from(frag.repeated);
+        done
+    }
+
+    /// The element `part` belongs to, by index; `None` where it is no
+    /// content: in a copy of a box another page has, or with no tags.
+    #[cfg(feature = "pdf")]
+    fn element(&self, part: Part) -> Option<usize> {
+        let structure = self.tags.structure.filter(|_| self.tags.repeated == 0)?;
+        match (part, self.tags.marker) {
+            (_, Some(item)) => structure.label(item),
+            (Part::Text(number), None) => structure.text(number?),
+            (Part::Figure(node), None) => structure.figure(node),
+            (Part::Marker, None) => None,
+        }
+    }
+
+    #[cfg(not(feature = "pdf"))]
+    #[allow(clippy::unused_self)]
+    fn element(&self, _: Part) -> Option<usize> {
+        None
+    }
+
+    /// Tags what follows as `element`'s. Gives whether there is a tag to
+    /// [`close`](Self::close).
+    #[cfg(feature = "pdf")]
+    fn open(&mut self, element: Option<usize>) -> Result<bool, Error> {
+        let Some((index, e)) =
+            element.and_then(|i| Some((i, self.tags.structure?.elements.get(i)?)))
+        else {
+            return Ok(false);
+        };
+        self.sb
+            .push_tag(&ContentTag {
+                role: Some(e.role),
+                id: Some(&crate::structure::id(index)),
+                ..ContentTag::default()
+            })
+            .map_err(encode)?;
+        Ok(true)
+    }
+
+    #[cfg(not(feature = "pdf"))]
+    #[allow(clippy::unused_self, clippy::unnecessary_wraps)]
+    fn open(&mut self, _: Option<usize>) -> Result<bool, Error> {
+        Ok(false)
+    }
+
+    /// Tags what follows as decoration.
+    fn open_artifact(&mut self) -> Result<bool, Error> {
+        if self.tags.on() {
+            self.sb
+                .push_tag(&ContentTag::role("Artifact"))
+                .map_err(encode)?;
+        }
+        Ok(self.tags.on())
+    }
+
+    fn close(&mut self, opened: bool) -> Result<(), Error> {
+        if opened {
+            self.sb.pop_tag().map_err(encode)?;
+        }
+        Ok(())
+    }
+
+    fn context_inner(
         &mut self,
         frag: &Fragment,
         outer: Affine,
@@ -968,6 +1147,19 @@ impl Painter<'_, '_> {
     /// Paints a box that is no stacking context: its background, borders
     /// and content, leaving its positioned descendants to its context.
     fn plain(&mut self, frag: &Fragment, outer: Affine, px0: f32, py0: f32) -> Result<(), Error> {
+        self.tags.repeated += usize::from(frag.repeated);
+        let done = self.plain_inner(frag, outer, px0, py0);
+        self.tags.repeated -= usize::from(frag.repeated);
+        done
+    }
+
+    fn plain_inner(
+        &mut self,
+        frag: &Fragment,
+        outer: Affine,
+        px0: f32,
+        py0: f32,
+    ) -> Result<(), Error> {
         let style = self.style(frag.style).clone();
         let (x, y) = (px0 + frag.rect.x, py0 + frag.rect.y);
         let w = frag.rect.width;
@@ -1002,9 +1194,14 @@ impl Painter<'_, '_> {
         outer: Affine,
     ) -> Result<(), Error> {
         if let Content::Vector { vector, clip } = &frag.content {
+            let tag = self.element(Part::Figure(frag.node.unwrap_or(usize::MAX)));
+            let tagged = self.open(tag)?;
             self.vector(vector, *clip, x, y, style, outer)?;
+            self.close(tagged)?;
         }
         if let Content::Image { node, dest, clip } = &frag.content {
+            let tag = self.element(Part::Figure(*node));
+            let tagged = self.open(tag)?;
             self.image(
                 *node,
                 *dest,
@@ -1014,9 +1211,17 @@ impl Painter<'_, '_> {
                 inset_radii(r, &add(&frag.border, &frag.padding)),
                 outer,
             )?;
+            self.close(tagged)?;
         }
         if let Some(marker) = &frag.marker {
+            let around = std::mem::replace(&mut self.tags.marker, frag.node);
+            // A symbol is a box's background; numbers tag themselves.
+            let symbol = !matches!(marker.content, Content::Text(_));
+            let tag = self.element(Part::Marker).filter(|_| symbol);
+            let tagged = self.open(tag)?;
             self.plain(marker, outer, x, y)?;
+            self.close(tagged)?;
+            self.tags.marker = around;
         }
         let in_flex = style.display == Display::Flex;
         for child in &frag.children {
@@ -2061,8 +2266,16 @@ impl Painter<'_, '_> {
             .lines
             .get(text.lines.clone())
             .unwrap_or_default();
+        // The element of the last run, still open.
+        let mut element = None;
+        let mut tagged = false;
         for line in lines {
-            for run in &line.runs {
+            let mut runs: Vec<&PositionedRun> = line.runs.iter().collect();
+            if self.tags.on() {
+                // Read as written, not from left to right.
+                runs.sort_by_key(|r| (r.ellipsis, r.range.start));
+            }
+            for run in runs {
                 let span = match run.span {
                     Some(i) => text.spans.get(i),
                     None => Some(&text.base),
@@ -2109,6 +2322,31 @@ impl Painter<'_, '_> {
                     variations,
                     ..GlyphOptions::default()
                 };
+                // An ellipsis goes with the text it follows.
+                let own = match run.span {
+                    Some(_) => self.element(Part::Text(span.text)),
+                    None => element,
+                };
+                if own != element {
+                    self.close(tagged)?;
+                    tagged = self.open(own)?;
+                    element = own;
+                }
+                let clusters: Vec<u32> = if run.ellipsis || !self.tags.on() {
+                    Vec::new()
+                } else {
+                    let start = u32::try_from(run.range.start).unwrap_or(0);
+                    let clusters = run.glyphs.iter();
+                    clusters.map(|g| g.cluster.saturating_sub(start)).collect()
+                };
+                let source = self.tags.on().then(|| SourceText {
+                    text: if run.ellipsis {
+                        "\u{2026}"
+                    } else {
+                        text.text.get(run.range.clone()).unwrap_or_default()
+                    },
+                    clusters: &clusters,
+                });
                 let shadows = text_shadows(&style);
                 // The layer casts its shadows at its content's opacity;
                 // CSS casts text's as if it were opaque. Text that is not
@@ -2123,6 +2361,7 @@ impl Painter<'_, '_> {
                             ..*s
                         })
                         .collect();
+                    let artifact = self.open_artifact()?;
                     self.sb
                         .push_layer_with_shadows(&LayerOptions::default(), &moved, place, None)
                         .map_err(encode)?;
@@ -2134,10 +2373,11 @@ impl Painter<'_, '_> {
                             &solid(EngineColor::BLACK),
                             &glyphs,
                             options,
-                            None,
+                            source,
                         )
                         .map_err(encode)?;
                     self.sb.pop_layer().map_err(encode)?;
+                    self.close(artifact)?;
                 }
                 let casts = !shadows.is_empty() && !copied;
                 if casts {
@@ -2154,7 +2394,7 @@ impl Painter<'_, '_> {
                             &solid(color),
                             &glyphs,
                             options,
-                            None,
+                            source,
                         )
                         .map_err(encode)?;
                 }
@@ -2201,14 +2441,16 @@ impl Painter<'_, '_> {
                         thickness,
                         style: owner.text_decoration_style,
                     };
+                    let artifact = self.open_artifact()?;
                     self.decoration(&line, dcolor, place)?;
+                    self.close(artifact)?;
                 }
                 if casts {
                     self.sb.pop_layer().map_err(encode)?;
                 }
             }
         }
-        Ok(())
+        self.close(tagged)
     }
 
     /// One text decoration line in its style: a filled bar (two for

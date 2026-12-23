@@ -810,6 +810,9 @@ impl<'p> Plan<'p> {
             } else {
                 root.children.extend(fixed.iter().map(|f| (*f).clone()));
             }
+            for f in root.children.iter_mut().filter(|f| f.fixed) {
+                f.repeated = k > 0;
+            }
             pages.push(root);
         }
         Ok(Pages {
@@ -954,6 +957,7 @@ impl<'s, 'p> Slice<'s, 'p> {
         out.padding = f.padding;
         out.positioned = f.positioned;
         out.fixed = f.fixed;
+        out.repeated = f.repeated;
         // Captions are outside the box that is cut.
         let (box_top, box_bottom) = (y + f.captions.0, y + f.rect.height - f.captions.1);
         if f.captions != (0.0, 0.0) {
@@ -1009,6 +1013,7 @@ impl<'s, 'p> Slice<'s, 'p> {
         if let (Some(at), Some(head)) = (head_at, table_info.and_then(|t| t.head.as_ref())) {
             let mut copy = head.frag.clone();
             copy.rect.y = at;
+            copy.repeated = true;
             out.children.push(copy);
         }
         for c in &f.children {
@@ -1020,6 +1025,7 @@ impl<'s, 'p> Slice<'s, 'p> {
         if let (Some(at), Some(foot)) = (foot_at, table_info.and_then(|t| t.foot.as_ref())) {
             let mut copy = foot.frag.clone();
             copy.rect.y = at;
+            copy.repeated = true;
             out.children.push(copy);
         }
         Some((out, top))

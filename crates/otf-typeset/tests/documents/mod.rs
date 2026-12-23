@@ -152,7 +152,12 @@ pub fn icon(name: &str, class: &str) -> String {
         .find_map(|l| l.strip_prefix(&key))
         .unwrap_or_else(|| panic!("no icon {name}"));
     let svg = line.trim_end_matches(',');
-    format!(r#"{{"className": "{class}", {}"#, &svg[1..])
+    format!(r#"{{"className": "{class}", "alt": "", {}"#, &svg[1..])
+}
+
+/// `json`, an element, in English.
+fn english(json: &str) -> String {
+    json.replacen('{', r#"{"lang": "en", "#, 1)
 }
 
 /// An element: tag, classes, children.
@@ -286,7 +291,7 @@ pub fn invoice() -> String {
         children.extend(lines.iter().map(|l| txt("p", "", l)));
         el("div", "", &children)
     };
-    el(
+    english(&el(
         "div",
         "flex h-full w-full flex-col bg-white p-14 text-sm text-slate-700",
         &[
@@ -367,7 +372,7 @@ pub fn invoice() -> String {
                 ],
             ),
         ],
-    )
+    ))
 }
 
 /// A one-page report: stat cards on a grid, a bar chart and a bordered,
@@ -473,7 +478,7 @@ pub fn report() -> String {
             el("tbody", "", &rows),
         ],
     );
-    el(
+    english(&el(
         "div",
         "flex h-full w-full flex-col gap-6 bg-slate-50 p-12 text-slate-700",
         &[
@@ -546,7 +551,7 @@ pub fn report() -> String {
                 "Figures are illustrative. Generated with Typeset.",
             ),
         ],
-    )
+    ))
 }
 
 /// A sheet of Lucide icons on a grid, in three colours and two weights.

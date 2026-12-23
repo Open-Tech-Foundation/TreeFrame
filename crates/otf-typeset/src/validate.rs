@@ -23,12 +23,30 @@ pub struct ValidateOptions {
     pub page: PageOptions,
     /// For image output: the scale, and the most pixels the image may have.
     pub raster: Option<(f32, u64)>,
+    /// For PDF: the profiles, and what they ask of the options.
+    #[cfg(feature = "pdf")]
+    pub(crate) pdf: Option<crate::pdf::Profiles>,
+}
+
+/// What the kind of output adds to the checks.
+#[derive(Default)]
+pub(crate) struct Output {
+    /// For an image: its scale, and the most pixels it may have.
+    pub raster: Option<(f32, u64)>,
+    /// For PDF: the profiles, and what they ask of the options.
+    #[cfg(feature = "pdf")]
+    pub pdf: Option<crate::pdf::Profiles>,
 }
 
 impl ValidateOptions {
     /// Checks for laying out on `page`.
     pub fn new(page: PageOptions) -> Self {
-        Self { page, raster: None }
+        Self {
+            page,
+            raster: None,
+            #[cfg(feature = "pdf")]
+            pdf: None,
+        }
     }
 }
 
@@ -48,8 +66,8 @@ impl From<&PageOptions> for ValidateOptions {
 impl From<&crate::ImageOptions> for ValidateOptions {
     fn from(options: &crate::ImageOptions) -> Self {
         Self {
-            page: options.page.clone(),
             raster: Some((options.scale, options.max_output_pixels)),
+            ..Self::new(options.page.clone())
         }
     }
 }
@@ -78,14 +96,17 @@ impl From<crate::SvgOptions> for ValidateOptions {
 #[cfg(feature = "pdf")]
 impl From<&crate::PdfOptions> for ValidateOptions {
     fn from(options: &crate::PdfOptions) -> Self {
-        Self::new(options.page.clone())
+        Self {
+            pdf: options.profiles(),
+            ..Self::new(options.page.clone())
+        }
     }
 }
 
 #[cfg(feature = "pdf")]
 impl From<crate::PdfOptions> for ValidateOptions {
     fn from(options: crate::PdfOptions) -> Self {
-        Self::new(options.page)
+        Self::from(&options)
     }
 }
 
@@ -249,8 +270,12 @@ pub fn validate(
 ) -> Vec<Diagnostic> {
     let options = options.into();
     let mut problems = Vec::new();
-    let raster = options.raster;
-    if let Err(e) = before_layout(tree, resources, &options.page, raster, Some(&mut problems)) {
+    let output = Output {
+        raster: options.raster,
+        #[cfg(feature = "pdf")]
+        pdf: options.pdf,
+    };
+    if let Err(e) = before_layout(tree, resources, &options.page, &output, Some(&mut problems)) {
         problems.push(e);
     }
     problems.iter().map(Diagnostic::from).collect()
@@ -288,7 +313,7 @@ pub(crate) fn before_layout(
     tree: &Tree,
     resources: &Resources,
     options: &PageOptions,
-    raster: Option<(f32, u64)>,
+    output: &Output,
     mut problems: Option<&mut Vec<Error>>,
 ) -> Result<Option<Ready>, Error> {
     let report = |e: Error, problems: &mut Option<&mut Vec<Error>>| match problems {
@@ -298,6 +323,7 @@ pub(crate) fn before_layout(
         }
         None => Err(e),
     };
+    let raster = output.raster;
     let mut page_ok = true;
     if let Some((scale, _)) = raster
         && !(scale.is_finite() && scale > 0.0)
@@ -370,6 +396,12 @@ pub(crate) fn before_layout(
         options.max_image_pixels,
         problems.as_deref_mut(),
     )?;
+    #[cfg(feature = "pdf")]
+    if let (Some(pdf), Some(styles)) = (&output.pdf, &styles) {
+        for e in pdf.check(tree, styles.as_slice()) {
+            report(e, &mut problems)?;
+        }
+    }
     if checking {
         // What layout decides before measuring: rendering checks it in
         // `otf_typeset_layout::layout`, in the same order.

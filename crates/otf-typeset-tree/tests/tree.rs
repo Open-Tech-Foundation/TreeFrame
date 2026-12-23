@@ -3,9 +3,9 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use otf_typeset_tree::{
-    Dir, Element, ErrorCode, Href, Image, ImageSource, Limit, Limits, LineCap, LineJoin,
-    MAX_DEPTH_CEILING, Node, Paint, Shape, ShapeKind, StyleValue, Tag, Text, Tree, Vector, ViewBox,
-    is_language_tag,
+    Dir, Element, ErrorCode, HeaderScope, Href, Image, ImageSource, Limit, Limits, LineCap,
+    LineJoin, MAX_DEPTH_CEILING, Node, Paint, Shape, ShapeKind, StyleValue, Tag, Text, Tree,
+    Vector, ViewBox, is_language_tag,
 };
 
 fn read(json: &str) -> Result<Tree, otf_typeset_tree::Error> {
@@ -918,6 +918,63 @@ fn mailto_and_tel_links_are_checked() {
         Tree::from_json(br##"{ "type": "p", "children": [{ "type": "a", "href": "tel:12" }] }"##)
             .unwrap_err();
     assert!(e.to_string().ends_with("at p > a[1]"), "{e}");
+}
+
+#[test]
+fn alternate_text_and_header_scopes() {
+    let read = |json: &str| Tree::from_json(json.as_bytes()).map(|t| t.root().clone());
+    let Node::Image(img) = read(r#"{"type": "img", "src": "a", "alt": "A map"}"#).unwrap() else {
+        panic!("not an image");
+    };
+    assert_eq!(img.alt.as_deref(), Some("A map"));
+    let Node::Image(img) = read(r#"{"type": "img", "src": "a"}"#).unwrap() else {
+        panic!("not an image");
+    };
+    assert_eq!(img.alt, None);
+    let Node::Vector(svg) = read(r#"{"type": "svg", "alt": ""}"#).unwrap() else {
+        panic!("not a drawing");
+    };
+    assert_eq!(svg.alt.as_deref(), Some(""));
+    for (scope, want) in [
+        ("row", HeaderScope::Row),
+        ("col", HeaderScope::Col),
+        ("rowgroup", HeaderScope::RowGroup),
+        ("colgroup", HeaderScope::ColGroup),
+    ] {
+        let json = format!(r#"{{"type": "th", "scope": "{scope}"}}"#);
+        let Node::Element(th) = read(&json).unwrap() else {
+            panic!("not an element");
+        };
+        assert_eq!(th.scope, Some(want));
+    }
+    for (bad, code, message) in [
+        (
+            r#"{"type": "th", "scope": "both"}"#,
+            ErrorCode::Invalid,
+            "must be one of row, col",
+        ),
+        (
+            r#"{"type": "td", "scope": "row"}"#,
+            ErrorCode::Unsupported,
+            "\"scope\" on <td>",
+        ),
+        (
+            r#"{"type": "img", "src": "a", "alt": 3}"#,
+            ErrorCode::Invalid,
+            "must be a string",
+        ),
+        (
+            r#"{"type": "p", "alt": "x"}"#,
+            ErrorCode::Unsupported,
+            "\"alt\" on <p>",
+        ),
+    ] {
+        let e = read(bad).unwrap_err();
+        assert_eq!(e.code(), code, "{bad}");
+        assert!(e.to_string().contains(message), "{bad}: {e}");
+    }
+    let e = Tree::new(Element::new(Tag::Td).scope(HeaderScope::Row).into()).unwrap_err();
+    assert!(e.to_string().contains("cannot have a scope"), "{e}");
 }
 
 #[test]

@@ -120,6 +120,16 @@ jobs:
           node-version: 24
       - run: tsr chrome:check
 
+  verapdf:
+    name: PDF/UA and PDF/A (veraPDF)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/setup-tsr
+      - run: tsr verapdf
+
   tailwind:
     name: tailwind fixture
     runs-on: ubuntu-latest

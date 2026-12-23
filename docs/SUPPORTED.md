@@ -32,10 +32,10 @@ Every node is an object with a `type`. Containers, `img` and `svg` take `style` 
 | `#text` | Text | `text` (required) |
 | `PageNumber` | The page it lands on, filled in after pagination | none |
 | `PageCount` | The number of pages | none |
-| `img` | An image, by the key its bytes were registered under | `src` (required) |
-| `svg` | Inline SVG | `viewBox`, `width`, `height`, `xmlns`, paint |
+| `img` | An image, by the key its bytes were registered under | `src` (required), `alt` (what it shows; `""` for decoration) |
+| `svg` | Inline SVG | `viewBox`, `width`, `height`, `xmlns`, `alt`, paint |
 | `a` | A link | `href`: `https://…`, `mailto:…`, `tel:…` or `#id` |
-| `td`, `th` | A table cell | `colSpan` (1–1000), `rowSpan` (0–65534; 0 is to the end of the row group) |
+| `td`, `th` | A table cell | `colSpan` (1–1000), `rowSpan` (0–65534; 0 is to the end of the row group); `th` also `scope` (`row`, `col`, `rowgroup`, `colgroup`) |
 | any other container tag | A box | none |
 
 SVG children: `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, and `g` (a group). Paint: `fill`, `stroke`, `strokeWidth`, `strokeLinecap`, `strokeLinejoin` (SVG's `stroke-width` spellings too).
@@ -229,10 +229,29 @@ Going over one is `ERR_TYPESET_LIMIT`, naming it. Each can be set.
 
 ## Checked only when rendering
 
-`validate` reports every other problem. These two need the layout itself:
+`validate` reports every other problem. These need the layout itself:
 
 - more pages than `max_pages` (`ERR_TYPESET_LIMIT`);
-- an `#id` link whose target lands on no page, such as a `hidden` element (`ERR_TYPESET_INVALID`).
+- an `#id` link whose target lands on no page, such as a `hidden` element (`ERR_TYPESET_INVALID`);
+- with a PDF/A profile, what is drawn: transparency under PDF/A-1, and a character no font has (`ERR_TYPESET_INVALID`).
+
+## Accessible and archival PDF
+
+Every PDF is tagged, so screen readers read it in the order of the tree. The tags decide:
+
+| Tree | In the PDF |
+|---|---|
+| `h1`–`h6` | Headings (and bookmarks) |
+| `p`, `pre`, and text in any other box | Paragraphs |
+| `ul`, `ol`, `li` | Lists, with their markers as labels |
+| `table` and its parts | Tables; a `th` heads its column in a `thead` or in a row of only `th`, else its row, unless `scope` says |
+| `img` with `alt`, `svg` with `alt` | Figures with that text |
+| `img` with `alt: ""`, `svg` without `alt` | Decoration |
+| `a` with `href` | Links |
+| `lang` | The language of the text inside |
+| Backgrounds, borders, shadows, repeated `thead`, `tfoot` and `fixed` boxes | Decoration |
+
+`PdfOptions::profile` holds the document to PDF/UA-1 (accessible) and to one of PDF/A-1a, 1b, 2a, 2b, 2u, 3a, 3b, 3u (archival). What breaks a rule is an `ERR_TYPESET_INVALID` error at the node. PDF/UA-1 needs a title, `lang` on the root, an `alt` on every `img` and `svg`, headings that start at `h1` and skip no level, `th` cells in every table, and rows of equal length. PDF/A-1 needs a page without transparency.
 
 ## Tailwind classes
 
@@ -473,7 +492,7 @@ Each refusal carries the hint below. `*` stands for any text.
 | Refused | Instead |
 |---|---|
 | `class` | Use `className`. |
-| `onClick`, `on*`, `tabIndex`, `tabindex`, `role`, `aria-*`, `data-*`, `key`, `ref`, `title`, `alt`, `target`, `rel` | Remove it: pages are not interactive, and only `className`, `style`, `id`, `dir`, `lang`, `children` and the element's own attributes (`href`, `src`, `colSpan`, `rowSpan`) are read. |
+| `onClick`, `on*`, `tabIndex`, `tabindex`, `role`, `aria-*`, `data-*`, `key`, `ref`, `title`, `alt`, `target`, `rel` | Remove it: pages are not interactive, and only `className`, `style`, `id`, `dir`, `lang`, `children` and the element's own attributes (`href` on `a`; `src` and `alt` on `img`; `alt` on `svg`; `colSpan`, `rowSpan` and `scope` on cells) are read. |
 
 ### Classes
 

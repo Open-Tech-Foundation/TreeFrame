@@ -351,6 +351,10 @@ pub struct Element {
     /// its row group, which is what 0 asks for, as in HTML. Only they may
     /// have one.
     pub row_span: Option<u32>,
+    /// Which cells a `th` is the header of, in a PDF's structure. Only `th`
+    /// may have one. Without it, one in a `thead` or in a row of nothing but
+    /// `th` heads its column, and any other heads its row.
+    pub scope: Option<HeaderScope>,
     /// The children, in order. `br` and `hr` have none.
     pub children: Vec<Node>,
 }
@@ -364,6 +368,7 @@ impl Element {
             href: None,
             col_span: None,
             row_span: None,
+            scope: None,
             children: Vec::new(),
         }
     }
@@ -402,6 +407,47 @@ impl Element {
     pub fn row_span(mut self, row_span: u32) -> Self {
         self.row_span = Some(row_span);
         self
+    }
+
+    /// Sets which cells a `th` is the header of.
+    #[must_use]
+    pub fn scope(mut self, scope: HeaderScope) -> Self {
+        self.scope = Some(scope);
+        self
+    }
+}
+
+/// Which cells a `th` is the header of: HTML's `scope`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum HeaderScope {
+    /// `row`: the rest of its row.
+    Row,
+    /// `col`: the rest of its column.
+    Col,
+    /// `rowgroup`: the rest of its row group.
+    RowGroup,
+    /// `colgroup`: the rest of its column group.
+    ColGroup,
+}
+
+impl HeaderScope {
+    /// Every scope, as written.
+    pub const NAMES: [&'static str; 4] = ["row", "col", "rowgroup", "colgroup"];
+
+    /// Reads a scope as written.
+    pub fn parse(scope: &str) -> Result<Self, crate::Error> {
+        Ok(match scope {
+            "row" => Self::Row,
+            "col" => Self::Col,
+            "rowgroup" => Self::RowGroup,
+            "colgroup" => Self::ColGroup,
+            _ => {
+                return Err(crate::Error::invalid(format!(
+                    "\"scope\" must be one of {}, not \"{scope}\"",
+                    Self::NAMES.join(", ")
+                )));
+            }
+        })
     }
 }
 
@@ -594,6 +640,9 @@ pub struct Image {
     pub props: Props,
     /// The image's bytes, or where to find them.
     pub src: ImageSource,
+    /// What the image shows, in words, for people who cannot see it. Empty
+    /// says it is decoration.
+    pub alt: Option<String>,
 }
 
 impl Image {
@@ -602,7 +651,15 @@ impl Image {
         Self {
             props: Props::new(),
             src,
+            alt: None,
         }
+    }
+
+    /// Sets what the image shows, in words; empty for decoration.
+    #[must_use]
+    pub fn alt(mut self, alt: impl Into<String>) -> Self {
+        self.alt = Some(alt.into());
+        self
     }
 }
 
@@ -630,6 +687,9 @@ pub struct Vector {
     pub width: Option<f64>,
     /// The `height` attribute, in CSS px.
     pub height: Option<f64>,
+    /// What the drawing shows, in words, as an image's
+    /// [`alt`](Image::alt). HTML's `svg` has no such attribute.
+    pub alt: Option<String>,
     /// Paint the shapes inherit.
     pub paint: Paint,
     /// The shapes, in painting order.
@@ -644,6 +704,7 @@ impl Vector {
             view_box: None,
             width: None,
             height: None,
+            alt: None,
             paint: Paint::new(),
             children: Vec::new(),
         }
@@ -661,6 +722,13 @@ impl Vector {
     pub fn size(mut self, width: f64, height: f64) -> Self {
         self.width = Some(width);
         self.height = Some(height);
+        self
+    }
+
+    /// Sets what the drawing shows, in words; empty for decoration.
+    #[must_use]
+    pub fn alt(mut self, alt: impl Into<String>) -> Self {
+        self.alt = Some(alt.into());
         self
     }
 

@@ -246,6 +246,11 @@ fn check_element<'a>(
             )));
         }
     }
+    if element.scope.is_some() && element.tag != crate::Tag::Th {
+        return Err(Error::invalid(format!(
+            "<{name}> cannot have a scope; only <th> can"
+        )));
+    }
     Ok(())
 }
 

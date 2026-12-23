@@ -58,7 +58,8 @@ let options = ImageOptions::new((1200.0, 630.0)).base(Base::Tailwind);
 ```
 
 `render_pdf` takes the same tree and lays it out on as many pages as it
-needs, with headers and footers, page numbers, links and bookmarks.
+needs, with headers and footers, page numbers, links and bookmarks. The PDF
+is tagged for screen readers, and can be held to PDF/UA-1 and PDF/A.
 
 > [!NOTE]
 > **Pre-1.0.** The API can change between minor versions; see the
@@ -158,6 +159,7 @@ tsr ci              # fmt, clippy, tests, docs, README checks
 tsr test:css        # the build without Tailwind
 tsr deny            # licences, advisories, duplicate crates
 tsr tailwind:check  # the Tailwind fixture matches the pinned Tailwind release
+tsr verapdf         # check PDF/UA and PDF/A output with veraPDF
 tsr reference       # regenerate docs/SUPPORTED.md, supported.json, tree.schema.json
 tsr svg:check       # SVG output validates and matches the PNG goldens in Chrome
 tsr fuzz            # a short run of every fuzz target (nightly + cargo-fuzz)

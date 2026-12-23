@@ -84,6 +84,8 @@ mod pdf;
 #[cfg(feature = "raster")]
 mod raster;
 pub mod reference;
+#[cfg(feature = "pdf")]
+mod structure;
 #[cfg(feature = "svg")]
 mod svg;
 mod validate;
@@ -106,10 +108,11 @@ pub(crate) const DEFAULT_MAX_IMAGE_PIXELS: u64 = 100_000_000;
 pub(crate) const DEFAULT_MAX_PAGES: usize = 1_000;
 /// `ImageOptions::max_output_pixels`'s default: pixels of a rendered image.
 pub(crate) const DEFAULT_MAX_OUTPUT_PIXELS: u64 = 64_000_000;
+use crate::validate::Output;
 pub use crate::validate::{Diagnostic, ValidateOptions, validate, validate_json};
 
 #[cfg(feature = "pdf")]
-pub use crate::pdf::{PdfOptions, render_pdf};
+pub use crate::pdf::{PdfOptions, PdfProfile, render_pdf};
 #[cfg(feature = "raster")]
 pub use crate::raster::{ImageFormat, ImageOptions, render_image};
 #[cfg(feature = "svg")]
@@ -264,7 +267,7 @@ pub fn render_scenes(
     resources: &Resources,
     options: &PageOptions,
 ) -> Result<Vec<Rendered>, Error> {
-    let laid = lay_out(tree, resources, options, true, None)?;
+    let laid = lay_out(tree, resources, options, true, &Output::default())?;
     let mut reg = paint::Registry::default();
     let mut scenes = Vec::with_capacity(laid.pages.len());
     for root in &laid.pages {
@@ -273,6 +276,7 @@ pub fn render_scenes(
             root,
             &laid.sizes,
             &mut reg,
+            paint::Tags::default(),
         )?);
     }
     let images = laid.images(&reg.images);
@@ -370,10 +374,10 @@ pub(crate) fn lay_out(
     resources: &Resources,
     options: &PageOptions,
     paginate: bool,
-    raster: Option<(f32, u64)>,
+    output: &Output,
 ) -> Result<Laid, Error> {
     let m = options.margins;
-    let ready = validate::before_layout(tree, resources, options, raster, None)?
+    let ready = validate::before_layout(tree, resources, options, output, None)?
         .ok_or_else(|| Error::invalid("page: nothing to lay out"))?;
     let (width, height) = ready.area;
     let styles = ready.styles;
@@ -436,13 +440,28 @@ fn render_page(
     options: &PageOptions,
     raster: Option<(f32, u64)>,
 ) -> Result<Rendered, Error> {
-    let laid = lay_out(tree, resources, options, false, raster)?;
+    let laid = lay_out(
+        tree,
+        resources,
+        options,
+        false,
+        &Output {
+            raster,
+            ..Output::default()
+        },
+    )?;
     let mut reg = paint::Registry::default();
     let root = laid
         .pages
         .first()
         .ok_or_else(|| Error::invalid("no page"))?;
-    let scene = paint::paint_root(&laid.styles, root, &laid.sizes, &mut reg)?;
+    let scene = paint::paint_root(
+        &laid.styles,
+        root,
+        &laid.sizes,
+        &mut reg,
+        paint::Tags::default(),
+    )?;
     Ok(Rendered {
         scene,
         width: laid.width,

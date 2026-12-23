@@ -103,6 +103,8 @@ struct SpanSpec {
     /// The group it paints in.
     group: Option<usize>,
     decorations: Vec<SpanDecoration>,
+    /// The text node it starts in.
+    text: Option<usize>,
 }
 
 /// Whether an inline element paints as one: what makes a box a stacking
@@ -216,6 +218,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     text: raw,
                     style,
                     slot,
+                    number,
                 } => {
                     let s = self.style(*style);
                     let piece = collapse(raw, s.white_space, &mut last_space);
@@ -256,6 +259,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                             offset: scope.offset,
                             group: scope.group,
                             decorations,
+                            text: *number,
                         }),
                     }
                     boundary = false;
@@ -276,6 +280,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         offset: scope.offset,
                         group: scope.group,
                         decorations: Vec::new(),
+                        text: None,
                     });
                 }
                 InlineItem::Open {
@@ -354,6 +359,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                             offset,
                             group,
                             decorations: Vec::new(),
+                            text: None,
                         });
                     }
                     boundary = true;
@@ -436,6 +442,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         offset: scope.offset,
                         group: scope.group,
                         decorations: Vec::new(),
+                        text: None,
                     });
                 }
                 InlineItem::OutOfFlow(b) => {
@@ -457,6 +464,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         offset: scope.offset,
                         group: scope.group,
                         decorations: Vec::new(),
+                        text: None,
                     });
                 }
             }
@@ -643,6 +651,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     size: font_px(self.style(spec.style)),
                     stack,
                     decorations: spec.decorations.clone(),
+                    text: spec.text,
                     offset: spec.offset,
                     group: spec.group,
                 })
@@ -660,6 +669,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     decorations: Vec::new(),
                     offset: (0.0, 0.0),
                     group: None,
+                    text: None,
                 },
                 spans: span_info,
                 boxes,
@@ -901,6 +911,7 @@ fn push_control(text: &mut String, specs: &mut Vec<SpanSpec>, control: char, sco
         offset: scope.offset,
         group: scope.group,
         decorations: Vec::new(),
+        text: None,
     });
 }
 

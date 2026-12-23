@@ -6,13 +6,238 @@
 use std::collections::HashMap;
 
 use otf_pdf::write::geom::{Point, Rect as PdfRect, Size};
-use otf_pdf::write::scene::{FontRef, ImageRef};
-use otf_pdf::write::{Bookmark, PdfWriter, Target};
+use otf_pdf::write::scene::{FontRef, ImageRef, Scene, SceneBuilder, SceneUnit};
+use otf_pdf::write::{
+    Bookmark, Error as WriteError, PdfA, PdfWriter, Target, UaProfile, ViewerPreferences, Violation,
+};
 use otf_pdf::{Info, SaveOptions};
 use otf_typeset_layout::{Content, Fragment};
+use otf_typeset_style::ComputedStyle;
 use otf_typeset_tree::{Error, Href, Node, Tag, Text, Tree};
 
+use crate::structure::{self, Structure};
+use crate::validate::Output;
 use crate::{PageOptions, Resources, Sides, lay_out, paint};
+
+/// A standard a PDF can be written to, for [`PdfOptions::profile`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum PdfProfile {
+    /// PDF/UA-1 (ISO 14289-1): accessible to assistive technology.
+    Ua1,
+    /// PDF/A-1a (ISO 19005-1): archiving without transparency, tagged.
+    A1a,
+    /// PDF/A-1b: archiving without transparency.
+    A1b,
+    /// PDF/A-2a (ISO 19005-2): archiving, tagged.
+    A2a,
+    /// PDF/A-2b: archiving.
+    A2b,
+    /// PDF/A-2u: archiving, with the text of every glyph.
+    A2u,
+    /// PDF/A-3a (ISO 19005-3): as 2a, which may also carry attachments.
+    A3a,
+    /// PDF/A-3b: as 2b, which may also carry attachments.
+    A3b,
+    /// PDF/A-3u: as 2u, which may also carry attachments.
+    A3u,
+}
+
+impl PdfProfile {
+    /// Every profile.
+    pub const ALL: [Self; 9] = [
+        Self::Ua1,
+        Self::A1a,
+        Self::A1b,
+        Self::A2a,
+        Self::A2b,
+        Self::A2u,
+        Self::A3a,
+        Self::A3b,
+        Self::A3u,
+    ];
+
+    /// The profile's name, such as `PDF/A-2b`.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Ua1 => "PDF/UA-1",
+            Self::A1a => "PDF/A-1a",
+            Self::A1b => "PDF/A-1b",
+            Self::A2a => "PDF/A-2a",
+            Self::A2b => "PDF/A-2b",
+            Self::A2u => "PDF/A-2u",
+            Self::A3a => "PDF/A-3a",
+            Self::A3b => "PDF/A-3b",
+            Self::A3u => "PDF/A-3u",
+        }
+    }
+
+    const fn archival(self) -> Option<PdfA> {
+        Some(match self {
+            Self::Ua1 => return None,
+            Self::A1a => PdfA::A1a,
+            Self::A1b => PdfA::A1b,
+            Self::A2a => PdfA::A2a,
+            Self::A2b => PdfA::A2b,
+            Self::A2u => PdfA::A2u,
+            Self::A3a => PdfA::A3a,
+            Self::A3b => PdfA::A3b,
+            Self::A3u => PdfA::A3u,
+        })
+    }
+}
+
+impl std::fmt::Display for PdfProfile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// The profiles of a document, and what they ask of its options.
+#[derive(Clone, Debug)]
+pub(crate) struct Profiles {
+    ua: bool,
+    archival: Vec<PdfProfile>,
+    title: Option<String>,
+}
+
+impl Profiles {
+    /// The one PDF/A profile.
+    fn pdfa(&self) -> Option<PdfA> {
+        self.archival.first().and_then(|p| p.archival())
+    }
+
+    /// Whether row groups are elements: PDF/A-1 has no such types.
+    fn row_groups(&self) -> bool {
+        self.pdfa().is_none_or(|p| p.part() > 1)
+    }
+
+    /// What breaks a profile that the tree and its styles decide.
+    pub(crate) fn check(&self, tree: &Tree, styles: &[ComputedStyle]) -> Vec<Error> {
+        let mut out = Vec::new();
+        if let [first, second, ..] = self.archival.as_slice() {
+            out.push(Error::invalid(format!(
+                "a PDF has one PDF/A profile, not both {first} and {second}"
+            )));
+        }
+        if !self.ua {
+            return out;
+        }
+        let structure = Structure::new(tree, styles, self.row_groups());
+        let paths = otf_typeset_layout::node_paths(tree);
+        let mut found = match self.audit(tree, &structure) {
+            Ok(()) => Vec::new(),
+            Err(WriteError::NotAccessible(_, violations)) => violations
+                .iter()
+                // The outline alone has no content.
+                .filter(|v| v.problem != "has no tagged content")
+                .map(|v| violation(PdfProfile::Ua1, v, &structure))
+                .collect(),
+            Err(e) => vec![(None, write_error(e))],
+        };
+        found.extend(structure.undescribed.iter().map(|node| {
+            let message = "not PDF/UA-1: has no alternate text (7.3)";
+            let error = Error::invalid(message).with_hint(Some(ALT_HINT));
+            (Some(*node), error)
+        }));
+        found.sort_by_key(|(node, _)| *node);
+        out.extend(found.into_iter().map(|(node, e)| place(e, node, &paths)));
+        out
+    }
+
+    /// Has the writer check the structure, on a page with nothing drawn.
+    fn audit(&self, tree: &Tree, structure: &Structure) -> Result<(), WriteError> {
+        let mut scene = Scene::with_unit(SceneUnit::Pixel);
+        let mut sb = SceneBuilder::new(&mut scene);
+        // What the scene cannot hold, painting reports.
+        if structure.outline(&mut sb).is_err() || sb.finish().is_err() {
+            return Ok(());
+        }
+        let mut writer = PdfWriter::new();
+        self.set(&mut writer)?;
+        let info = Info {
+            title: self.title.clone(),
+            ..Info::default()
+        };
+        describe(&mut writer, info, tree, structure)?;
+        writer.add_scene(&scene, Size::new(96.0, 96.0))?;
+        writer.finish().map(|_| ())
+    }
+
+    fn set(&self, writer: &mut PdfWriter) -> Result<(), WriteError> {
+        if self.ua {
+            writer.set_ua_profile(UaProfile::Ua1)?;
+            let mut shown = ViewerPreferences::default();
+            shown.display_doc_title = true;
+            writer.set_viewer_preferences(shown)?;
+        }
+        if let Some(profile) = self.pdfa() {
+            writer.set_pdfa_profile(profile)?;
+        }
+        Ok(())
+    }
+}
+
+/// The metadata, the language and what the structure says of cells.
+fn describe(
+    writer: &mut PdfWriter,
+    info: Info,
+    tree: &Tree,
+    structure: &Structure,
+) -> Result<(), WriteError> {
+    writer.set_info(info);
+    if let Some(lang) = tree.lang() {
+        writer.set_lang(lang)?;
+    }
+    for (id, attributes) in structure.attributes() {
+        writer.set_tag_attributes(id, attributes);
+    }
+    Ok(())
+}
+
+const ALT_HINT: &str = "Set `alt` to what it shows, or to \"\" if it is decoration.";
+
+/// What the writer found against `profile`, as an error, and the node it is
+/// about if it names one.
+fn violation(profile: PdfProfile, v: &Violation, structure: &Structure) -> (Option<usize>, Error) {
+    // Elements are named as `Figure "e4" on page 2`.
+    let node = v
+        .element
+        .split('"')
+        .nth(1)
+        .and_then(|id| structure.node_of(id));
+    // Its advice is for callers of the writer.
+    let problem = v.problem.split(" (PdfWriter").next().unwrap_or_default();
+    let problem = problem
+        .split(" (ViewerPreferences")
+        .next()
+        .unwrap_or_default();
+    let problem = problem.split("; tag a").next().unwrap_or_default();
+    let what = match node {
+        Some(_) => String::new(),
+        None => format!("{} ", v.element),
+    };
+    let hint = match problem {
+        "has no title" => Some("Set `PdfOptions::title`."),
+        "has no language" => Some("Set `lang` on the root element, such as \"en\"."),
+        "has no alternate text" => Some(ALT_HINT),
+        "has no header cell (TH)" => Some("Use `th` for the cells that head rows or columns."),
+        p if p.starts_with("draws .notdef") => Some("Add a font that has the character."),
+        p if p.starts_with("uses transparency") => Some("PDF/A-2 and PDF/A-3 allow transparency."),
+        p if p.contains("heading, which must be an H1") => Some("Start with an `h1`."),
+        p if p.contains("skipping a level") => Some("Go one heading level deeper at a time."),
+        _ => None,
+    };
+    let message = format!("not {profile}: {what}{problem} ({})", v.clause);
+    (node, Error::invalid(message).with_hint(hint))
+}
+
+fn place(e: Error, node: Option<usize>, paths: &[otf_typeset_tree::NodePath]) -> Error {
+    match node.and_then(|n| paths.get(n)) {
+        Some(path) => e.at(path),
+        None => e,
+    }
+}
 
 /// How to lay out and write a PDF.
 ///
@@ -41,6 +266,8 @@ pub struct PdfOptions {
     pub subject: Option<String>,
     /// Keywords, written to `/Keywords` joined by `", "`.
     pub keywords: Vec<String>,
+    /// The standards the document must meet.
+    pub profiles: Vec<PdfProfile>,
 }
 
 impl PdfOptions {
@@ -53,7 +280,45 @@ impl PdfOptions {
             author: None,
             subject: None,
             keywords: Vec::new(),
+            profiles: Vec::new(),
         }
+    }
+
+    /// Writes the document to a standard, and has it say so. Call it twice
+    /// for PDF/UA-1 with one of the PDF/A profiles.
+    ///
+    /// What breaks a rule of the standard is an error naming the node, such
+    /// as an `img` without `alt` under PDF/UA-1; nothing is changed to make
+    /// it pass. [`validate`](crate::validate) finds what the tree and its
+    /// styles decide.
+    ///
+    /// ```
+    /// use otf_typeset::{PdfOptions, PdfProfile};
+    ///
+    /// let options = PdfOptions::a4()
+    ///     .title("Invoice 1042")
+    ///     .profile(PdfProfile::Ua1)
+    ///     .profile(PdfProfile::A2a);
+    /// ```
+    #[must_use]
+    pub fn profile(mut self, profile: PdfProfile) -> Self {
+        if !self.profiles.contains(&profile) {
+            self.profiles.push(profile);
+        }
+        self
+    }
+
+    pub(crate) fn profiles(&self) -> Option<Profiles> {
+        (!self.profiles.is_empty()).then(|| Profiles {
+            ua: self.profiles.contains(&PdfProfile::Ua1),
+            archival: self
+                .profiles
+                .iter()
+                .copied()
+                .filter(|p| p.archival().is_some())
+                .collect(),
+            title: self.title.clone(),
+        })
     }
 
     /// Sets the stylesheet under the tree's own styles: [`Base::Browser`](crate::Base::Browser)
@@ -156,6 +421,12 @@ impl PdfOptions {
 /// nested by level. The title, author, subject and keywords go in the
 /// document information, and the root's `lang` is its language.
 ///
+/// The PDF is tagged: headings, paragraphs, lists, tables with their header
+/// cells, images with their `alt` and links are elements of its structure,
+/// in the order of the tree. Backgrounds, borders, images with `alt=""` and
+/// what repeats on later pages are marked as decoration.
+/// [`PdfOptions::profile`] holds it to PDF/UA or PDF/A.
+///
 /// The output is the same bytes for the same input.
 ///
 /// # Errors
@@ -168,19 +439,35 @@ pub fn render_pdf(
     resources: &Resources,
     options: &PdfOptions,
 ) -> Result<Vec<u8>, Error> {
-    let laid = lay_out(tree, resources, &options.page, true, None)?;
+    let laid = lay_out(
+        tree,
+        resources,
+        &options.page,
+        true,
+        &Output {
+            pdf: options.profiles(),
+            ..Output::default()
+        },
+    )?;
+    let profiles = options.profiles();
+    let groups = profiles.as_ref().is_none_or(Profiles::row_groups);
+    let structure = Structure::new(tree, &laid.styles, groups);
     let mut reg = paint::Registry::default();
     let mut scenes = Vec::with_capacity(laid.pages.len());
-    for root in &laid.pages {
+    for (page, root) in laid.pages.iter().enumerate() {
         scenes.push(paint::paint_root(
             &laid.styles,
             root,
             &laid.sizes,
             &mut reg,
+            paint::Tags::new(&structure, page == 0),
         )?);
     }
 
     let mut writer = PdfWriter::new();
+    if let Some(profiles) = &profiles {
+        profiles.set(&mut writer).map_err(write_error)?;
+    }
     writer.set_max_mask_pixels(MAX_SHADOW_PIXELS);
     for (i, face) in reg.fonts.iter().enumerate() {
         writer.add_font(FontRef::new(handle(i)?), face.font.clone());
@@ -214,7 +501,7 @@ pub fn render_pdf(
     for (page, root) in laid.pages.iter().enumerate() {
         marks.visit(page, root, 0.0, 0.0, &elements);
     }
-    for (page, area, href) in &marks.links {
+    for (page, area, href, node) in &marks.links {
         let target = match href {
             Href::Url(url) => Target::uri(url.clone()),
             Href::Anchor(id) => {
@@ -226,11 +513,14 @@ pub fn render_pdf(
                 Target::page_at(*to, Point::new(f64::from(*x), f64::from(*y)))
             }
         };
-        writer.add_link(*page, *area, target).map_err(write_error)?;
+        match structure.link(*node) {
+            Some(e) => writer.add_tagged_link(*page, *area, target, structure::id(e)),
+            None => writer.add_link(*page, *area, target),
+        }
+        .map_err(write_error)?;
     }
     writer.set_bookmarks(bookmarks(&marks.headings, &elements));
 
-    let mut doc = writer.finish().map_err(write_error)?;
     let info = Info {
         title: options.title.clone(),
         author: options.author.clone(),
@@ -239,11 +529,83 @@ pub fn render_pdf(
         producer: Some(format!("otf-typeset {}", env!("CARGO_PKG_VERSION"))),
         ..Info::default()
     };
-    doc.set_info(&info).map_err(pdf_error)?;
-    if let Some(lang) = tree.lang() {
-        doc.set_lang(Some(lang)).map_err(pdf_error)?;
+    describe(&mut writer, info, tree, &structure).map_err(write_error)?;
+    let doc = writer
+        .finish()
+        .map_err(|e| refused(e, tree, &structure, &laid))?;
+    let save = match profiles.as_ref().and_then(Profiles::pdfa) {
+        Some(profile) => SaveOptions::for_pdfa(profile),
+        None => SaveOptions::default(),
+    };
+    doc.save(&save).map_err(pdf_error)
+}
+
+/// What the writer refused to finish, as an error at the node it is about.
+fn refused(e: WriteError, tree: &Tree, structure: &Structure, laid: &crate::Laid) -> Error {
+    let (profile, violations) = match &e {
+        WriteError::NotAccessible(_, v) => (PdfProfile::Ua1, v),
+        WriteError::NotArchival(profile, v) => {
+            let own = PdfProfile::ALL
+                .into_iter()
+                .find(|p| p.archival() == Some(*profile));
+            (own.unwrap_or(PdfProfile::A2b), v)
+        }
+        _ => return write_error(e),
+    };
+    let paths = otf_typeset_layout::node_paths(tree);
+    let mut found: Vec<(Option<usize>, Error)> = violations
+        .iter()
+        .map(|v| {
+            let (node, e) = violation(profile, v, structure);
+            (node.or_else(|| transparent(v, laid, paths.len())), e)
+        })
+        .collect();
+    // The first in the document, rather than by rule.
+    found.sort_by_key(|(node, _)| node.unwrap_or(usize::MAX));
+    match found.into_iter().next() {
+        Some((node, e)) => place(e, node, &paths),
+        None => write_error(e),
     }
-    doc.save(&SaveOptions::default()).map_err(pdf_error)
+}
+
+/// The node that brings the transparency `v` is about. The writer names an
+/// element only for text and figures: boxes are decoration to it.
+fn transparent(v: &Violation, laid: &crate::Laid, nodes: usize) -> Option<usize> {
+    let feature = v.problem.strip_prefix("uses transparency: ")?;
+    let page: usize = v.element.rsplit("on page ").next()?.parse().ok()?;
+    let mut stack = vec![(laid.pages.get(page.checked_sub(1)?)?, 0)];
+    let mut found: Option<usize> = None;
+    while let Some((f, around)) = stack.pop() {
+        let node = f.node.unwrap_or(around);
+        let mut seen = |style: usize, node: usize| {
+            if laid
+                .styles
+                .get(style)
+                .is_some_and(|s| paint::uses(s, feature))
+            {
+                found = Some(found.map_or(node, |n| n.min(node)));
+            }
+        };
+        seen(f.style, node);
+        match &f.content {
+            Content::Text(t) => {
+                for b in &t.boxes {
+                    seen(b.style, b.node.unwrap_or(node));
+                }
+                // The styles after the nodes' are of boxes layout made.
+                for s in &t.spans {
+                    seen(s.style, if s.style < nodes { s.style } else { node });
+                }
+            }
+            Content::Image { node, .. } if feature == "an image with alpha" => {
+                found = Some(found.map_or(*node, |n| n.min(*node)));
+            }
+            _ => {}
+        }
+        stack.extend(f.children.iter().map(|c| (c, node)));
+        stack.extend(f.marker.iter().map(|m| (&**m, node)));
+    }
+    found
 }
 
 /// Pixels per inch blurred shadows are sampled at, the writer's default.
@@ -261,7 +623,6 @@ fn add_scene(
     scene: &otf_2d_engine_scene::Scene,
     extent: Size,
 ) -> Result<(), Error> {
-    use otf_pdf::write::Error as WriteError;
     let mut dpi = SHADOW_DPI;
     loop {
         match writer.add_scene(scene, extent) {
@@ -346,8 +707,9 @@ fn level(tag: Option<Tag>) -> Option<u8> {
 /// Links, `id`s and headings found on the pages.
 #[derive(Default)]
 struct Marks<'t> {
-    /// Each link area: its page, its rectangle and where it goes.
-    links: Vec<(usize, PdfRect, &'t Href)>,
+    /// Each link area: its page, its rectangle, where it goes and
+    /// its element.
+    links: Vec<(usize, PdfRect, &'t Href, usize)>,
     /// Where each `id` first shows: page and point.
     ids: HashMap<&'t str, (usize, f32, f32)>,
     /// Where each heading first shows, by element.
@@ -378,7 +740,7 @@ impl<'t> Marks<'t> {
                 f64::from(x + w),
                 f64::from(y + h),
             );
-            self.links.push((page, area, href));
+            self.links.push((page, area, href, node));
         }
         if let Some(id) = e.id {
             self.ids.entry(id).or_insert((page, x, y));

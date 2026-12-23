@@ -312,6 +312,7 @@ fn open_node(value: Value) -> Result<Opened, Error> {
             Opened::Done(Built::Node(Node::Image(Image {
                 props,
                 src: ImageSource::Key(src),
+                alt: fields.string("alt")?,
             })))
         }
         "svg" => {
@@ -412,6 +413,11 @@ fn element(tag: Tag, fields: &mut Fields) -> Result<Element, Error> {
         }
         element.row_span = Some(span as u32);
     }
+    if tag == Tag::Th
+        && let Some(scope) = fields.string("scope")?
+    {
+        element.scope = Some(crate::HeaderScope::parse(&scope)?);
+    }
     Ok(element)
 }
 
@@ -454,6 +460,7 @@ fn vector(fields: &mut Fields) -> Result<Vector, Error> {
             }
         }
     }
+    vector.alt = fields.string("alt")?;
     vector.width = fields.number("width")?;
     vector.height = fields.number("height")?;
     if let Some(namespace) = fields.string("xmlns")?

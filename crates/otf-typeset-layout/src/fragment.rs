@@ -136,6 +136,10 @@ pub struct Fragment {
     /// the middle of the lines. Relative to the border box, which a cell
     /// spanning rows reaches out of.
     pub areas: Vec<Rect>,
+    /// A copy of a box another page has: a `thead` or `tfoot` at a page
+    /// break, or a `fixed` box after the first page. The structure of a PDF
+    /// holds each box once, so what a copy draws is no content.
+    pub repeated: bool,
     /// The box goes on to a later page: no bottom border, padding or
     /// corners on this piece.
     pub cut_after: bool,
@@ -154,6 +158,7 @@ impl Fragment {
             marker: None,
             positioned: false,
             fixed: false,
+            repeated: false,
             cut_before: false,
             cut_after: false,
             group: None,
@@ -295,6 +300,9 @@ pub struct TextSpan {
     pub offset: (f32, f32),
     /// The innermost [`InlineGroup`] it is in.
     pub group: Option<usize>,
+    /// The text node it starts in, counting the tree's text nodes in
+    /// document order; `None` for an atom, an edge or a list marker.
+    pub text: Option<usize>,
 }
 
 /// A page placeholder's place in its paragraph.

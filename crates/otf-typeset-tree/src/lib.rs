@@ -73,8 +73,8 @@ mod validate;
 pub use error::{Error, ErrorCode};
 pub use limits::{Limit, Limits, MAX_DEPTH_CEILING};
 pub use node::{
-    Dir, Element, Href, Image, ImageSource, LineCap, LineJoin, Node, Paint, Props, Shape,
-    ShapeKind, StyleValue, Tag, Text, Vector, ViewBox, is_language_tag,
+    Dir, Element, HeaderScope, Href, Image, ImageSource, LineCap, LineJoin, Node, Paint, Props,
+    Shape, ShapeKind, StyleValue, Tag, Text, Vector, ViewBox, is_language_tag,
 };
 pub use path::{NodePath, Segment};
 pub use schema::{SHAPE_NAMES, json_schema};
