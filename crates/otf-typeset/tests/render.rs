@@ -1061,3 +1061,27 @@ fn a_corner_gradient_is_halfway_at_the_other_corners() {
         }
     }
 }
+
+#[test]
+fn web_fonts_are_unpacked() {
+    let woff = &include_bytes!("fonts/noto-sans-latin-400-normal.woff")[..];
+    let woff2 = &include_bytes!("fonts/noto-sans-latin-400-normal.woff2")[..];
+    let tree = Tree::from_json(
+        br##"{"type": "p", "children": [{"type": "#text", "text": "Web fonts"}]}"##,
+    )
+    .unwrap();
+    let options = ImageOptions::new((200.0, 60.0));
+    let [a, b] = [woff, woff2].map(|font| {
+        let mut r = Resources::new();
+        r.fonts.set_bundled(false);
+        assert_eq!(r.add_font(font).unwrap(), 1);
+        render_image(&tree, &r, &options).unwrap()
+    });
+    assert!(a == b, "one font, two packings, two images");
+    for font in [woff, woff2] {
+        let e = Resources::new()
+            .add_font(&font[..font.len() / 2])
+            .unwrap_err();
+        assert_eq!(e.code(), ErrorCode::Invalid);
+    }
+}

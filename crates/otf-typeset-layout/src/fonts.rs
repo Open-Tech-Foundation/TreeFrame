@@ -84,16 +84,23 @@ impl Fonts {
         &self.collection
     }
 
-    /// Adds every face of a font file (TrueType, OpenType or a collection),
-    /// giving how many faces it held.
+    /// Adds every face of a font file (TrueType, OpenType or a collection, or
+    /// a web font: WOFF or WOFF2), giving how many faces it held.
     ///
     /// # Errors
     ///
-    /// `ERR_TYPESET_INVALID` if the bytes are not a font.
+    /// `ERR_TYPESET_INVALID` if the bytes are not a font, or are a web font
+    /// that is damaged or unpacks to more than 300 MiB.
     pub fn add(&mut self, data: impl Into<Arc<[u8]>>) -> Result<usize, Error> {
+        let mut data = data.into();
+        if otf_fonts::web_font_format(&data).is_some() {
+            data = otf_fonts::decode_woff(&data)
+                .map_err(|e| Error::invalid(format!("font: {e}")))?
+                .into();
+        }
         let faces = self
             .collection
-            .add_data(data.into())
+            .add_data(data)
             .map(|faces| faces.len())
             .map_err(|e| Error::invalid(format!("font: {e}")))?;
         self.with_bundled = OnceLock::new();

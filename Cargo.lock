@@ -597,6 +597,7 @@ dependencies = [
  "otf-fonts-core",
  "otf-fonts-layout",
  "otf-fonts-shape",
+ "otf-fonts-woff",
 ]
 
 [[package]]
@@ -654,6 +655,15 @@ dependencies = [
  "otf-fonts-core",
  "read-fonts",
  "skera",
+]
+
+[[package]]
+name = "otf-fonts-woff"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b7ef331208a1b136b9980a05c1ec8dfc3716a4b151e535dc1817bd6c2cc29ba8"
+dependencies = [
+ "otf-compress",
 ]
 
 [[package]]

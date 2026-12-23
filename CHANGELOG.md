@@ -23,7 +23,8 @@ versioning: [SemVer](https://semver.org/).
 - **otf-typeset-tree, otf-typeset-style, otf-typeset-layout, otf-typeset:**
   `CancelToken`, and `cancel` on every options type, to stop a render from
   another thread. It is checked between nodes and pages and gives
-  `ERR_TYPESET_CANCELLED` (`ErrorCode::Cancelled`).
+  `ERR_TYPESET_CANCELLED` (`ErrorCode::Cancelled`), whatever else is wrong
+  with a tree cancelled before it starts.
 - **otf-typeset-tree:** `alt` on `img` and `svg`, and `scope` on `th`
   (`HeaderScope`).
 - **otf-typeset-layout:** `TextSpan::text` (the text node a span is from),
@@ -79,9 +80,11 @@ versioning: [SemVer](https://semver.org/).
 
 ### Fixed
 
+- **otf-typeset-layout, otf-typeset:** `add_font` takes WOFF and WOFF2, as its
+  documentation said; it refused them.
 - **otf-typeset-style:** a bare number for `zIndex` in a `style` object is a
   number, as in React; it was read as px and refused.
- **otf-typeset-layout, otf-typeset:** tables, each as in Chrome:
+- **otf-typeset-layout, otf-typeset:** tables, each as in Chrome:
   - a table taller than its rows shares the rest in proportion to their
     heights, and leaves rows with a `height` alone; it was shared equally;
   - backgrounds of rows and row groups show behind cells only, not in the

@@ -46,7 +46,7 @@ otf-pdf = { version = "0.6.0", default-features = false }
 otf-pixels = { version = "0.9.0", default-features = false, features = ["raw", "png", "jpeg", "webp", "avif"] }
 # Text: matching, shaping and rich-text layout. No system fonts, no bundled
 # ones: fonts come from the caller.
-otf-fonts = { version = "0.9.1", default-features = false, features = ["layout", "complex-scripts"] }
+otf-fonts = { version = "0.9.1", default-features = false, features = ["layout", "complex-scripts", "woff"] }
 
 [workspace.lints.rust]
 missing_docs = "deny"
