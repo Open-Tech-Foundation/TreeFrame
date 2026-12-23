@@ -59,7 +59,10 @@ versioning: [SemVer](https://semver.org/).
   fuzz seeds.
 
 ### Fixed
-- **otf-typeset-layout, otf-typeset:** tables, each as in Chrome:
+
+- **otf-typeset-style:** a bare number for `zIndex` in a `style` object is a
+  number, as in React; it was read as px and refused.
+ **otf-typeset-layout, otf-typeset:** tables, each as in Chrome:
   - a table taller than its rows shares the rest in proportion to their
     heights, and leaves rows with a `height` alone; it was shared equally;
   - backgrounds of rows and row groups show behind cells only, not in the

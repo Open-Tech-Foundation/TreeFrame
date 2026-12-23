@@ -522,6 +522,7 @@ pub(crate) fn unitless(name: &str) -> bool {
             | "orphans"
             | "widows"
             | "scale"
+            | "z-index"
     )
 }
 
@@ -621,5 +622,11 @@ mod tests {
         assert_eq!(kebab("backgroundColor"), "background-color");
         assert_eq!(kebab("width"), "width");
         assert!(unitless("line-height") && !unitless("width"));
+        // Every property that takes a bare number and no length.
+        for name in ["z-index", "orphans", "opacity", "flex-grow", "line-clamp"] {
+            assert!(unitless(name), "{name}");
+            assert!(parse_named(name, "3").is_ok(), "{name}");
+            assert!(parse_named(name, "3px").is_err(), "{name}");
+        }
     }
 }
