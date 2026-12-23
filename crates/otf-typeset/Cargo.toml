@@ -46,7 +46,7 @@ otf-pixels = { workspace = true, optional = true }
 [dev-dependencies]
 # Golden images. Not on crates.io on purpose (docs/PLAN.md §8): a git
 # dependency pinned to a commit, dropped when this crate is published.
-otf-2d-engine-testing = { git = "https://github.com/Open-Tech-Foundation/2D-Engine", rev = "ebf6b753b218131e9ce811de95d5c45253645f5a" }
+otf-2d-engine-testing = { git = "https://github.com/Open-Tech-Foundation/2D-Engine", rev = "167c7b37aeff7ea41f272e1fe4234bc01ab53f3f" }
 # Reading PDFs back: text, links, bookmarks, metadata.
 otf-pdf = { workspace = true }
 # Reading diagnostics' JSON back.

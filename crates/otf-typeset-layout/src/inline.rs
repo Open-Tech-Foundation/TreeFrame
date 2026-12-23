@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use otf_fonts::{
-    Align, Atom, BaselineShift, Direction, EdgeSide, InlineEdge, LayoutOptions,
+    Align, Atom, BaselineShift, Direction, InlineBox as FontBox, InlineEdge, LayoutOptions,
     LineHeight as FontLineHeight, Span, SpanStyle, WordBreak as FontWordBreak, layout_spans,
 };
 use otf_typeset_style::{
@@ -86,11 +86,6 @@ struct SpanSpec {
     /// The relative offset of the inline boxes around it, for painting.
     offset: (f32, f32),
     decorations: Vec<SpanDecoration>,
-    /// Inline boxes (indices into the paragraph's `elems`) whose start
-    /// edge sits before this span, outermost first.
-    start: Vec<usize>,
-    /// Inline boxes whose end edge sits after it, innermost first.
-    end: Vec<usize>,
 }
 
 /// An inline box (a non-atomic inline element) in the paragraph.
@@ -102,6 +97,8 @@ struct Elem {
     shift: Shift,
     offset: (f32, f32),
     spans: std::ops::Range<usize>,
+    /// Its text, in the paragraph's.
+    range: std::ops::Range<usize>,
 }
 
 /// The innermost open inline box's context.
@@ -139,8 +136,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let mut elems: Vec<Elem> = Vec::new();
         // Open inline boxes, as indices into `elems`.
         let mut open: Vec<usize> = Vec::new();
-        // Boxes opened whose start edge has no span yet.
-        let mut pending_start: Vec<usize> = Vec::new();
+        // An inline box started or ended since the last span.
+        let mut boundary = false;
         let mut atoms: Vec<AtomBox> = Vec::new();
         let mut last_space = true;
         let mut prev_char: Option<char> = None;
@@ -222,8 +219,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                                 && last.style == *style
                                 && last.range.end == start
                                 && last.decorations == decorations
-                                && last.end.is_empty()
-                                && pending_start.is_empty() =>
+                                && !boundary =>
                         {
                             last.range.end = text.len();
                         }
@@ -237,10 +233,9 @@ impl<'a, 'b> Ctx<'a, 'b> {
                             shift: scope.shift,
                             offset: scope.offset,
                             decorations,
-                            start: std::mem::take(&mut pending_start),
-                            end: Vec::new(),
                         }),
                     }
+                    boundary = false;
                 }
                 InlineItem::Break { style } => {
                     let start = text.len();
@@ -258,8 +253,6 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         shift: scope.shift,
                         offset: scope.offset,
                         decorations: Vec::new(),
-                        start: std::mem::take(&mut pending_start),
-                        end: Vec::new(),
                     });
                 }
                 InlineItem::Open { style, node } => {
@@ -269,8 +262,13 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         InlineEdge::new(len(margin_px(margin), avail), border, padding)
                     };
                     let (bord, pad) = (border(s), padding(s, avail));
-                    let start = edge(s.margin_left, bord.left, pad.left);
-                    let end = edge(s.margin_right, bord.right, pad.right);
+                    let left = edge(s.margin_left, bord.left, pad.left);
+                    let right = edge(s.margin_right, bord.right, pad.right);
+                    // Fonts puts the start edge on the paragraph's start side.
+                    let (start, end) = match cstyle.direction {
+                        CssDirection::Ltr => (left, right),
+                        CssDirection::Rtl => (right, left),
+                    };
                     let shift = self.shift(parent, *style, None)?;
                     let (dx, dy) = crate::block::relative_offset(s, avail, None);
                     elems.push(Elem {
@@ -281,9 +279,10 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         shift,
                         offset: (parent.offset.0 + dx, parent.offset.1 + dy),
                         spans: specs.len()..specs.len(),
+                        range: text.len()..text.len(),
                     });
                     open.push(elems.len() - 1);
-                    pending_start.push(elems.len() - 1);
+                    boundary = true;
                 }
                 InlineItem::Close => {
                     let Some(i) = open.pop() else { continue };
@@ -309,15 +308,12 @@ impl<'a, 'b> Ctx<'a, 'b> {
                             shift,
                             offset,
                             decorations: Vec::new(),
-                            start: std::mem::take(&mut pending_start),
-                            end: Vec::new(),
                         });
                     }
-                    if let Some(last) = specs.last_mut() {
-                        last.end.push(i);
-                    }
+                    boundary = true;
                     if let Some(e) = elems.get_mut(i) {
                         e.spans.end = specs.len();
+                        e.range.end = text.len();
                     }
                 }
                 InlineItem::Atomic(b) => {
@@ -388,8 +384,6 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         shift,
                         offset: scope.offset,
                         decorations: Vec::new(),
-                        start: std::mem::take(&mut pending_start),
-                        end: Vec::new(),
                     });
                 }
                 InlineItem::OutOfFlow(b) => {
@@ -410,8 +404,6 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         shift: Shift::NONE,
                         offset: scope.offset,
                         decorations: Vec::new(),
-                        start: std::mem::take(&mut pending_start),
-                        end: Vec::new(),
                     });
                 }
             }
@@ -449,20 +441,10 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let base = SpanStyle::new(&base_stack.shapers, base_size)
             .line_height(line_height(cstyle.line_height))
             .letter_spacing(len(cstyle.letter_spacing, base_size));
-        let sum = |list: &[usize], start: bool| -> InlineEdge {
-            let mut total = InlineEdge::default();
-            for e in list.iter().filter_map(|&i| elems.get(i)) {
-                let edge = if start { e.start } else { e.end };
-                total.margin += edge.margin;
-                total.border += edge.border;
-                total.padding += edge.padding;
-            }
-            total
-        };
         let mut spans = Vec::with_capacity(specs.len());
         for (i, (spec, stack)) in specs.iter().zip(&stacks).enumerate() {
             let tag = u32::try_from(i).unwrap_or(u32::MAX);
-            let mut span = match stack {
+            let span = match stack {
                 Some(stack) => {
                     let s = self.style(spec.style);
                     let size = font_px(s);
@@ -481,12 +463,24 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 ),
             }
             .tag(tag);
-            span.start = sum(&spec.start, true);
-            span.end = sum(&spec.end, false);
             spans.push(span);
         }
+        // The inline boxes that take room, draw or have an area to report,
+        // and which of `elems` each is.
+        let mut boxed = Vec::new();
+        let mut boxes = Vec::new();
+        for (i, e) in elems.iter().enumerate() {
+            if !e.start.is_empty()
+                || !e.end.is_empty()
+                || self.painted(e.style)
+                || self.anchors.contains(&e.node)
+            {
+                boxed.push(i);
+                boxes.push(FontBox::new(e.range.clone()).edges(e.start, e.end));
+            }
+        }
         let options = options(cstyle, self.lang(container), width, base_size);
-        let mut layout = layout_spans(&text, &base, &spans, &options)
+        let mut layout = layout_spans(&text, &base, &spans, &boxes, &options)
             .map_err(|e| self.err(Error::invalid(format!("text layout: {e}"))))?;
         drop(spans);
         self.round_normal_lines(&mut layout, &specs, &stacks, cstyle, &base_stack);
@@ -540,7 +534,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
             None
         } else {
             let mut boxes = Vec::new();
-            for (i, e) in elems.iter().enumerate() {
+            for (index, &i) in boxed.iter().enumerate() {
+                let Some(e) = elems.get(i) else { continue };
                 if !self.painted(e.style) && !self.anchors.contains(&e.node) {
                     continue;
                 }
@@ -561,7 +556,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     padding: padding(s, avail),
                     border: border(s),
                     offset: e.offset,
-                    pieces: pieces(i, e, &specs, &elems, &layout),
+                    pieces: pieces(index, e, &specs, &layout),
                 });
             }
             let span_info = specs
@@ -769,100 +764,47 @@ impl<'a, 'b> Ctx<'a, 'b> {
     }
 }
 
-/// An inline box's piece on each line it touches: from its start edge (or
-/// its first content on the line) to its end edge (or its last content),
-/// with which of its edges the line holds.
+/// The pieces of the inline box Fonts numbers `index`: its border box on
+/// each line that shows some of it, one for each stretch bidi reordering
+/// leaves it in.
 fn pieces(
     index: usize,
     elem: &Elem,
     specs: &[SpanSpec],
-    elems: &[Elem],
     layout: &otf_fonts::Layout,
 ) -> Vec<InlinePiece> {
-    let inside = |span: usize| elem.spans.contains(&span);
     let mut out = Vec::new();
     for (li, line) in layout.lines.iter().enumerate() {
-        let (mut lo, mut hi) = (f32::INFINITY, f32::NEG_INFINITY);
-        let (mut left, mut right) = (false, false);
+        let mut fragments = line.boxes.iter().filter(|b| b.index == index).peekable();
+        if fragments.peek().is_none() {
+            continue;
+        }
+        // The box's own text says where its baseline is, else the first
+        // text inside it, else its shift.
         let mut baseline = None;
         for run in &line.runs {
-            let Some(span) = run.span.filter(|s| inside(*s)) else {
+            let Some(span) = run.span.filter(|s| elem.spans.contains(s)) else {
                 continue;
             };
-            for g in &run.glyphs {
-                lo = lo.min(g.x);
-                hi = hi.max(g.x + g.advance);
-            }
             if specs.get(span).is_some_and(|s| s.style == elem.style) || baseline.is_none() {
                 baseline = Some(run.baseline);
             }
         }
-        for atom in line.atoms.iter().filter(|a| inside(a.span)) {
-            lo = lo.min(atom.x);
-            hi = hi.max(atom.x + atom.width);
-        }
-        for edge in line.edges.iter().filter(|e| inside(e.span)) {
-            let Some(spec) = specs.get(edge.span) else {
-                continue;
-            };
-            // The boxes sharing this edge, outermost first.
-            let order: Vec<usize> = match edge.side {
-                EdgeSide::Start => spec.start.clone(),
-                EdgeSide::End => spec.end.iter().rev().copied().collect(),
-            };
-            let extent = edge.extent();
-            let Some(k) = order.iter().position(|&i| i == index) else {
-                // A box inside this one: its edge is this box's content.
-                lo = lo.min(extent.start);
-                hi = hi.max(extent.end);
-                continue;
-            };
-            let own = |i: usize| {
-                elems
-                    .get(i)
-                    .map_or(InlineEdge::default(), |e| match edge.side {
-                        EdgeSide::Start => e.start,
-                        EdgeSide::End => e.end,
-                    })
-            };
-            let outside: f32 = order.iter().take(k).map(|&i| own(i).width()).sum();
-            let margin = own(index).margin;
-            if edge.left {
-                lo = lo.min(extent.start + outside + margin);
-                hi = hi.max(extent.end);
-                left = true;
-            } else {
-                hi = hi.max(extent.end - outside - margin);
-                lo = lo.min(extent.start);
-                right = true;
-            }
-        }
-        if lo > hi {
-            continue;
-        }
-        // A box with no edge widths has no reported edges: it starts on
-        // the line holding its first span and ends on its last's.
-        let first = specs.get(elem.spans.start).map(|s| s.range.start);
-        let last = elem
-            .spans
-            .end
-            .checked_sub(1)
-            .and_then(|i| specs.get(i))
-            .map(|s| s.range.end.saturating_sub(1));
-        left |= first.is_some_and(|b| line.range.contains(&b));
-        right |= last.is_some_and(|b| line.range.contains(&b));
         let baseline = baseline.unwrap_or(match elem.shift {
             Shift::Px(px) => line.baseline - px,
             Shift::Middle => line.baseline,
         });
-        out.push(InlinePiece {
-            line: li,
-            x: lo,
-            width: hi - lo,
-            baseline,
-            left,
-            right,
-        });
+        for fragment in fragments {
+            let extent = fragment.border_box();
+            out.push(InlinePiece {
+                line: li,
+                x: extent.start,
+                width: (extent.end - extent.start).max(0.0),
+                baseline,
+                left: fragment.left.is_some(),
+                right: fragment.right.is_some(),
+            });
+        }
     }
     out
 }

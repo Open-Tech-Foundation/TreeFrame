@@ -592,11 +592,7 @@ fn margins_space_an_inline_box_but_take_no_background() {
     let (_, _, text) = text(&laid.page);
     let piece = &boxes(&laid)[0].pieces[0];
     let line = &text.layout.lines[0];
-    let start = line
-        .edges
-        .iter()
-        .find(|e| e.side == otf_fonts::EdgeSide::Start)
-        .unwrap();
+    let start = line.boxes[0].left.as_ref().unwrap();
     near(
         piece.x,
         start.x + 12.0,
@@ -614,6 +610,35 @@ fn margins_space_an_inline_box_but_take_no_background() {
         c_glyph.x,
         piece.x + piece.width + 12.0,
         "c after the right margin",
+    );
+}
+
+/// Left is left in a right-to-left paragraph too: `pl-4` widens the box on
+/// its left, where its text ends.
+#[test]
+fn inline_padding_keeps_its_side_in_rtl() {
+    let laid = lay(&format!(
+        r#"{{"type": "p", "dir": "rtl", "children": [{}]}}"#,
+        [
+            t("אב "),
+            el("span", "pl-4 border-r-2 bg-red-500", &t("שלום")),
+        ]
+        .join(",")
+    ));
+    let (_, _, text) = text(&laid.page);
+    let piece = &boxes(&laid)[0].pieces[0];
+    let xs: Vec<(f32, f32)> = runs(&text.layout)
+        .filter(|r| r.range.start >= "אב ".len())
+        .flat_map(|r| &r.glyphs)
+        .map(|g| (g.x, g.x + g.advance))
+        .collect();
+    let left = xs.iter().map(|x| x.0).fold(f32::INFINITY, f32::min);
+    let right = xs.iter().map(|x| x.1).fold(f32::NEG_INFINITY, f32::max);
+    near(piece.x, left - 16.0, "left padding on the left");
+    near(
+        piece.x + piece.width,
+        right + 2.0,
+        "right border on the right",
     );
 }
 

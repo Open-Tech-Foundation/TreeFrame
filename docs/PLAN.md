@@ -285,9 +285,9 @@ that ES-Runtime and Rust callers build: it changes rarely and carries its own
 semver. The Tailwind table changes with every Tailwind release; keeping the
 two apart means a Tailwind update never touches the contract crate.
 
-**Allowed dependencies:** `otf-fonts` 0.7+, `otf-2d-engine-{geom,color,scene,draw}`,
+**Allowed dependencies:** `otf-fonts` 0.9+, `otf-2d-engine-{geom,color,scene,draw}`,
 `otf-2d-engine-cpu` and `otf-pixels` (feature `raster`), `otf-2d-engine-svg`
-(feature `svg`), `otf-pdf` 0.4+ with `write` (feature `pdf`). Nothing else at
+(feature `svg`), `otf-pdf` 0.6+ with `write` (feature `pdf`). Nothing else at
 run time. `otf-pdf` reads compressed streams with `otf-compress`, whose Brotli
 decoder brings `alloc-no-stdlib` (BSD-3-Clause): `deny.toml` allows that
 licence for that one crate, as Fonts does. The default `bundled-fonts` feature adds
@@ -295,7 +295,7 @@ licence for that one crate, as Fonts does. The default `bundled-fonts` feature a
 allows that licence for that crate only, as Fonts does.
 
 **Where the 2D-Engine crates come from:**
-- `geom`, `color`, `scene`, `draw`, `cpu` and `svg` are on crates.io at 0.4.0; use
+- `geom`, `color`, `scene`, `draw`, `cpu` and `svg` are on crates.io at 0.6.0; use
   those, never local path dependencies. `otf-typeset-style` parses colours
   with `draw`'s `parse_color` (D8).
 - `otf-2d-engine-testing` stays `publish = false` on purpose. The golden
@@ -308,7 +308,7 @@ allows that licence for that crate only, as Fonts does.
 | Repo | Need | Needed by |
 |---|---|---|
 | Fonts | **Rich-text layout:** styled runs (font, size, weight, colour, decoration, link range) and inline atoms with a width and a baseline, in one paragraph. *Done:* `layout_spans` in otf-fonts 0.6, which T3 uses | T3 |
-| 2D-Engine | A release of `raster` and `cpu` on otf-fonts 0.6. *Done:* 2D-Engine 0.3.0 reads fonts through `otf-fonts-core` 0.7, one copy with Typeset's, and records each font's face (`SceneBuilder::add_font`) | T5 |
+| 2D-Engine | A release of `raster` and `cpu` on otf-fonts 0.6. *Done:* 2D-Engine 0.3.0 reads fonts through `otf-fonts-core`, one copy with Typeset's, and records each font's face (`SceneBuilder::add_font`) | T5 |
 | 2D-Engine | The CPU renderer filled an even-odd path solid across whole 256 px tiles inside it. *Done:* fixed in 0.3.0. Border rings stay one non-zero path, because the same path clips multi-coloured borders and clips are non-zero (D-73) | T4 |
 | 2D-Engine | Blend modes beyond source-over (`mix-blend-*`); until then a blend mode other than `normal` is an error | T6 |
 | Fonts | Still open after otf-fonts 0.7, each an `ERR_TYPESET_UNSUPPORTED` until then: **(2)** alignment to the line box, for `align-top` and `align-bottom`; **(5)** a `break-spaces` mode where preserved spaces take room and wrap instead of hanging (`whitespace-break-spaces` lays out as `pre-wrap` meanwhile); **(7)** a language per span, for `lang` on an inline element (a block's `lang` is its paragraphs' language already); spacing at each line's start and end for an inline box broken across lines, for `box-decoration-clone`; and bidi isolation (UAX #9 isolates), for `dir` on an inline element. Also, from Typeset's side: an absolutely positioned box with neither `left` nor `right` takes its static position from the left even in `rtl`; `align-text-top` and `align-text-bottom` on inline text (they work on images and inline blocks), and `word-break` is the paragraph's, as `layout_spans` takes one per layout | T5 |

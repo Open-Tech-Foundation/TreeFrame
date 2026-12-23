@@ -34,14 +34,19 @@ versioning: [SemVer](https://semver.org/).
   tracks always stretched into the free space, and other tracks stayed at
   the start. A grid's `min-height` now counts as room for its rows, for
   `fr` and `auto` rows and for alignment. No golden changed.
+- **otf-typeset-layout:** in a right-to-left paragraph, an inline element's
+  left and right padding, border and margin were swapped.
 - `tsr reference` runs again: it set its environment variable in a way the
   task runner does not read.
 
 ### Changed
-- **otf-typeset, otf-typeset-layout, otf-typeset-style:** 2D-Engine 0.4,
-  otf-pdf 0.5 and otf-pixels 0.8 (were 0.3, 0.4 and 0.7); otf-fonts stays
-  at 0.7, which they build on, so a build holds one copy of each. The
-  scenes `render_scenes` returns are 2D-Engine 0.4's. No golden changed.
+- **otf-typeset, otf-typeset-layout, otf-typeset-style (breaking):**
+  2D-Engine 0.6, otf-fonts 0.9.1, otf-pixels 0.9 and otf-pdf 0.6 (were 0.3,
+  0.7, 0.7 and 0.4), whose types are in the API: `render_scenes` returns
+  2D-Engine 0.6 scenes. A build holds one copy of each. No golden changed.
+- **otf-typeset-layout:** inline boxes are laid out as Fonts' `InlineBox`es,
+  so they nest to any depth, and `InlinePiece`s come from its line
+  fragments: a box bidi reordering pulls apart has a piece for each part.
 - **otf-typeset:** every scene composites in gamma-encoded sRGB, as CSS
   specifies and browsers do (`BlendSpace::Srgb`), where it was linear light:
   white at 60 % over black is 153 in a PNG, not 203, and anti-aliased text

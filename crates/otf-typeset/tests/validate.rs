@@ -280,30 +280,14 @@ fn diagnostics_serialize_to_json() {
     assert_eq!(value.as_array().unwrap().len(), 1);
 }
 
-/// The fuzz seeds and corpus: whatever `validate` finds first is what every
-/// render returns, and when it finds nothing, styling succeeds.
-#[test]
-fn validate_and_render_agree_on_the_fuzz_corpus() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fuzz");
-    let mut inputs = Vec::new();
-    for dir in ["seeds/render", "corpus/render", "seeds/json", "corpus/json"] {
-        if let Ok(entries) = std::fs::read_dir(root.join(dir)) {
-            inputs.extend(entries.flatten().map(|e| e.path()));
-        }
-    }
-    inputs.sort();
-    assert!(inputs.len() >= 3, "no fuzz inputs under {}", root.display());
-    // The fuzz target's limits.
-    let limits = Limits::new()
-        .max_depth(48)
-        .max_nodes(512)
-        .max_json_values(4096)
-        .max_text_bytes(4096);
+/// Checks `inputs` for the test below, giving how many were trees and how
+/// often one was refused.
+fn agree_on(inputs: &[std::path::PathBuf], limits: &Limits) -> (usize, usize) {
     let r = resources();
     let (mut checked, mut refused) = (0, 0);
-    for input in &inputs {
+    for input in inputs {
         let data = std::fs::read(input).unwrap();
-        let Ok(t) = Tree::from_json_with_limits(&data, &limits) else {
+        let Ok(t) = Tree::from_json_with_limits(&data, limits) else {
             continue;
         };
         checked += 1;
@@ -342,6 +326,43 @@ fn validate_and_render_agree_on_the_fuzz_corpus() {
             assert_eq!(e.to_string(), first.to_string(), "{}", input.display());
         }
     }
+    (checked, refused)
+}
+
+/// The fuzz seeds and corpus: whatever `validate` finds first is what every
+/// render returns, and when it finds nothing, styling succeeds.
+#[test]
+fn validate_and_render_agree_on_the_fuzz_corpus() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fuzz");
+    let mut inputs = Vec::new();
+    for dir in ["seeds/render", "corpus/render", "seeds/json", "corpus/json"] {
+        if let Ok(entries) = std::fs::read_dir(root.join(dir)) {
+            inputs.extend(entries.flatten().map(|e| e.path()));
+        }
+    }
+    inputs.sort();
+    assert!(inputs.len() >= 3, "no fuzz inputs under {}", root.display());
+    // The fuzz target's limits.
+    let limits = Limits::new()
+        .max_depth(48)
+        .max_nodes(512)
+        .max_json_values(4096)
+        .max_text_bytes(4096);
+    // Laying out and drawing hundreds of trees: shared among threads.
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(8));
+    let size = inputs.len().div_ceil(threads);
+    let counts: Vec<(usize, usize)> = std::thread::scope(|scope| {
+        let running: Vec<_> = inputs
+            .chunks(size)
+            .map(|inputs| scope.spawn(|| agree_on(inputs, &limits)))
+            .collect();
+        running
+            .into_iter()
+            .map(|t| t.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .collect()
+    });
+    let checked: usize = counts.iter().map(|c| c.0).sum();
+    let refused: usize = counts.iter().map(|c| c.1).sum();
     eprintln!("{checked} trees, {refused} refused");
     assert!(
         checked > 0 && refused > 0,
