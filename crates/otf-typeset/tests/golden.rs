@@ -39,7 +39,8 @@ fn goldens() {
     macro_rules! runs {
         ($($i:literal)*) => { [$(case::<$i>),*] };
     }
-    let runs: [fn(bool) -> Result<Golden, String>; 14] = runs!(0 1 2 3 4 5 6 7 8 9 10 11 12 13);
+    let runs: [fn(bool) -> Result<Golden, String>; 17] =
+        runs!(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16);
     assert_eq!(runs.len(), cases().len(), "a case for every document");
     for ((name, ..), run) in cases().into_iter().zip(runs) {
         suite.register(GoldenCase::new(name, run));
@@ -145,6 +146,7 @@ fn html_documents() {
     std::fs::create_dir_all(DIR).unwrap();
     let images = serde_json::json!({
         "avatar.png": format!("data:image/png;base64,{}", base64(&avatar())),
+        "stamp.png": format!("data:image/png;base64,{}", base64(&stamp())),
     });
     for (name, json, width, height, look) in cases() {
         let document = serde_json::json!({

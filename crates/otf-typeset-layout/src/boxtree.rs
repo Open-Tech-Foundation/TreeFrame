@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use otf_2d_engine_draw::parse_path;
 use otf_typeset_style::{
-    BlendMode, BorderStyle, ComputedStyle, Direction, Display, Length, ListStyleType, Position,
+    BorderStyle, ComputedStyle, Direction, Display, Length, ListStyleType, MaskImage, Position,
     Radius, Styles, TextAlign, TextTransform, VerticalAlign, WhiteSpace, svg_paint,
 };
 use otf_typeset_tree::{
@@ -325,14 +325,18 @@ impl<'a> Builder<'a> {
             self.skip_children(node);
             return Ok(Built::None);
         }
-        if style.mix_blend_mode != BlendMode::Normal && style.opacity > 0.0 {
-            self.report(
-                Error::unsupported(
-                    "mix-blend-mode other than normal (2D-Engine composites source-over only)",
-                )
-                .with_subject("mix-blend-mode")
-                .with_hint(otf_typeset_style::gaps::layout_hint("mix-blend-mode")),
-            )?;
+        let masks: Vec<String> = style
+            .mask_image
+            .iter()
+            .filter_map(|m| match m {
+                MaskImage::Url(key) => Some(key.clone()),
+                _ => None,
+            })
+            .collect();
+        for key in masks {
+            if let Err(e) = (self.image_size)(index, &ImageSource::Key(key)) {
+                self.report(e)?;
+            }
         }
         let id = self.id();
         let make = |kind, out_of_flow| BoxNode {

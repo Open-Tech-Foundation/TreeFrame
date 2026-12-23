@@ -72,14 +72,12 @@ write UI.
   `ltr:` classes apply. `auto` takes the direction of the first strong
   character of the text inside, skipping nodes with their own `dir`, as
   HTML does; it suits user-supplied text such as names. On an inline
-  element a direction different from its paragraph's is unsupported (D4):
-  HTML would isolate it, and otf-fonts has no bidi isolation.
+  element it isolates the text, as HTML does: what is inside does not
+  reorder what is around it.
 - **`lang`:** a BCP 47 tag (`en`, `he-IL`, `sr-Latn`), checked for shape,
-  inherited. On a block it is its paragraphs' language for otf-fonts
-  (language forms) and for `text-transform`, which reads a word across elements (Chrome does not).
-  The root's is the document language: the PDF `/Lang` in T5. On an inline
-  element a language different from its paragraph's is unsupported (D4)
-  until otf-fonts takes a language per span (§8, item 7).
+  inherited. It is its text's language for otf-fonts (language forms, line
+  breaks), each span having its own, and for `text-transform`, which reads a word across elements (Chrome does not).
+  The root's is the document language: the PDF `/Lang` in T5.
 - **Rust API:** build the tree directly, or deserialize it from JSON (our own
   small reader, with limits).
 
@@ -129,7 +127,10 @@ numbers (decimal, alpha, roman) are text ending a space before the item.
   `table-caption`, `table-column` or `inline-table`),
   `opacity-*`, `shadow-*`, `inset-shadow-*`, `ring-*` (`ring-offset-*`,
   `ring-inset`), `inset-ring-*`, `rotate-* scale-* translate-*`,
-  `mix-blend-*`, `object-contain/cover`.
+  `mix-blend-*`, `bg-blend-*`, `isolate`, `drop-shadow-*`, `text-shadow-*`,
+  `mask-*` (linear and radial gradients, images by key, and the longhands;
+  not `mask-conic-*`, `mask-subtract`, `mask-exclude`, `round` or `space`),
+  `box-decoration-clone`, `object-contain/cover`.
 - **Print:** `break-before-* break-after-* break-inside-*`.
 
 **Value syntax and variants:**
@@ -158,12 +159,13 @@ script; neither Tailwind nor Node is needed at build or run time.
   every problem instead of stopping: options, styles, images, then what
   layout checks before measuring (table structure and collapsed borders,
   `vertical-align` on inline boxes,
-  `mix-blend-*`, SVG paint and paths, text with no font). The first
+  masks on inline elements, SVG paint and paths, text with no font). The first
   diagnostic is always the error a render returns. A test replays the
   fuzz corpus to keep them in step, and the render fuzz target asserts it.
 - Only what needs the layout itself is left to rendering:
   - more pages than `max_pages`;
-  - an `#id` link whose target lands on no page (a `hidden` element, say).
+  - an `#id` link whose target lands on no page (a `hidden` element, say);
+  - more layers inside each other than 2D-Engine takes (256).
 
   When `validate` finds nothing, rendering fails only for these (or when
   an output writer does).
@@ -172,6 +174,21 @@ script; neither Tailwind nor Node is needed at build or run time.
   class parser itself; `tsr ci` fails when they are stale, and `tsr
   reference:tailwind` fails if they list a class Tailwind does not
   generate.
+
+**Compositing** (CSS Compositing 1, Masking 1, Filter Effects 1):
+- A stacking context is an isolated group. It gets a layer when something in
+  it blends, so a blend stops at `isolate`, a `z-index`, opacity, a
+  transform, a filter or a mask, and passes through plain clips.
+- Opacity, blending, isolation and `drop-shadow()` on an inline element
+  apply to all it holds as one, over every line. A mask there is an error,
+  as is an absolute box inside such an element.
+- `drop-shadow()` takes the blur's standard deviation, `text-shadow` a blur
+  radius, twice that. Text casts its shadow as if opaque, whatever its own
+  colour's alpha.
+- One `background-blend-mode`, `mask-size`, `mask-position` and so on
+  applies to every layer; lists of them are not read.
+- Known difference: a gradient background is not repeated under a
+  translucent border, where browsers start it again; it runs on instead.
 
 ## 5. Layout and pagination
 
@@ -309,11 +326,12 @@ allows that licence for that crate only, as Fonts does.
 | Fonts | **Rich-text layout:** styled runs (font, size, weight, colour, decoration, link range) and inline atoms with a width and a baseline, in one paragraph. *Done:* `layout_spans` in otf-fonts 0.6, which T3 uses | T3 |
 | 2D-Engine | A release of `raster` and `cpu` on otf-fonts 0.6. *Done:* 2D-Engine 0.3.0 reads fonts through `otf-fonts-core`, one copy with Typeset's, and records each font's face (`SceneBuilder::add_font`) | T5 |
 | 2D-Engine | The CPU renderer filled an even-odd path solid across whole 256 px tiles inside it. *Done:* fixed in 0.3.0. Border rings stay one non-zero path, because the same path clips multi-coloured borders and clips are non-zero (D-73) | T4 |
-| 2D-Engine | Blend modes beyond source-over (`mix-blend-*`); until then a blend mode other than `normal` is an error | T6 |
+| 2D-Engine | Blend modes beyond source-over (`mix-blend-*`). *Done:* 2D-Engine 0.6 has the 16 CSS shares with PDF, soft masks and drop shadows; `plus-lighter` and `plus-darker` stay errors | T6 |
 | Fonts | Still open after otf-fonts 0.9, each an `ERR_TYPESET_UNSUPPORTED` until then: **(2)** alignment to the line box, for `align-top` and `align-bottom`; **(5)** a `break-spaces` mode where preserved spaces take room and wrap instead of hanging (`whitespace-break-spaces` lays out as `pre-wrap` meanwhile); Also, from Typeset's side: an absolutely positioned box with neither `left` nor `right` takes its static position from the left even in `rtl`; `align-text-top` and `align-text-bottom` on inline text (they work on images and inline blocks), and `word-break` is the paragraph's, as `layout_spans` takes one per layout | T5 |
 | 2D-Engine | **`otf-2d-engine-svg`:** a scene-to-SVG writer, the vector counterpart of `otf-pdf-write`. *Done:* on crates.io at 0.3.0 | T3b |
 | 2D-Engine | Blurred shadows for `shadow-*`. *Done:* 2D-Engine 0.4.0 draws them (D-99), and otf-pdf 0.5.0 writes them | T3 |
-| PDF | Write blend modes (`/BM`) and transparency-group flags (`/I`, `/K`); jumps to positions inside a page | T5 |
+| 2D-Engine | `otf-2d-engine-svg` 0.6 places a pattern's content in the space around it, but SVG measures it from the tile's `x` and `y`: a tile whose rectangle does not start at the origin draws wrong or not at all. Typeset draws its tiles at the origin and moves the paint | — |
+| PDF | Write blend modes (`/BM`) and transparency-group flags (`/I`, `/K`); jumps to positions inside a page. *Done:* otf-pdf 0.6 | T5 |
 | PDF | A release on 2D-Engine 0.3 and otf-fonts 0.7. *Done:* otf-pdf 0.4.0, and 0.5.0 on 2D-Engine 0.4, one copy of each with Typeset's | T5 |
 
 ## 9. Tasks

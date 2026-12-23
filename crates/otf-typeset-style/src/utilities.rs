@@ -17,8 +17,8 @@ use crate::theme::Theme;
 use crate::values::{self, *};
 
 pub(crate) use crate::effects::{
-    Deferred, Effect, GradientKind, RingKind, ShadowKind, Side, Stop, Target, border_style,
-    border_width,
+    Deferred, Effect, GradientKind, MaskStop, RingKind, ShadowKind, Side, Stop, Target,
+    border_style, border_width,
 };
 
 /// A variant Typeset supports.
@@ -342,6 +342,31 @@ pub(crate) const ROOTS: &[&str] = &[
     "border-spacing-y",
     "translate-y",
     "mix-blend",
+    "bg-blend",
+    "text-shadow",
+    "drop-shadow",
+    "mask-t-from",
+    "mask-t-to",
+    "mask-r-from",
+    "mask-r-to",
+    "mask-b-from",
+    "mask-b-to",
+    "mask-l-from",
+    "mask-l-to",
+    "mask-x-from",
+    "mask-x-to",
+    "mask-y-from",
+    "mask-y-to",
+    "mask-linear-from",
+    "mask-linear-to",
+    "mask-radial-from",
+    "mask-radial-to",
+    "mask-radial-at",
+    "mask-radial",
+    "mask-linear",
+    "mask-size",
+    "mask-position",
+    "mask",
     "object",
     "break-before",
     "break-after",
@@ -364,6 +389,8 @@ pub(crate) const STATIC_CLASSES: &[&str] = &[
     "inline",
     "inline-block",
     "hidden",
+    "isolate",
+    "isolation-auto",
     "list-item",
     "box-border",
     "box-content",
@@ -559,6 +586,21 @@ impl Class<'_> {
         Ok(alpha.clamp(0.0, 1.0))
     }
 
+    /// Whether a colour value is sRGB-interpolating, as written.
+    fn srgb(&self, value: &Value) -> bool {
+        match value {
+            Value::Named(n) => match n.as_str() {
+                "current" | "inherit" | "transparent" => true,
+                n => self
+                    .theme
+                    .lookup("color", n)
+                    .is_some_and(values::srgb_interpolating),
+            },
+            Value::Arbitrary(text) => values::srgb_interpolating(text),
+            Value::None => false,
+        }
+    }
+
     /// A shadow's or ring's colour. `inherit` would be the parent's
     /// `--tw-*-color`, not its shadow's colour, and Typeset keeps no such
     /// variables.
@@ -574,6 +616,15 @@ impl Class<'_> {
             None => Ok(None),
         }
     }
+}
+
+fn mask_box(name: &str) -> Option<values::MaskBox> {
+    Some(match name {
+        "border" => values::MaskBox::Border,
+        "padding" => values::MaskBox::Padding,
+        "content" => values::MaskBox::Content,
+        _ => return None,
+    })
 }
 
 /// `1/2` as 50%, when the class's value and modifier are whole numbers.
@@ -716,6 +767,8 @@ fn statics(utility: &str) -> Option<Effects> {
         "inline" => s(Display(values::Display::Inline), "display"),
         "inline-block" => s(Display(values::Display::InlineBlock), "display"),
         "hidden" => s(Display(values::Display::None), "display"),
+        "isolate" => s(Isolation(values::Isolation::Isolate), "isolation"),
+        "isolation-auto" => s(Isolation(values::Isolation::Auto), "isolation"),
         "list-item" => s(Display(values::Display::ListItem), "display"),
         "box-border" => s(BoxSizing(values::BoxSizing::BorderBox), "box-sizing"),
         "box-content" => s(BoxSizing(values::BoxSizing::ContentBox), "box-sizing"),
@@ -898,6 +951,54 @@ fn keyword_effects(root: &str, name: &str) -> Option<Effects> {
             MixBlendMode(values::keyword(name, BLEND_MODE, "").ok()?),
             "mix-blend-mode",
         ),
+        "bg-blend" => (
+            BackgroundBlendMode(values::keyword(name, BLEND_MODE, "").ok()?),
+            "background-blend-mode",
+        ),
+        "mask" => {
+            let at = |text: &str| values::position(text).ok().map(MaskPosition);
+            match name {
+                "none" => (MaskImage(Vec::new()), "mask-image"),
+                "add" | "intersect" => (
+                    MaskComposite(values::keyword(name, values::MASK_COMPOSITE, "").ok()?),
+                    "mask-composite",
+                ),
+                "alpha" => (MaskMode(values::MaskMode::Alpha), "mask-mode"),
+                "luminance" => (MaskMode(values::MaskMode::Luminance), "mask-mode"),
+                "match" => (MaskMode(values::MaskMode::MatchSource), "mask-mode"),
+                "auto" | "cover" | "contain" => {
+                    (MaskSize(values::mask_size(name).ok()?), "mask-size")
+                }
+                "center" | "top" | "bottom" | "left" | "right" => (at(name)?, "mask-position"),
+                "top-left" | "top-right" | "bottom-left" | "bottom-right" => {
+                    (at(&name.replace('-', " "))?, "mask-position")
+                }
+                "repeat" | "no-repeat" | "repeat-x" | "repeat-y" => {
+                    (MaskRepeat(values::mask_repeat(name).ok()?), "mask-repeat")
+                }
+                "clip-border" | "clip-padding" | "clip-content" => (
+                    MaskClip(mask_box(name.strip_prefix("clip-")?)?),
+                    "mask-clip",
+                ),
+                "no-clip" => (MaskClip(values::MaskBox::NoClip), "mask-clip"),
+                "origin-border" | "origin-padding" | "origin-content" => (
+                    MaskOrigin(mask_box(name.strip_prefix("origin-")?)?),
+                    "mask-origin",
+                ),
+                "circle" | "ellipse" => {
+                    let shape = if name == "circle" {
+                        values::RadialShape::Circle
+                    } else {
+                        values::RadialShape::Ellipse
+                    };
+                    return Some((
+                        vec![(Target::Element, Effect::MaskRadialShape(shape))],
+                        sort(&["--tw-mask-radial-shape"], 1),
+                    ));
+                }
+                _ => return None,
+            }
+        }
         "object" => match name {
             "contain" | "cover" => (
                 ObjectFit(values::keyword(name, OBJECT_FIT, "").ok()?),
@@ -1806,18 +1907,7 @@ fn functional(parts: &Parts<'_>, class: &Class<'_>) -> Result<Option<Effects>, E
             };
             // An opacity modifier makes a `color-mix()`, never sRGB-
             // interpolating.
-            let srgb = modifier.is_none()
-                && match value {
-                    Value::Named(n) => match n.as_str() {
-                        "current" | "inherit" | "transparent" => true,
-                        n => class
-                            .theme
-                            .lookup("color", n)
-                            .is_some_and(values::srgb_interpolating),
-                    },
-                    Value::Arbitrary(text) => values::srgb_interpolating(text),
-                    Value::None => false,
-                };
+            let srgb = modifier.is_none() && class.srgb(value);
             let count = if stop == Stop::Via { 4 } else { 3 };
             (
                 vec![(Target::Element, Effect::GradientColor(stop, color, srgb))],
@@ -2050,6 +2140,312 @@ fn functional(parts: &Parts<'_>, class: &Class<'_>) -> Result<Option<Effects>, E
                     sort(&["--tw-ring-offset-width", "--tw-ring-offset-shadow"], 2),
                 ),
             }
+        }
+        "text-shadow" => {
+            if neg {
+                return Ok(None);
+            }
+            let of_color = |color| {
+                (
+                    vec![(Target::Element, Effect::TextShadowColor(color))],
+                    sort(&["--tw-text-shadow-color"], 1),
+                )
+            };
+            let list = match value {
+                Value::Named(n) if n == "none" && modifier.is_none() => {
+                    return Ok(Some(one(TextShadow(Vec::new()), &["text-shadow"], 1)?));
+                }
+                Value::Named(n) if n == "initial" && modifier.is_none() => {
+                    return Ok(Some(of_color(None)));
+                }
+                Value::Named(n) if n == "none" || n == "initial" => return Ok(None),
+                Value::Named(n) => match class.theme.lookup("text-shadow", n) {
+                    Some(text) => Some(class.parse(values::text_shadow_list(text))?),
+                    None => None,
+                },
+                Value::Arbitrary(text) if values::color(text).is_ok() => None,
+                Value::Arbitrary(text) => Some(class.parse(values::text_shadow_list(text))?),
+                Value::None => return Ok(None),
+            };
+            let Some(mut list) = list else {
+                let Some(color) = class.shadow_color(value, modifier)? else {
+                    return Ok(None);
+                };
+                return Ok(Some(of_color(Some(color))));
+            };
+            let alpha = modifier.map(|m| class.alpha(m)).transpose()?;
+            if let Some(alpha) = alpha {
+                for shadow in &mut list {
+                    shadow.color = class.parse(shadow.color.clone().at_alpha(alpha))?;
+                }
+            }
+            (
+                vec![
+                    (Target::Element, Effect::TextShadow(list, alpha)),
+                    (Target::Element, Effect::Deferred(Deferred::TextShadow)),
+                ],
+                sort(&["text-shadow"], if alpha.is_some() { 2 } else { 1 }),
+            )
+        }
+        "drop-shadow" => {
+            if neg {
+                return Ok(None);
+            }
+            let deferred = (Target::Element, Effect::Deferred(Deferred::Filter));
+            let one_list = |args: &str| -> Result<Vec<values::DropShadow>, Error> {
+                // Commas part shadows here, each its own `drop-shadow()`.
+                values::commas(args)
+                    .into_iter()
+                    .map(|part| class.parse(values::drop_shadow(part)))
+                    .collect()
+            };
+            let (list, themed) = match value {
+                Value::Named(n) if n == "none" && modifier.is_none() => {
+                    return Ok(Some((
+                        vec![(Target::Element, Effect::NoDropShadow), deferred],
+                        sort(&["--tw-drop-shadow", "filter"], 2),
+                    )));
+                }
+                Value::Named(n) if n == "none" => return Ok(None),
+                Value::None => (
+                    match class.theme.get("--drop-shadow") {
+                        Some(text) => Some(one_list(text)?),
+                        None => Some(one_list(
+                            "0 1px 2px rgb(0 0 0 / 0.1), 0 1px 1px rgb(0 0 0 / 0.06)",
+                        )?),
+                    },
+                    modifier.is_none(),
+                ),
+                Value::Named(n) => (
+                    match class.theme.lookup("drop-shadow", n) {
+                        Some(text) => Some(one_list(text)?),
+                        None => None,
+                    },
+                    modifier.is_none(),
+                ),
+                Value::Arbitrary(text) if values::color(text).is_ok() => (None, false),
+                Value::Arbitrary(text) => (Some(one_list(text)?), false),
+            };
+            let Some(mut list) = list else {
+                let Some(color) = class.shadow_color(value, modifier)? else {
+                    return Ok(None);
+                };
+                return Ok(Some((
+                    vec![(Target::Element, Effect::DropShadowColor(color))],
+                    sort(&["--tw-drop-shadow-color", "--tw-drop-shadow"], 2),
+                )));
+            };
+            let alpha = modifier.map(|m| class.alpha(m)).transpose()?;
+            // Tailwind gives the bare shadow its own colours, even with an
+            // opacity.
+            if let (Some(alpha), true) = (alpha, *value != Value::None) {
+                for shadow in &mut list {
+                    shadow.color = class.parse(shadow.color.clone().at_alpha(alpha))?;
+                }
+            }
+            (
+                vec![
+                    (
+                        Target::Element,
+                        Effect::DropShadow {
+                            list,
+                            alpha,
+                            themed,
+                        },
+                    ),
+                    deferred,
+                ],
+                sort(
+                    &["--tw-drop-shadow-size", "--tw-drop-shadow", "filter"],
+                    if alpha.is_some() { 4 } else { 3 },
+                ),
+            )
+        }
+        "mask" | "mask-size" | "mask-position" => {
+            if neg || modifier.is_some() {
+                return Ok(None);
+            }
+            let Value::Arbitrary(text) = value else {
+                return Ok(None);
+            };
+            match root {
+                "mask" => one(
+                    MaskImage(class.parse(values::mask_image(text))?),
+                    &["mask-image"],
+                    1,
+                )?,
+                "mask-size" => one(
+                    MaskSize(class.parse(values::mask_size(text))?),
+                    &["mask-size"],
+                    1,
+                )?,
+                _ => one(
+                    MaskPosition(class.parse(values::position(text))?),
+                    &["mask-position"],
+                    1,
+                )?,
+            }
+        }
+        "mask-linear" | "mask-radial" | "mask-radial-at" => {
+            if modifier.is_some() {
+                return Ok(None);
+            }
+            let deferred = [
+                (Target::Element, Effect::Deferred(Deferred::MaskImage)),
+                set(MaskComposite(values::MaskComposite::Intersect)),
+            ];
+            if root == "mask-radial-at" {
+                let position = match value {
+                    _ if neg => return Ok(None),
+                    Value::Named(n) => match values::position(&n.replace('-', " ")) {
+                        Ok(p) if !n.bytes().any(|b| b.is_ascii_digit()) => p,
+                        _ => return Ok(None),
+                    },
+                    Value::Arbitrary(text) => class.parse(values::position(text))?,
+                    Value::None => return Ok(None),
+                };
+                return Ok(Some((
+                    vec![(Target::Element, Effect::MaskRadialPosition(position))],
+                    sort(&["--tw-mask-radial-position"], 1),
+                )));
+            }
+            if root == "mask-radial" {
+                let size = match value {
+                    _ if neg => return Ok(None),
+                    Value::Named(n) => match values::radial_prelude(n) {
+                        Ok(p) if n.contains("-") => p.size,
+                        _ => return Ok(None),
+                    },
+                    Value::Arbitrary(text) => class.parse(values::radial_prelude(text))?.size,
+                    Value::None => return Ok(None),
+                };
+                let uses = matches!(value, Value::Arbitrary(_));
+                let mut effects = vec![(Target::Element, Effect::MaskRadialSize(size, uses))];
+                if !uses {
+                    return Ok(Some((effects, sort(&["--tw-mask-radial-size"], 1))));
+                }
+                effects.extend(deferred);
+                return Ok(Some((
+                    effects,
+                    sort(
+                        &[
+                            "mask-image",
+                            "--tw-mask-radial",
+                            "--tw-mask-radial-size",
+                            "mask-composite",
+                        ],
+                        4,
+                    ),
+                )));
+            }
+            let degrees = match value {
+                Value::Named(n) => match whole(n) {
+                    Some(n) => n as f32,
+                    None => return Ok(None),
+                },
+                Value::Arbitrary(text) => class.parse(values::angle(text))?,
+                Value::None => return Ok(None),
+            };
+            let mut effects = vec![(
+                Target::Element,
+                Effect::MaskAngle(if neg { -degrees } else { degrees }),
+            )];
+            effects.extend(deferred);
+            (
+                effects,
+                sort(
+                    &[
+                        "mask-image",
+                        "--tw-mask-linear",
+                        "--tw-mask-linear-position",
+                        "mask-composite",
+                    ],
+                    4,
+                ),
+            )
+        }
+        root if root.starts_with("mask-") => {
+            if neg {
+                return Ok(None);
+            }
+            let Some((what, end)) = root
+                .strip_prefix("mask-")
+                .and_then(|rest| rest.rsplit_once('-'))
+            else {
+                return Ok(None);
+            };
+            let is_from = end == "from";
+            let stop = match value {
+                Value::Named(n) if modifier.is_none() && n.ends_with('%') => {
+                    match n.strip_suffix('%').and_then(whole) {
+                        Some(p) => MaskStop::Position(is_from, Length::Percent(p as f32)),
+                        None => return Ok(None),
+                    }
+                }
+                Value::Named(n)
+                    if modifier.is_none() && n != "px" && class.spacing(n)?.is_some() =>
+                {
+                    match class.spacing(n)? {
+                        Some(length) => MaskStop::Position(is_from, length),
+                        None => return Ok(None),
+                    }
+                }
+                Value::Arbitrary(text) if modifier.is_none() && values::length(text).is_ok() => {
+                    MaskStop::Position(is_from, class.parse(values::length(text))?)
+                }
+                _ => {
+                    let srgb = modifier.is_none() && class.srgb(value);
+                    match class.shadow_color(value, modifier)? {
+                        Some(color) => MaskStop::Color(is_from, color, srgb),
+                        None => return Ok(None),
+                    }
+                }
+            };
+            let part = match stop {
+                MaskStop::Color(..) => "color",
+                MaskStop::Position(..) => "position",
+            };
+            let mut effects = Vec::new();
+            let mut names = vec!["mask-image".to_owned()];
+            // `mask-image`, `mask-composite`, the variables and the gradient.
+            let count = match what {
+                "linear" => {
+                    effects.push((Target::Element, Effect::MaskLinear(stop)));
+                    names.push("--tw-mask-linear".into());
+                    names.push(format!("--tw-mask-linear-{end}-{part}"));
+                    5
+                }
+                "radial" => {
+                    effects.push((Target::Element, Effect::MaskRadial(stop)));
+                    names.push("--tw-mask-radial".into());
+                    names.push(format!("--tw-mask-radial-{end}-{part}"));
+                    5
+                }
+                side => {
+                    for (s, name) in [
+                        (Side::Top, "top"),
+                        (Side::Right, "right"),
+                        (Side::Bottom, "bottom"),
+                        (Side::Left, "left"),
+                    ] {
+                        if sides(side).contains(&s) {
+                            effects.push((Target::Element, Effect::MaskSide(s, stop.clone())));
+                            names.push(format!("--tw-mask-{name}"));
+                            names.push(format!("--tw-mask-{name}-{end}-{part}"));
+                        }
+                    }
+                    names.push("--tw-mask-linear".into());
+                    3 + 2 * sides(side).len()
+                }
+            };
+            names.push("mask-composite".into());
+            effects.push((Target::Element, Effect::Deferred(Deferred::MaskImage)));
+            effects.push(set(MaskComposite(values::MaskComposite::Intersect)));
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            (
+                effects,
+                sort(&names, u32::try_from(count).unwrap_or(0) as _),
+            )
         }
         "opacity" => {
             if neg || modifier.is_some() {
@@ -2291,15 +2687,15 @@ mod tests {
             "{e}"
         );
         // A variant's hint wins over the utility's.
-        let e = parse("dark:hover:text-shadow-md", &theme).unwrap_err();
+        let e = parse("dark:hover:blur-md", &theme).unwrap_err();
         assert!(
             e.hint().is_some_and(|h| h.contains("not interactive")),
             "{e}"
         );
-        let e = parse("dark:text-shadow-md", &theme).unwrap_err();
-        assert!(e.hint().is_some_and(|h| h.contains("Only boxes")), "{e}");
-        let e = parse("md:text-shadow-md", &theme).unwrap_err();
-        assert!(e.hint().is_some_and(|h| h.contains("Only boxes")), "{e}");
+        let e = parse("dark:blur-md", &theme).unwrap_err();
+        assert!(e.hint().is_some_and(|h| h.contains("only filter")), "{e}");
+        let e = parse("md:blur-md", &theme).unwrap_err();
+        assert!(e.hint().is_some_and(|h| h.contains("only filter")), "{e}");
         let e = parse("p-4!", &theme).unwrap_err();
         assert!(e.message().contains("important"), "{e}");
         assert!(e.hint().is_some_and(|h| h.contains("`!`")), "{e}");

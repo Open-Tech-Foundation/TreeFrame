@@ -124,6 +124,9 @@ pub struct Fragment {
     /// padding or corners (`box-decoration-break: slice`; with `clone` the
     /// piece has them, and this is false).
     pub cut_before: bool,
+    /// The [`InlineGroup`] of its parent's text it paints in: an atomic
+    /// inline in an inline element with an opacity, say.
+    pub group: Option<usize>,
     /// The box goes on to a later page: no bottom border, padding or
     /// corners on this piece.
     pub cut_after: bool,
@@ -144,6 +147,7 @@ impl Fragment {
             fixed: false,
             cut_before: false,
             cut_after: false,
+            group: None,
         }
     }
 
@@ -242,11 +246,24 @@ pub struct Text {
     /// Inline boxes with backgrounds or borders, to paint behind the text,
     /// and inline elements that are links or have an `id`, for their areas.
     pub boxes: Vec<InlineBox>,
+    /// The inline elements that paint as one, each after what encloses it.
+    pub groups: Vec<InlineGroup>,
     /// The lines on this page: all of them, or those a page break left
     /// here. Lines outside are not drawn.
     pub lines: std::ops::Range<usize>,
     /// Where `<PageNumber/>` and `<PageCount/>` are in [`text`](Self::text).
     pub placeholders: Vec<Placeholder>,
+}
+
+/// An inline element whose opacity, blend mode, filter or isolation applies
+/// to all it holds as one, on every line: its spans, boxes and atomic
+/// inlines name it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InlineGroup {
+    /// Its style, in [`Page::styles`].
+    pub style: usize,
+    /// The group it is in.
+    pub parent: Option<usize>,
 }
 
 /// One span of a paragraph.
@@ -265,6 +282,8 @@ pub struct TextSpan {
     /// `position: relative` on inline elements moves their text without
     /// moving the line), applied when painting.
     pub offset: (f32, f32),
+    /// The innermost [`InlineGroup`] it is in.
+    pub group: Option<usize>,
 }
 
 /// A page placeholder's place in its paragraph.
@@ -307,6 +326,8 @@ pub struct InlineBox {
     /// The relative offset of it and the inline boxes around it, applied
     /// when painting.
     pub offset: (f32, f32),
+    /// The innermost [`InlineGroup`] it is in: its own, if it makes one.
+    pub group: Option<usize>,
     /// Its paragraph runs right to left, so its pieces follow each other
     /// from right to left.
     pub rtl: bool,

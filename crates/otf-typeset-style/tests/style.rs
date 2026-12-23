@@ -271,7 +271,7 @@ fn unsupported_input_fails_loudly_with_its_path() {
     assert!(e.contains("variant \"hover:\""), "{e}");
     // A breakpoint that does not apply is still checked.
     let e = styles_with(
-        r##"{"type":"div","className":"2xl:text-shadow-md"}"##,
+        r##"{"type":"div","className":"2xl:blur-md"}"##,
         &Theme::new(),
         Media::new(10.0, 10.0),
     )

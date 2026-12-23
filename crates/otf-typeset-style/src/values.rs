@@ -734,6 +734,128 @@ pub enum BackgroundImage {
     Radial(RadialGradient),
 }
 
+/// One shadow of a `text-shadow` list (CSS Text Decoration 4 §4).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextShadow {
+    /// How far right it is moved.
+    pub x: Length,
+    /// How far down it is moved.
+    pub y: Length,
+    /// The blur radius: twice the blur's standard deviation.
+    pub blur: Length,
+    /// Its colour.
+    pub color: Color,
+}
+
+/// A `drop-shadow()` of a `filter` list (Filter Effects 1 §6.1).
+#[derive(Clone, Debug, PartialEq)]
+pub struct DropShadow {
+    /// How far right it is moved.
+    pub x: Length,
+    /// How far down it is moved.
+    pub y: Length,
+    /// The blur's standard deviation, as `drop-shadow()` takes it: a
+    /// `text-shadow` or `box-shadow` blur looks half as strong.
+    pub deviation: Length,
+    /// Its colour.
+    pub color: Color,
+}
+
+/// One layer of a `mask-image` list.
+#[derive(Clone, Debug, PartialEq)]
+pub enum MaskImage {
+    /// A linear gradient.
+    Linear(LinearGradient),
+    /// A radial gradient.
+    Radial(RadialGradient),
+    /// `url(…)`: an image, by its key in the render resources.
+    Url(String),
+}
+
+impl MaskImage {
+    /// The gradient's stops.
+    pub(crate) fn stops(&self) -> &[GradientStop] {
+        match self {
+            Self::Linear(g) => &g.stops,
+            Self::Radial(g) => &g.stops,
+            Self::Url(_) => &[],
+        }
+    }
+
+    /// Whether it lets everything through where it lies: Tailwind's
+    /// placeholder is `linear-gradient(#fff, #fff)`.
+    pub fn is_opaque(&self) -> bool {
+        !self.stops().is_empty()
+            && self
+                .stops()
+                .iter()
+                .all(|s| matches!(&s.color, Color::Ink(Ink::Rgb(c)) if c.a >= 1.0))
+    }
+}
+
+/// `mask-composite`: how a mask layer meets those under it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MaskComposite {
+    /// `add`: what any layer shows.
+    Add,
+    /// `intersect`: only what every layer shows.
+    Intersect,
+}
+
+/// `mask-mode`: what of a mask layer lets the box through.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MaskMode {
+    /// `match-source`: the alpha, for every image Typeset takes.
+    MatchSource,
+    /// `alpha`.
+    Alpha,
+    /// `luminance`: how light it is, times its alpha.
+    Luminance,
+}
+
+/// `mask-size`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum MaskSize {
+    /// `cover`.
+    Cover,
+    /// `contain`.
+    Contain,
+    /// A width and height; `auto` keeps the image's proportions, or fills
+    /// the area for a gradient.
+    Lengths(LengthAuto, LengthAuto),
+}
+
+/// `mask-repeat`, on each axis.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MaskRepeat {
+    /// Whether it repeats across.
+    pub x: bool,
+    /// Whether it repeats down.
+    pub y: bool,
+}
+
+/// `mask-origin` and `mask-clip`: a box of the element.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MaskBox {
+    /// `border-box`.
+    Border,
+    /// `padding-box`.
+    Padding,
+    /// `content-box`.
+    Content,
+    /// `no-clip` (`mask-clip` only).
+    NoClip,
+}
+
+/// `isolation`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Isolation {
+    /// `auto`.
+    Auto,
+    /// `isolate`: blending inside stops at the element.
+    Isolate,
+}
+
 /// `scale`, as factors.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Scale {
@@ -921,7 +1043,7 @@ pub struct Translate {
     pub y: Length,
 }
 
-/// `mix-blend-mode`.
+/// `mix-blend-mode` and `background-blend-mode`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[allow(missing_docs)]
 pub enum BlendMode {
@@ -1356,6 +1478,153 @@ fn shadow(text: &str) -> Result<BoxShadow, String> {
         color: ink.unwrap_or(Color::CurrentColor(1.0)),
         inset,
     })
+}
+
+/// `text-shadow` as written: every shadow of the list, or none.
+pub(crate) fn text_shadow_list(text: &str) -> Result<Vec<TextShadow>, String> {
+    shadow_list(text)?
+        .into_iter()
+        .map(|s| match (s.inset, s.spread) {
+            (false, Length::Px(0.0)) => Ok(TextShadow {
+                x: s.x,
+                y: s.y,
+                blur: s.blur,
+                color: s.color,
+            }),
+            _ => Err(format!(
+                "text-shadow \"{}\": it has no spread and no `inset`",
+                text.trim()
+            )),
+        })
+        .collect()
+}
+
+/// `text-shadow`, without the shadows that paint nothing.
+pub(crate) fn text_shadow(text: &str) -> Result<Vec<TextShadow>, String> {
+    text_shadow_list(text).map(visible_text_shadows)
+}
+
+pub(crate) fn visible_text_shadows(mut list: Vec<TextShadow>) -> Vec<TextShadow> {
+    list.retain(|s| visible(&s.color));
+    list
+}
+
+fn visible(color: &Color) -> bool {
+    !color.is_transparent() && !matches!(color, Color::CurrentColor(a) if *a <= 0.0)
+}
+
+/// The arguments of one `drop-shadow()`.
+pub(crate) fn drop_shadow(args: &str) -> Result<DropShadow, String> {
+    match text_shadow_list(args)?.as_slice() {
+        [s] => Ok(DropShadow {
+            x: s.x,
+            y: s.y,
+            deviation: s.blur,
+            color: s.color.clone(),
+        }),
+        _ => Err(format!("drop-shadow({args}): it takes one shadow")),
+    }
+}
+
+/// `filter`: `drop-shadow()`s, or `none`.
+pub(crate) fn filter(text: &str) -> Result<Vec<DropShadow>, String> {
+    let text = text.trim();
+    // Tailwind's `drop-shadow-none` leaves the list empty.
+    if text.is_empty() || text.eq_ignore_ascii_case("none") {
+        return Ok(Vec::new());
+    }
+    let mut list = Vec::new();
+    for word in words(text) {
+        match function(word) {
+            Some((name, args)) if name == "drop-shadow" => list.push(drop_shadow(args)?),
+            _ => {
+                return Err(format!(
+                    "filter \"{word}\" (Typeset has only drop-shadow())"
+                ));
+            }
+        }
+    }
+    Ok(visible_drop_shadows(list))
+}
+
+pub(crate) fn visible_drop_shadows(mut list: Vec<DropShadow>) -> Vec<DropShadow> {
+    list.retain(|s| visible(&s.color));
+    list
+}
+
+/// The most layers a mask has: Tailwind's classes make six.
+const MAX_MASKS: usize = 16;
+
+/// `mask-image`.
+pub(crate) fn mask_image(text: &str) -> Result<Vec<MaskImage>, String> {
+    if text.trim().eq_ignore_ascii_case("none") {
+        return Ok(Vec::new());
+    }
+    let parts = commas(text);
+    if parts.is_empty() || parts.len() > MAX_MASKS {
+        return Err(format!("mask-image takes 1 to {MAX_MASKS} layers"));
+    }
+    parts
+        .into_iter()
+        .map(|part| match function(part) {
+            Some((name, key)) if name == "url" => {
+                let key = key.trim();
+                let key = ['"', '\'']
+                    .iter()
+                    .find_map(|q| key.strip_prefix(*q)?.strip_suffix(*q))
+                    .unwrap_or(key);
+                if key.is_empty() {
+                    return Err("mask-image url() names no image".to_owned());
+                }
+                Ok(MaskImage::Url(key.to_owned()))
+            }
+            _ => match background_image(part) {
+                Ok(BackgroundImage::Linear(g)) => Ok(MaskImage::Linear(g)),
+                Ok(BackgroundImage::Radial(g)) => Ok(MaskImage::Radial(g)),
+                Ok(BackgroundImage::None) => {
+                    Err("mask-image: `none` stands alone, not in a list".to_owned())
+                }
+                Err(e) => Err(e.replacen("background-image", "mask-image", 1)),
+            },
+        })
+        .collect()
+}
+
+/// `mask-size`.
+pub(crate) fn mask_size(text: &str) -> Result<MaskSize, String> {
+    let one = |word: &str| -> Result<LengthAuto, String> {
+        if word == "auto" {
+            Ok(LengthAuto::Auto)
+        } else {
+            non_negative(word).map(LengthAuto::Length)
+        }
+    };
+    match words(text).as_slice() {
+        ["cover"] => Ok(MaskSize::Cover),
+        ["contain"] => Ok(MaskSize::Contain),
+        [w] => Ok(MaskSize::Lengths(one(w)?, LengthAuto::Auto)),
+        [w, h] => Ok(MaskSize::Lengths(one(w)?, one(h)?)),
+        _ => Err(format!("mask-size \"{}\"", text.trim())),
+    }
+}
+
+/// `mask-repeat`.
+pub(crate) fn mask_repeat(text: &str) -> Result<MaskRepeat, String> {
+    let one = |word: &str| match word {
+        "repeat" => Ok(true),
+        "no-repeat" => Ok(false),
+        _ => Err(format!(
+            "mask-repeat \"{word}\" (Typeset has repeat and no-repeat)"
+        )),
+    };
+    let (x, y) = match words(text).as_slice() {
+        ["repeat-x"] => (true, false),
+        ["repeat-y"] => (false, true),
+        [both] => (one(both)?, one(both)?),
+        [x, y] => (one(x)?, one(y)?),
+        _ => return Err(format!("mask-repeat \"{}\"", text.trim())),
+    };
+    Ok(MaskRepeat { x, y })
 }
 
 /// A font family list, names unquoted.
@@ -1979,6 +2248,33 @@ pub(crate) const OVERFLOW_WRAP: &[(&str, OverflowWrap)] = &[
     ("break-word", OverflowWrap::BreakWord),
     ("anywhere", OverflowWrap::BreakWord),
 ];
+pub(crate) const ISOLATION: &[(&str, Isolation)] =
+    &[("auto", Isolation::Auto), ("isolate", Isolation::Isolate)];
+
+pub(crate) const MASK_COMPOSITE: &[(&str, MaskComposite)] = &[
+    ("add", MaskComposite::Add),
+    ("intersect", MaskComposite::Intersect),
+];
+
+pub(crate) const MASK_MODE: &[(&str, MaskMode)] = &[
+    ("match-source", MaskMode::MatchSource),
+    ("alpha", MaskMode::Alpha),
+    ("luminance", MaskMode::Luminance),
+];
+
+pub(crate) const MASK_ORIGIN: &[(&str, MaskBox)] = &[
+    ("border-box", MaskBox::Border),
+    ("padding-box", MaskBox::Padding),
+    ("content-box", MaskBox::Content),
+];
+
+pub(crate) const MASK_CLIP: &[(&str, MaskBox)] = &[
+    ("border-box", MaskBox::Border),
+    ("padding-box", MaskBox::Padding),
+    ("content-box", MaskBox::Content),
+    ("no-clip", MaskBox::NoClip),
+];
+
 pub(crate) const BLEND_MODE: &[(&str, BlendMode)] = &[
     ("normal", BlendMode::Normal),
     ("multiply", BlendMode::Multiply),
@@ -2024,6 +2320,59 @@ pub(crate) const BREAK_INSIDE: &[(&str, BreakInside)] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cast_shadows() {
+        let list = filter("drop-shadow(1px 2px 3px red) drop-shadow(0 0 #0000)").unwrap();
+        assert_eq!(list.len(), 1, "a transparent one is dropped");
+        assert_eq!(list[0].deviation, Length::Px(3.0));
+        assert!(filter("none").unwrap().is_empty());
+        for bad in [
+            "blur(2px)",
+            "drop-shadow(1px 1px red) blur(2px)",
+            "drop-shadow()",
+            "drop-shadow(1px 1px 1px 1px red)",
+            "drop-shadow(1px 1px red, 2px 2px red)",
+            "drop-shadow(inset 1px 1px red)",
+            "drop-shadow(1px 1px -1px red)",
+        ] {
+            assert!(filter(bad).is_err(), "{bad}");
+        }
+        assert_eq!(text_shadow("1px 1px red, 2px 2px 4px").unwrap().len(), 2);
+        assert!(text_shadow("1px 1px 1px 1px red").is_err());
+        assert!(text_shadow("inset 1px 1px red").is_err());
+    }
+
+    #[test]
+    fn mask_values() {
+        let list = mask_image("url('a b.png'), linear-gradient(#fff, #fff)").unwrap();
+        assert_eq!(list[0], MaskImage::Url("a b.png".into()));
+        assert!(!list[0].is_opaque() && list[1].is_opaque());
+        assert!(!mask_image("linear-gradient(#fff, #fff8)").unwrap()[0].is_opaque());
+        assert!(mask_image("none").unwrap().is_empty());
+        for bad in [
+            "",
+            "url()",
+            "none, url(a)",
+            "conic-gradient(red, blue)",
+            "a.png",
+        ] {
+            assert!(mask_image(bad).is_err(), "{bad}");
+        }
+        assert!(mask_image(&vec!["url(a)"; MAX_MASKS + 1].join(",")).is_err());
+        let (a, px) = (LengthAuto::Auto, |v| LengthAuto::Length(Length::Px(v)));
+        assert_eq!(mask_size("cover").unwrap(), MaskSize::Cover);
+        assert_eq!(mask_size("4px").unwrap(), MaskSize::Lengths(px(4.0), a));
+        assert_eq!(
+            mask_size("auto 4px").unwrap(),
+            MaskSize::Lengths(a, px(4.0))
+        );
+        assert!(mask_size("-4px").is_err() && mask_size("1px 1px 1px").is_err());
+        let r = |x, y| MaskRepeat { x, y };
+        assert_eq!(mask_repeat("repeat-x").unwrap(), r(true, false));
+        assert_eq!(mask_repeat("no-repeat repeat").unwrap(), r(false, true));
+        assert!(mask_repeat("round").is_err() && mask_repeat("space repeat").is_err());
+    }
 
     #[test]
     fn box_shadows() {

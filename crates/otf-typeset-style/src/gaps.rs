@@ -38,11 +38,9 @@ const fn property(patterns: &'static [&'static str], hint: &'static str) -> Gap 
 
 const FLOATS: &str = "Floats are not supported: lay things side by side with `flex` \
                       (`flex justify-between`, or `ml-auto` on the item to push it right).";
-const SHADOWS: &str = "Only boxes have shadows: use `shadow-*`, or the `boxShadow` style property, \
-                       on the box.";
 const SHADOW_INHERIT: &str = "Name the colour on this element, such as `shadow-sky-500/50` or \
                               `ring-sky-500`.";
-const FILTERS: &str = "Filters are not supported: use the colour you want directly.";
+const FILTERS: &str = "The only filter is `drop-shadow-*`: use the colour you want directly.";
 const STATIC: &str = "Pages are static: remove it.";
 const NO_EFFECT: &str = "It has no effect on a page: remove it.";
 const PLACEMENT: &str = "Grid items fill the cells in source order: put the children in the order \
@@ -55,7 +53,11 @@ const LISTS: &str = "Markers hang outside the item: use `list-disc`, `list-decim
 const LIST_STYLES: &str = "Markers hang outside the item (`outside`, with `paddingLeft` on the list \
                            for room) and are text or drawn shapes: use `listStyleType`.";
 const TRANSFORMS_3D: &str = "Transforms are 2D: `rotate-*`, `scale-*` and `translate-*`.";
-const BLENDING: &str = "Only normal blending, until 2D-Engine has blend modes.";
+const BLENDING: &str = "Not one of CSS's sixteen shared blend modes: use `screen` or `lighten`.";
+const MASKS: &str = "Masks combine with `mask-intersect` or `mask-add`, repeat whole \
+                     (`mask-repeat`, `mask-no-repeat`) and are linear, radial or images.";
+const MASK_INHERIT: &str = "Only the mask's opacity counts: use `black`, `transparent` or an \
+                            opacity such as `black/50`.";
 const BACKGROUND_IMAGES: &str = "Background images are not supported: put an `img` behind the \
                                  content (`absolute inset-0 h-full w-full object-cover`).";
 
@@ -63,7 +65,6 @@ const BACKGROUND_IMAGES: &str = "Background images are not supported: put an `im
 pub const GAPS: &[Gap] = &[
     // Classes.
     class(&["float-*", "clear-*"], FLOATS),
-    class(&["drop-shadow", "drop-shadow-*", "text-shadow-*"], SHADOWS),
     class(
         &[
             "shadow-inherit",
@@ -71,8 +72,53 @@ pub const GAPS: &[Gap] = &[
             "ring-inherit",
             "inset-ring-inherit",
             "ring-offset-inherit",
+            "text-shadow-inherit",
+            "drop-shadow-inherit",
         ],
         SHADOW_INHERIT,
+    ),
+    class(
+        &["mix-blend-plus-lighter", "mix-blend-plus-darker"],
+        BLENDING,
+    ),
+    class(
+        &[
+            "mask-t-from-inherit",
+            "mask-t-to-inherit",
+            "mask-r-from-inherit",
+            "mask-r-to-inherit",
+            "mask-b-from-inherit",
+            "mask-b-to-inherit",
+            "mask-l-from-inherit",
+            "mask-l-to-inherit",
+            "mask-x-from-inherit",
+            "mask-x-to-inherit",
+            "mask-y-from-inherit",
+            "mask-y-to-inherit",
+            "mask-linear-from-inherit",
+            "mask-linear-to-inherit",
+            "mask-radial-from-inherit",
+            "mask-radial-to-inherit",
+        ],
+        MASK_INHERIT,
+    ),
+    class(
+        &[
+            "mask-conic*",
+            "-mask-conic*",
+            "mask-subtract",
+            "mask-exclude",
+            "mask-repeat-round",
+            "mask-repeat-space",
+            "mask-type-*",
+            "mask-clip-fill",
+            "mask-clip-stroke",
+            "mask-clip-view",
+            "mask-origin-fill",
+            "mask-origin-stroke",
+            "mask-origin-view",
+        ],
+        MASKS,
     ),
     class(
         &[
@@ -277,7 +323,6 @@ pub const GAPS: &[Gap] = &[
         ],
         "Not needed: `rotate-*`, `scale-*` and `translate-*` apply on their own. Remove it.",
     ),
-    class(&["bg-blend-*"], BLENDING),
     class(
         &["*-dvh", "*-svh", "*-lvh", "*-dvw", "*-svw", "*-lvw"],
         "Use `h-screen` or `w-screen` (the page's height or width), or `h-full`.",
@@ -329,10 +374,6 @@ pub const GAPS: &[Gap] = &[
     class(
         &["content-none", "content-[*"],
         "Pseudo-elements are not drawn: add a real element to the tree.",
-    ),
-    class(
-        &["isolate", "isolation-auto"],
-        "Not needed: positioned boxes with `z-*` already make their own stacking context.",
     ),
     class(
         &[
@@ -460,10 +501,13 @@ pub const GAPS: &[Gap] = &[
     ),
     // `style` properties, by CSS name.
     property(&["float", "clear"], FLOATS),
-    property(&["text-shadow"], SHADOWS),
     property(
         &["filter", "backdrop-filter", "-webkit-backdrop-filter"],
         FILTERS,
+    ),
+    property(
+        &["mask", "mask-type", "mask-border*"],
+        "Use `maskImage`, with `maskSize`, `maskPosition`, `maskRepeat` and the other longhands.",
     ),
     property(&["transition*", "animation*"], STATIC),
     property(
@@ -515,7 +559,6 @@ pub const GAPS: &[Gap] = &[
         &["text-underline-offset"],
         "Not supported yet: the underline sits where the font puts it.",
     ),
-    property(&["background-blend-mode"], BLENDING),
     property(
         &["perspective*", "transform-style", "backface-visibility"],
         TRANSFORMS_3D,
@@ -523,10 +566,6 @@ pub const GAPS: &[Gap] = &[
     property(
         &["transform-origin"],
         "Not supported yet: transforms turn and scale about the box's centre.",
-    ),
-    property(
-        &["isolation"],
-        "Not needed: positioned boxes with `zIndex` already make their own stacking context.",
     ),
     property(
         &["font-variant-numeric", "font-feature-settings"],
@@ -548,7 +587,14 @@ pub const GAPS: &[Gap] = &[
         "Pseudo-elements are not drawn: add a real element to the tree.",
     ),
     // Found only when rendering.
-    layout(&["mix-blend-*", "mix-blend-mode"], BLENDING),
+    layout(
+        &["mask-* on inline text"],
+        "Put the mask on a block or an `inline-block`.",
+    ),
+    layout(
+        &["absolute box in a grouped inline element"],
+        "Make the element an `inline-block`, or move the absolute box out of it.",
+    ),
     layout(
         &["align-top", "align-bottom"],
         "Not supported yet on inline boxes: use `align-middle`, or `flex items-start` / \

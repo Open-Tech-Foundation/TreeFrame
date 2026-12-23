@@ -22,8 +22,8 @@ fn tree(json: &str) -> Tree {
 /// A template with one of each kind of mistake, spread through the tree.
 const MISTAKES: &str = r##"{"type": "div", "id": "invoice", "className": "float-right p-4 container", "children": [
     {"type": "header", "className": "flex hover:bg-sky-100", "children": [
-        {"type": "h1", "className": "text-2xl text-shadow-md", "children": [{"type": "#text", "text": "Invoice"}]},
-        {"type": "p", "style": {"textShadow": "0 1px 2px black", "color": "teal"}}
+        {"type": "h1", "className": "text-2xl blur-md", "children": [{"type": "#text", "text": "Invoice"}]},
+        {"type": "p", "style": {"backdropFilter": "blur(2px)", "color": "teal"}}
     ]},
     {"type": "div", "className": "grid grid-cols-3", "children": [
         {"type": "div", "className": "col-start-2 bg-sky-500"},
@@ -60,8 +60,8 @@ fn a_tree_with_several_mistakes_reports_all_of_them_in_document_order() {
             (U, "div#invoice", "float-right", true),
             (U, "div#invoice", "container", true),
             (U, "div#invoice > header[1]", "hover:bg-sky-100", true),
-            (U, "div#invoice > header[1] > h1[1]", "text-shadow-md", true),
-            (U, "div#invoice > header[1] > p[1]", "textShadow", true),
+            (U, "div#invoice > header[1] > h1[1]", "blur-md", true),
+            (U, "div#invoice > header[1] > p[1]", "backdropFilter", true),
             (U, "div#invoice > div[1] > div[1]", "col-start-2", true),
             (U, "div#invoice > div[1] > div[2]", "focus:text-white", true),
             // A bad value: no alternative to suggest.
@@ -84,8 +84,8 @@ fn a_tree_with_several_mistakes_reports_all_of_them_in_document_order() {
             .unwrap()
     };
     assert!(hint("float-right").contains("`flex`"));
-    assert!(hint("text-shadow-md").contains("Only boxes"));
-    assert!(hint("textShadow").contains("Only boxes"));
+    assert!(hint("blur-md").contains("only filter"));
+    assert!(hint("backdropFilter").contains("only filter"));
     assert!(hint("col-start-2").contains("source order"));
     assert!(hint("hover:bg-sky-100").contains("not interactive"));
     // Every render returns the first.
@@ -185,15 +185,15 @@ fn options_are_checked_first() {
 
 #[test]
 fn breakpoints_are_checked_whether_or_not_they_apply() {
-    let t = tree(r##"{"type": "div", "className": "2xl:text-shadow-md"}"##);
+    let t = tree(r##"{"type": "div", "className": "2xl:blur-md"}"##);
     let found = validate(
         &t,
         &resources(),
         PageOptions::new((10.0, 10.0)).base(Base::Tailwind),
     );
     assert_eq!(found.len(), 1);
-    assert_eq!(found[0].subject.as_deref(), Some("2xl:text-shadow-md"));
-    assert!(found[0].hint.as_deref().unwrap().contains("Only boxes"));
+    assert_eq!(found[0].subject.as_deref(), Some("2xl:blur-md"));
+    assert!(found[0].hint.as_deref().unwrap().contains("only filter"));
 }
 
 #[test]
@@ -406,9 +406,14 @@ fn layout_checks_are_validated() {
             "border-separate",
         ),
         (
-            r##"{"type": "div", "className": "mix-blend-multiply h-4 bg-red-500"}"##.into(),
-            "div",
-            "normal blending",
+            span(r#""className": "mask-t-from-50%","#),
+            "p > span[1]",
+            "inline-block",
+        ),
+        (
+            r##"{"type": "p", "children": [{"type": "span", "className": "opacity-50", "children": [{"type": "div", "className": "absolute h-4 w-4"}]}]}"##.into(),
+            "p > span[1] > div[1]",
+            "inline-block",
         ),
     ];
     for (json, path, in_hint) in &cases {
@@ -509,16 +514,12 @@ fn only_layout_results_are_render_only() {
 #[test]
 fn dark_classes_are_validated_in_every_scheme() {
     let r = resources();
-    let t = tree(r#"{"type":"div","className":"dark:text-shadow-md dark:hover:p-2 dark:p-4"}"#);
+    let t = tree(r#"{"type":"div","className":"dark:blur-md dark:hover:p-2 dark:p-4"}"#);
     for scheme in [ColorScheme::Light, ColorScheme::Dark] {
         let options = PageOptions::new(PageSize::A4).color_scheme(scheme);
         let found = validate(&t, &r, options);
         let subjects: Vec<_> = found.iter().filter_map(|d| d.subject.as_deref()).collect();
-        assert_eq!(
-            subjects,
-            ["dark:text-shadow-md", "dark:hover:p-2"],
-            "{scheme:?}"
-        );
+        assert_eq!(subjects, ["dark:blur-md", "dark:hover:p-2"], "{scheme:?}");
         assert!(found.iter().all(|d| d.hint.is_some()), "{found:?}");
     }
 }
@@ -542,7 +543,7 @@ fn validate_and_render_agree_on_shadows() {
         ("", style("0 0 5px red blue"), "ERR_TYPESET_INVALID"),
         (
             "",
-            r##""textShadow":"0 0 2px red""##.into(),
+            r##""backdropFilter":"blur(2px)""##.into(),
             "ERR_TYPESET_UNSUPPORTED",
         ),
         ("shadow-huge", String::new(), "ERR_TYPESET_UNSUPPORTED"),
@@ -551,7 +552,7 @@ fn validate_and_render_agree_on_shadows() {
         ("ring-[1em]", String::new(), "ERR_TYPESET_UNSUPPORTED"),
         ("ring-2/50", String::new(), "ERR_TYPESET_UNSUPPORTED"),
         ("inset-shadow", String::new(), "ERR_TYPESET_UNSUPPORTED"),
-        ("drop-shadow-md", String::new(), "ERR_TYPESET_UNSUPPORTED"),
+        ("drop-shadow-huge", String::new(), "ERR_TYPESET_UNSUPPORTED"),
     ];
     for (class, style, code) in &bad {
         let t = shadowed(class, style);

@@ -8,6 +8,12 @@
 //! `z-index` 0 or `auto` in document order, then those with positive
 //! `z-index`, lowest first. Positioned boxes paint with their stacking
 //! context, not their parent, under the clips of the boxes around them.
+//!
+//! `mix-blend-mode`, `isolation`, `filter` and `mask-image` make stacking
+//! contexts too. A context is an isolated group, so a blend inside stops at
+//! it; it gets a layer of its own when something in it blends. An inline
+//! element with an effect is a group of its paragraph's text and paints as
+//! a context without a `z-index` does.
 
 use std::collections::HashMap;
 
@@ -17,17 +23,18 @@ use otf_2d_engine_geom::{
     Affine, Path, PathBuilder, PathEl, Point, Rect as GeomRect, RectRadii, Vec2,
 };
 use otf_2d_engine_scene::{
-    BoxShadow, Cap, ColorStop, Dash, EncodeError, Extend, FillRule, FontIdentity, FontRef, Glyph,
-    GlyphOptions, ImageRef, Join, Paint, PaintColor, Sampling, Scene, SceneBuilder, SceneUnit,
-    StrokeStyle,
+    BoxShadow, Cap, ColorStop, Dash, DropShadow, EncodeError, Extend, FillRule, FontIdentity,
+    FontRef, Glyph, GlyphOptions, ImageRef, Join, LayerOptions, MaskKind, Paint, PaintColor,
+    Sampling, Scene, SceneBuilder, SceneUnit, StrokeStyle, Tiling,
 };
 use otf_fonts::FaceId;
 use otf_typeset_layout::{Content, Face, Fragment, InlineBox, Rect, Sides, TableBorder, Text};
 use otf_typeset_style::{
     BackgroundImage, BlendMode as CssBlend, BorderStyle, BoxDecorationBreak, Color, ComputedStyle,
     DecorationStyle, DecorationThickness, Display, GradientDirection, GradientStop, Interpolation,
-    Length, LinearGradient, Overflow, PositionAxis, RadialExtent, RadialGradient, RadialShape,
-    RadialSize, Radius, ZIndex, svg_paint,
+    Isolation, Length, LengthAuto, LinearGradient, MaskBox, MaskComposite, MaskImage, MaskMode,
+    MaskSize, Overflow, PositionAxis, RadialExtent, RadialGradient, RadialShape, RadialSize,
+    Radius, ZIndex, svg_paint,
 };
 use otf_typeset_tree::{Error, LineCap, LineJoin, Paint as TreePaint, Shape, ShapeKind, Vector};
 
@@ -49,18 +56,28 @@ pub(crate) struct Registry {
 
 struct Painter<'p, 's> {
     styles: &'p [ComputedStyle],
-    sizes: &'p HashMap<usize, (f32, f32)>,
+    sizes: &'p ImageSizes,
     sb: SceneBuilder<'s>,
     reg: &'p mut Registry,
     /// The font handles this scene has recorded.
     declared: std::collections::HashSet<u32>,
 }
 
+/// What painting needs of the images: decoded elsewhere.
+#[derive(Default)]
+pub(crate) struct ImageSizes {
+    /// Each image's size in pixels: `img` elements by their index in
+    /// document order, mask images by the numbers after those.
+    pub sizes: HashMap<usize, (f32, f32)>,
+    /// The number of each image a mask names, by key.
+    pub masks: HashMap<String, usize>,
+}
+
 /// Paints the page box `root` into a new scene, its handles from `reg`.
 pub(crate) fn paint_root(
     styles: &[ComputedStyle],
     root: &Fragment,
-    sizes: &HashMap<usize, (f32, f32)>,
+    sizes: &ImageSizes,
     reg: &mut Registry,
 ) -> Result<Scene, Error> {
     let mut scene = Scene::with_unit(SceneUnit::Pixel);
@@ -77,7 +94,7 @@ pub(crate) fn paint_root(
             .sb
             .set_blend_space(BlendSpace::Srgb)
             .map_err(encode)?;
-        painter.context(root, Affine::IDENTITY, 0.0, 0.0)?;
+        painter.context(root, Affine::IDENTITY, 0.0, 0.0, BlendMode::SrcOver)?;
         painter.sb.finish().map_err(encode)?;
     }
     Ok(scene)
@@ -226,7 +243,77 @@ struct Layer<'f> {
     z: i32,
     /// It is a stacking context itself.
     context: bool,
+    /// It is this group of `frag`'s text rather than `frag`.
+    group: Option<usize>,
+    /// How it mixes with its context.
+    blend: BlendMode,
 }
+
+fn blend_mode(mode: CssBlend) -> BlendMode {
+    match mode {
+        CssBlend::Normal => BlendMode::SrcOver,
+        CssBlend::Multiply => BlendMode::Multiply,
+        CssBlend::Screen => BlendMode::Screen,
+        CssBlend::Overlay => BlendMode::Overlay,
+        CssBlend::Darken => BlendMode::Darken,
+        CssBlend::Lighten => BlendMode::Lighten,
+        CssBlend::ColorDodge => BlendMode::ColorDodge,
+        CssBlend::ColorBurn => BlendMode::ColorBurn,
+        CssBlend::HardLight => BlendMode::HardLight,
+        CssBlend::SoftLight => BlendMode::SoftLight,
+        CssBlend::Difference => BlendMode::Difference,
+        CssBlend::Exclusion => BlendMode::Exclusion,
+        CssBlend::Hue => BlendMode::Hue,
+        CssBlend::Saturation => BlendMode::Saturation,
+        CssBlend::Color => BlendMode::Color,
+        CssBlend::Luminosity => BlendMode::Luminosity,
+    }
+}
+
+/// The box a mask lies on, for its geometry.
+struct MaskArea {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    r: [f32; 4],
+    border: Sides,
+    padding: Sides,
+}
+
+impl MaskArea {
+    /// One of the element's boxes and its corners.
+    fn part(&self, part: MaskBox) -> (Rect, [f32; 4]) {
+        let d = match part {
+            MaskBox::Border => Sides::default(),
+            MaskBox::Padding => self.border,
+            MaskBox::Content => add(&self.border, &self.padding),
+            MaskBox::NoClip => {
+                return (
+                    Rect::new(
+                        self.x - FAR,
+                        self.y - FAR,
+                        self.w + 2.0 * FAR,
+                        self.h + 2.0 * FAR,
+                    ),
+                    [0.0; 4],
+                );
+            }
+        };
+        (
+            Rect::new(
+                self.x + d.left,
+                self.y + d.top,
+                (self.w - d.left - d.right).max(0.0),
+                (self.h - d.top - d.bottom).max(0.0),
+            ),
+            inset_radii(self.r, &d),
+        )
+    }
+}
+
+/// Past anything a page shows of an element, for `mask-clip: no-clip`.
+const FAR: f32 = 16_384.0;
 
 /// Whether a box has a transform (and so is a stacking context).
 fn transformed(style: &ComputedStyle) -> bool {
@@ -357,7 +444,10 @@ impl Painter<'_, '_> {
         let context = z.is_some()
             || style.opacity < 1.0
             || transformed(style)
-            || style.mix_blend_mode != CssBlend::Normal;
+            || style.mix_blend_mode != CssBlend::Normal
+            || style.isolation == Isolation::Isolate
+            || !style.filter.is_empty()
+            || !style.mask_image.is_empty();
         (context, z.unwrap_or(0))
     }
 
@@ -380,19 +470,20 @@ impl Painter<'_, '_> {
 
     /// Paints a stacking context whose parent's border box is at (`px0`,
     /// `py0`) in the space `outer` maps to the page.
-    fn context(&mut self, frag: &Fragment, outer: Affine, px0: f32, py0: f32) -> Result<(), Error> {
+    /// `blend` is how it mixes with what is around it.
+    fn context(
+        &mut self,
+        frag: &Fragment,
+        outer: Affine,
+        px0: f32,
+        py0: f32,
+        blend: BlendMode,
+    ) -> Result<(), Error> {
         let style = self.style(frag.style).clone();
         let (x, y) = (px0 + frag.rect.x, py0 + frag.rect.y);
         let (w, h) = (frag.rect.width, frag.rect.height);
         if style.opacity <= 0.0 {
             return Ok(());
-        }
-        if style.mix_blend_mode != CssBlend::Normal {
-            return Err(Error::unsupported(
-                "mix-blend-mode other than normal (2D-Engine composites source-over only)",
-            )
-            .with_subject("mix-blend-mode")
-            .with_hint(otf_typeset_style::gaps::layout_hint("mix-blend-mode")));
         }
         // Transforms, about the box's centre (`origin-center`).
         let inner = if transformed(&style) {
@@ -412,39 +503,349 @@ impl Painter<'_, '_> {
         } else {
             outer
         };
-        let layered = style.opacity < 1.0;
-        if layered {
+        let mut layers = Vec::new();
+        self.collect(frag, inner, x, y, &mut Vec::new(), &mut layers);
+        // Stable: equal z-index keeps document order.
+        layers.sort_by_key(|l| l.z);
+        let blends = layers.iter().any(|l| l.blend != BlendMode::SrcOver);
+        let (r, b) = sliced(frag, &style, w, h);
+        let area = MaskArea {
+            x,
+            y,
+            w,
+            h,
+            r,
+            border: b,
+            padding: frag.padding,
+        };
+        let masks = self.masks(&style, &area);
+        let layered = style.opacity < 1.0 || blend != BlendMode::SrcOver || blends;
+        if layered || !masks.is_empty() {
+            let options = LayerOptions {
+                blend,
+                alpha: style.opacity,
+                isolated: blends,
+                ..LayerOptions::default()
+            };
             self.sb
-                .push_layer(BlendMode::SrcOver, style.opacity, Affine::IDENTITY, None)
+                .push_layer_with(&options, Affine::IDENTITY, None)
                 .map_err(encode)?;
         }
-        let (r, b) = sliced(frag, &style, w, h);
+        for _ in masks.iter().skip(1) {
+            self.sb
+                .push_layer(BlendMode::SrcOver, 1.0, Affine::IDENTITY, None)
+                .map_err(encode)?;
+        }
+        let filters = self.push_filters(&style, inner)?;
         self.background(&style, x, y, w, h, r, frag, inner)?;
         self.borders(&style, x, y, w, h, r, &b, inner)?;
-        let clip = self.clip_of(frag, x, y);
+        let mut clip = self.clip_of(frag, x, y);
+        // SVG isolates a clipped group, so when something inside blends
+        // each part takes the clip itself.
+        let own_clip = if blends { clip.take() } else { None };
+        if let Some(clip) = &own_clip {
+            for layer in &mut layers {
+                layer.clips.insert(0, clip.clone());
+            }
+        }
         if let Some(clip) = &clip {
             self.sb
                 .push_layer(BlendMode::SrcOver, 1.0, inner, Some(clip))
                 .map_err(encode)?;
         }
-        let mut layers = Vec::new();
-        self.collect(frag, inner, x, y, &mut Vec::new(), &mut layers);
-        // Stable: equal z-index keeps document order.
-        layers.sort_by_key(|l| l.z);
         for layer in layers.iter().filter(|l| l.z < 0) {
             self.layer(layer)?;
         }
+        if let Some(clip) = &own_clip {
+            self.sb
+                .push_layer(BlendMode::SrcOver, 1.0, inner, Some(clip))
+                .map_err(encode)?;
+        }
         self.content(frag, &style, x, y, r, inner)?;
+        if own_clip.is_some() {
+            self.sb.pop_layer().map_err(encode)?;
+        }
         for layer in layers.iter().filter(|l| l.z >= 0) {
             self.layer(layer)?;
         }
         if clip.is_some() {
             self.sb.pop_layer().map_err(encode)?;
         }
-        if layered {
+        for _ in 0..filters {
+            self.sb.pop_layer().map_err(encode)?;
+        }
+        for mask in masks.iter().rev() {
+            self.mask(mask, &style, &area, inner)?;
+            self.sb.pop_layer().map_err(encode)?;
+        }
+        if layered && masks.is_empty() {
             self.sb.pop_layer().map_err(encode)?;
         }
         Ok(())
+    }
+
+    /// Opens a layer for each `drop-shadow()`: a later one in the list is
+    /// cast by the earlier ones too, so it is outside them. Gives how many.
+    fn push_filters(&mut self, style: &ComputedStyle, place: Affine) -> Result<usize, Error> {
+        let mut pushed = 0;
+        for shadow in style.filter.iter().rev() {
+            let Some(color) = ink(&shadow.color, &style.color).filter(|c| c.a > 0.0) else {
+                continue;
+            };
+            let [dx, dy, sigma] =
+                [shadow.x, shadow.y, shadow.deviation].map(|v| f64::from(px(v, 0.0)));
+            let shadow = DropShadow {
+                offset: Vec2::new(dx, dy),
+                sigma: sigma.max(0.0),
+                color: PaintColor::from(color),
+            };
+            self.sb
+                .push_layer_with_shadows(&LayerOptions::default(), &[shadow], place, None)
+                .map_err(encode)?;
+            pushed += 1;
+        }
+        Ok(pushed)
+    }
+
+    /// The soft masks a style needs, each with the mask layers it draws:
+    /// under `intersect` one apiece, less those that hide nothing.
+    fn masks(&self, style: &ComputedStyle, area: &MaskArea) -> Vec<Vec<usize>> {
+        let count = style.mask_image.len();
+        if count == 0 {
+            return Vec::new();
+        }
+        if style.mask_composite == MaskComposite::Add {
+            return vec![(0..count).collect()];
+        }
+        // A layer as large as its box hides nothing when opaque, if that
+        // box is all the mask lets show or the image repeats over it.
+        let fills = matches!(
+            style.mask_size,
+            MaskSize::Cover
+                | MaskSize::Contain
+                | MaskSize::Lengths(LengthAuto::Auto, LengthAuto::Auto)
+        );
+        let (origin, _) = area.part(style.mask_origin);
+        let (clip, _) = area.part(style.mask_clip);
+        let covers = style.mask_mode != MaskMode::Luminance
+            && ((style.mask_repeat.x && style.mask_repeat.y) || (fills && origin == clip));
+        let mut out: Vec<Vec<usize>> = style
+            .mask_image
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| !(covers && m.is_opaque()))
+            .map(|(i, _)| vec![i])
+            .collect();
+        if out.is_empty() {
+            // The mask still ends at its clip.
+            out.push(vec![0]);
+        }
+        out
+    }
+
+    /// Draws one soft mask, closing the content it masks.
+    fn mask(
+        &mut self,
+        layers: &[usize],
+        style: &ComputedStyle,
+        area: &MaskArea,
+        outer: Affine,
+    ) -> Result<(), Error> {
+        let luminance = style.mask_mode == MaskMode::Luminance;
+        let single = layers.len() == 1;
+        let kind = if luminance && single {
+            MaskKind::Luminosity
+        } else {
+            MaskKind::Alpha
+        };
+        self.sb.push_mask(kind).map_err(encode)?;
+        // The last layer of the list is at the bottom.
+        for i in layers.iter().rev() {
+            let Some(image) = style.mask_image.get(*i) else {
+                continue;
+            };
+            if luminance && !single {
+                // Each layer's own light, as alpha: black over its shape.
+                let (clip, r) = area.part(style.mask_clip);
+                let shape = rounded(clip.x, clip.y, clip.width, clip.height, r);
+                self.sb
+                    .push_layer(BlendMode::SrcOver, 1.0, Affine::IDENTITY, None)
+                    .map_err(encode)?;
+                self.sb
+                    .fill(FillRule::NonZero, outer, &solid(EngineColor::BLACK), &shape)
+                    .map_err(encode)?;
+                self.sb.push_mask(MaskKind::Luminosity).map_err(encode)?;
+                self.mask_layer(image, style, area, outer)?;
+                self.sb.pop_layer().map_err(encode)?;
+                self.sb.pop_layer().map_err(encode)?;
+            } else {
+                self.mask_layer(image, style, area, outer)?;
+            }
+        }
+        self.sb.pop_layer().map_err(encode)
+    }
+
+    /// Draws one mask layer: its image, sized, placed and repeated within
+    /// the mask's clip (CSS Masking 1 §7, as CSS Backgrounds 3 §3).
+    fn mask_layer(
+        &mut self,
+        image: &MaskImage,
+        style: &ComputedStyle,
+        area: &MaskArea,
+        outer: Affine,
+    ) -> Result<(), Error> {
+        let (origin, _) = area.part(style.mask_origin);
+        let (clip, r) = area.part(style.mask_clip);
+        let node = match image {
+            MaskImage::Url(key) => match self.sizes.masks.get(key) {
+                Some(node) => Some(*node),
+                None => return Err(Error::invalid(format!("image \"{key}\": not decoded"))),
+            },
+            _ => None,
+        };
+        // An image has a size and proportions, a gradient neither.
+        let natural = node.map(|n| self.intrinsic(n));
+        let (ow, oh) = (origin.width, origin.height);
+        let (tw, th) = match (style.mask_size, natural) {
+            (MaskSize::Cover | MaskSize::Contain, None) => (ow, oh),
+            (size @ (MaskSize::Cover | MaskSize::Contain), Some((nw, nh))) => {
+                let (sx, sy) = (ow / nw.max(1.0), oh / nh.max(1.0));
+                let s = if size == MaskSize::Cover {
+                    sx.max(sy)
+                } else {
+                    sx.min(sy)
+                };
+                (nw * s, nh * s)
+            }
+            (MaskSize::Lengths(w, h), natural) => {
+                let side = |v: LengthAuto, base: f32| match v {
+                    LengthAuto::Auto => None,
+                    LengthAuto::Length(l) => Some(px(l, base)),
+                };
+                match (side(w, ow), side(h, oh), natural) {
+                    (Some(w), Some(h), _) => (w, h),
+                    (None, None, None) => (ow, oh),
+                    (None, None, Some(size)) => size,
+                    (Some(w), None, None) => (w, oh),
+                    (None, Some(h), None) => (ow, h),
+                    (Some(w), None, Some((nw, nh))) => (w, w * nh / nw.max(1.0)),
+                    (None, Some(h), Some((nw, nh))) => (h * nw / nh.max(1.0), h),
+                }
+            }
+        };
+        if !(tw > 0.0 && th > 0.0 && clip.width > 0.0 && clip.height > 0.0) {
+            return Ok(());
+        }
+        let axis = |a: PositionAxis, room: f32| {
+            let offset = px(a.offset, room);
+            if a.from_end { room - offset } else { offset }
+        };
+        let tile = Rect::new(
+            origin.x + axis(style.mask_position.x, ow - tw),
+            origin.y + axis(style.mask_position.y, oh - th),
+            tw,
+            th,
+        );
+        // Where the tiles lie: all of the clip along an axis that repeats.
+        let spans = |repeat: bool, at: f32, size: f32, from: f32, room: f32| {
+            let whole = at <= from + 0.01 && at + size >= from + room - 0.01;
+            if repeat && !whole {
+                (from, room, true)
+            } else {
+                (at, size, false)
+            }
+        };
+        let (x, w, across) = spans(style.mask_repeat.x, tile.x, tw, clip.x, clip.width);
+        let (y, h, down) = spans(style.mask_repeat.y, tile.y, th, clip.y, clip.height);
+        let shape = rounded(clip.x, clip.y, clip.width, clip.height, r);
+        self.sb
+            .push_layer(BlendMode::SrcOver, 1.0, outer, Some(&shape))
+            .map_err(encode)?;
+        if across || down {
+            // The tile is drawn at the origin and moved into place: the SVG
+            // writer misplaces the content of one that lies elsewhere.
+            let rect = GeomRect::new(
+                0.0,
+                0.0,
+                f64::from(tw.max(MIN_TILE)),
+                f64::from(th.max(MIN_TILE)),
+            );
+            self.sb.push_pattern(&Tiling::new(rect)).map_err(encode)?;
+            self.mask_tile(image, node, Rect::new(0.0, 0.0, tw, th), Affine::IDENTITY)?;
+            let pattern = self.sb.pop_pattern().map_err(encode)?;
+            let moved = Affine::translate(Vec2::new(f64::from(tile.x), f64::from(tile.y)));
+            let paint = Paint::Pattern {
+                pattern,
+                transform: self.sb.intern_transform(moved).map_err(encode)?,
+                color: None,
+            };
+            let over = rounded(x, y, w, h, [0.0; 4]);
+            self.sb
+                .fill(FillRule::NonZero, outer, &paint, &over)
+                .map_err(encode)?;
+        } else {
+            self.mask_tile(image, node, tile, outer)?;
+        }
+        self.sb.pop_layer().map_err(encode)
+    }
+
+    /// One tile of a mask layer.
+    fn mask_tile(
+        &mut self,
+        image: &MaskImage,
+        node: Option<usize>,
+        tile: Rect,
+        outer: Affine,
+    ) -> Result<(), Error> {
+        let Rect {
+            x,
+            y,
+            width: w,
+            height: h,
+        } = tile;
+        if let Some(node) = node {
+            return self.image(
+                node,
+                Rect::new(0.0, 0.0, w, h),
+                Rect::new(0.0, 0.0, w, h),
+                x,
+                y,
+                [0.0; 4],
+                outer,
+            );
+        }
+        // Only the alpha counts, and stops have no `currentcolor` left.
+        let black = Color::black();
+        let drawn = match image {
+            MaskImage::Linear(g) => self
+                .gradient(g, &black, x, y, w, h)?
+                .map(|paint| (paint, Affine::IDENTITY)),
+            MaskImage::Radial(g) => self.radial(g, &black, x, y, w, h)?,
+            MaskImage::Url(_) => None,
+        };
+        match drawn {
+            Some(drawn) => self.fill_shaped(drawn, &rounded(x, y, w, h, [0.0; 4]), outer),
+            None => Ok(()),
+        }
+    }
+
+    /// Fills `area` with a gradient and the transform [`Self::radial`] gives
+    /// with it.
+    fn fill_shaped(
+        &mut self,
+        (paint, shape): (Paint, Affine),
+        area: &Path,
+        outer: Affine,
+    ) -> Result<(), Error> {
+        // An ellipse is a circle under `shape`; the area goes in with the
+        // inverse, so it lands where it was.
+        let area = match shape.inverse() {
+            Some(inverse) if shape != Affine::IDENTITY => area.transformed(inverse),
+            _ => area.clone(),
+        };
+        self.sb
+            .fill(FillRule::NonZero, shape.then(outer), &paint, &area)
+            .map_err(encode)
     }
 
     /// Finds the boxes inside `frag` that paint with its stacking context:
@@ -458,8 +859,28 @@ impl Painter<'_, '_> {
         clips: &mut Vec<Path>,
         out: &mut Vec<Layer<'f>>,
     ) {
+        if let Content::Text(text) = &frag.content {
+            for (i, group) in text.groups.iter().enumerate() {
+                if group.parent.is_none() {
+                    out.push(Layer {
+                        frag,
+                        outer,
+                        px: x,
+                        py: y,
+                        clips: clips.clone(),
+                        z: 0,
+                        context: true,
+                        group: Some(i),
+                        blend: blend_mode(self.style(group.style).mix_blend_mode),
+                    });
+                }
+            }
+        }
         let in_flex = self.style(frag.style).display == Display::Flex;
         for child in &frag.children {
+            if child.group.is_some() {
+                continue;
+            }
             let (context, z) = self.stacking(child, in_flex);
             if context || child.positioned {
                 out.push(Layer {
@@ -470,6 +891,12 @@ impl Painter<'_, '_> {
                     clips: clips.clone(),
                     z,
                     context,
+                    group: None,
+                    blend: if context {
+                        blend_mode(self.style(child.style).mix_blend_mode)
+                    } else {
+                        BlendMode::SrcOver
+                    },
                 });
                 if context {
                     continue;
@@ -491,13 +918,29 @@ impl Painter<'_, '_> {
     /// Paints a box that its stacking context collected, under the clips of
     /// the boxes between them.
     fn layer(&mut self, layer: &Layer<'_>) -> Result<(), Error> {
+        // A blend mixes with what is outside the clips: the outermost takes
+        // it, around the rest.
+        let mut blend = layer.blend;
         for clip in &layer.clips {
+            let mode = std::mem::replace(&mut blend, BlendMode::SrcOver);
             self.sb
-                .push_layer(BlendMode::SrcOver, 1.0, layer.outer, Some(clip))
+                .push_layer(mode, 1.0, layer.outer, Some(clip))
                 .map_err(encode)?;
         }
-        if layer.context {
-            self.context(layer.frag, layer.outer, layer.px, layer.py)?;
+        if let Some(group) = layer.group {
+            if let Content::Text(text) = &layer.frag.content {
+                self.group(
+                    text,
+                    &layer.frag.children,
+                    group,
+                    layer.px,
+                    layer.py,
+                    layer.outer,
+                    blend,
+                )?;
+            }
+        } else if layer.context {
+            self.context(layer.frag, layer.outer, layer.px, layer.py, blend)?;
         } else {
             self.plain(layer.frag, layer.outer, layer.px, layer.py)?;
         }
@@ -559,7 +1002,7 @@ impl Painter<'_, '_> {
         let in_flex = style.display == Display::Flex;
         for child in &frag.children {
             let (context, _) = self.stacking(child, in_flex);
-            if !context && !child.positioned {
+            if !context && !child.positioned && child.group.is_none() {
                 self.plain(child, outer, x, y)?;
             }
         }
@@ -567,9 +1010,56 @@ impl Painter<'_, '_> {
             self.table_borders(borders, x, y, outer)?;
         }
         if let Content::Text(text) = &frag.content {
-            self.text(text, x, y, outer)?;
+            self.text(text, None, x, y, outer)?;
         }
         Ok(())
+    }
+
+    /// Paints an inline element with an effect as one: its boxes, atomic
+    /// inlines and text on every line, then the groups inside it.
+    #[allow(clippy::too_many_arguments)]
+    fn group(
+        &mut self,
+        text: &Text,
+        children: &[Fragment],
+        group: usize,
+        x: f32,
+        y: f32,
+        outer: Affine,
+        blend: BlendMode,
+    ) -> Result<(), Error> {
+        let Some(own) = text.groups.get(group) else {
+            return Ok(());
+        };
+        let style = self.style(own.style).clone();
+        if style.opacity <= 0.0 {
+            return Ok(());
+        }
+        let options = LayerOptions {
+            blend,
+            alpha: style.opacity,
+            isolated: true,
+            ..LayerOptions::default()
+        };
+        self.sb
+            .push_layer_with(&options, Affine::IDENTITY, None)
+            .map_err(encode)?;
+        let filters = self.push_filters(&style, outer)?;
+        for child in children.iter().filter(|c| c.group == Some(group)) {
+            let blend = blend_mode(self.style(child.style).mix_blend_mode);
+            self.context(child, outer, x, y, blend)?;
+        }
+        self.text(text, Some(group), x, y, outer)?;
+        for (i, inner) in text.groups.iter().enumerate() {
+            if inner.parent == Some(group) {
+                let blend = blend_mode(self.style(inner.style).mix_blend_mode);
+                self.group(text, children, i, x, y, outer, blend)?;
+            }
+        }
+        for _ in 0..filters {
+            self.sb.pop_layer().map_err(encode)?;
+        }
+        self.sb.pop_layer().map_err(encode)
     }
 
     /// A collapsing table's lines, over its cells: solid, or two lines a
@@ -633,16 +1123,9 @@ impl Painter<'_, '_> {
             return Ok(());
         }
         let area = rounded(x, y, w, h, r);
-        if let Some(color) = ink(&style.background_color, &style.color)
-            && color.a > 0.0
-        {
-            self.sb
-                .fill(FillRule::NonZero, outer, &solid(color), &area)
-                .map_err(encode)?;
-        }
         // Positioned on the padding box, painted over the border box.
         let b = &frag.border;
-        self.background_image(
+        self.background_fill(
             style,
             x + b.left,
             y + b.top,
@@ -850,6 +1333,52 @@ impl Painter<'_, '_> {
         self.sb.pop_layer().map_err(encode)
     }
 
+    /// Fills `area` with `style`'s background colour, then its gradient,
+    /// laid over the gradient box at (`x`, `y`), `w` × `h`. A
+    /// `background-blend-mode` mixes the gradient with the colour alone.
+    #[allow(clippy::too_many_arguments)]
+    fn background_fill(
+        &mut self,
+        style: &ComputedStyle,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        area: &Path,
+        outer: Affine,
+    ) -> Result<(), Error> {
+        let color = ink(&style.background_color, &style.color).filter(|c| c.a > 0.0);
+        let blend = blend_mode(style.background_blend_mode);
+        let mixes = blend != BlendMode::SrcOver
+            && color.is_some()
+            && !matches!(style.background_image, BackgroundImage::None);
+        if mixes {
+            let isolated = LayerOptions {
+                isolated: true,
+                ..LayerOptions::default()
+            };
+            self.sb
+                .push_layer_with(&isolated, Affine::IDENTITY, None)
+                .map_err(encode)?;
+        }
+        if let Some(color) = color {
+            self.sb
+                .fill(FillRule::NonZero, outer, &solid(color), area)
+                .map_err(encode)?;
+        }
+        if mixes {
+            self.sb
+                .push_layer(blend, 1.0, Affine::IDENTITY, None)
+                .map_err(encode)?;
+        }
+        self.background_image(style, x, y, w, h, area, outer)?;
+        if mixes {
+            self.sb.pop_layer().map_err(encode)?;
+            self.sb.pop_layer().map_err(encode)?;
+        }
+        Ok(())
+    }
+
     /// Fills `area` with `style`'s gradient, laid over the gradient box at
     /// (`x`, `y`), `w` × `h`.
     #[allow(clippy::too_many_arguments)]
@@ -863,7 +1392,7 @@ impl Painter<'_, '_> {
         area: &Path,
         outer: Affine,
     ) -> Result<(), Error> {
-        let (paint, shape) = match &style.background_image {
+        let drawn = match &style.background_image {
             BackgroundImage::None => return Ok(()),
             BackgroundImage::Linear(g) => match self.gradient(g, &style.color, x, y, w, h)? {
                 Some(paint) => (paint, Affine::IDENTITY),
@@ -874,15 +1403,7 @@ impl Painter<'_, '_> {
                 None => return Ok(()),
             },
         };
-        // An ellipse is a circle under `shape`; the area goes in with the
-        // inverse, so it lands where it was.
-        let area = match shape.inverse() {
-            Some(inverse) if shape != Affine::IDENTITY => area.transformed(inverse),
-            _ => area.clone(),
-        };
-        self.sb
-            .fill(FillRule::NonZero, shape.then(outer), &paint, &area)
-            .map_err(encode)
+        self.fill_shaped(drawn, area, outer)
     }
 
     /// A `radial-gradient()` over the box at (`x`, `y`), `w` × `h` (CSS
@@ -1406,6 +1927,7 @@ impl Painter<'_, '_> {
         if dest.width <= 0.0 || dest.height <= 0.0 || clip.width <= 0.0 || clip.height <= 0.0 {
             return Ok(());
         }
+        // Decoded elsewhere, by the same number.
         let index = match self.reg.image_refs.get(&node) {
             Some(i) => *i,
             None => {
@@ -1450,7 +1972,7 @@ impl Painter<'_, '_> {
 
     /// An image's size in pixels.
     fn intrinsic(&self, node: usize) -> (f32, f32) {
-        self.sizes.get(&node).copied().unwrap_or((1.0, 1.0))
+        self.sizes.sizes.get(&node).copied().unwrap_or((1.0, 1.0))
     }
 
     fn font(&mut self, face: &Face) -> Result<FontRef, Error> {
@@ -1475,9 +1997,18 @@ impl Painter<'_, '_> {
         Ok(FontRef::new(i))
     }
 
-    fn text(&mut self, text: &Text, x: f32, y: f32, outer: Affine) -> Result<(), Error> {
+    /// The parts of a paragraph in `group` and in no group inside it: its
+    /// inline boxes, then its lines.
+    fn text(
+        &mut self,
+        text: &Text,
+        group: Option<usize>,
+        x: f32,
+        y: f32,
+        outer: Affine,
+    ) -> Result<(), Error> {
         let (ox, oy) = (x + text.x, y + text.y);
-        for b in &text.boxes {
+        for b in text.boxes.iter().filter(|b| b.group == group) {
             self.inline_box(b, ox, oy, &text.lines, outer)?;
         }
         // Only the lines on this page.
@@ -1492,7 +2023,9 @@ impl Painter<'_, '_> {
                     Some(i) => text.spans.get(i),
                     None => Some(&text.base),
                 };
-                let Some(span) = span else { continue };
+                let Some(span) = span.filter(|s| s.group == group) else {
+                    continue;
+                };
                 // Relative offsets of the inline boxes around it.
                 let place = Affine::translate(Vec2::new(
                     f64::from(ox + span.offset.0),
@@ -1532,6 +2065,42 @@ impl Painter<'_, '_> {
                     variations,
                     ..GlyphOptions::default()
                 };
+                let shadows = text_shadows(&style);
+                // The layer casts its shadows at its content's opacity;
+                // CSS casts text's as if it were opaque. Text that is not
+                // casts from an opaque copy off the page.
+                let copied = !shadows.is_empty() && color.a < 1.0;
+                if copied {
+                    let away = Vec2::new(-f64::from(FAR), 0.0);
+                    let moved: Vec<DropShadow> = shadows
+                        .iter()
+                        .map(|s| DropShadow {
+                            offset: s.offset - away,
+                            ..*s
+                        })
+                        .collect();
+                    self.sb
+                        .push_layer_with_shadows(&LayerOptions::default(), &moved, place, None)
+                        .map_err(encode)?;
+                    self.sb
+                        .draw_glyphs(
+                            font,
+                            span.size,
+                            Affine::translate(away).then(place),
+                            &solid(EngineColor::BLACK),
+                            &glyphs,
+                            options,
+                            None,
+                        )
+                        .map_err(encode)?;
+                    self.sb.pop_layer().map_err(encode)?;
+                }
+                let casts = !shadows.is_empty() && !copied;
+                if casts {
+                    self.sb
+                        .push_layer_with_shadows(&LayerOptions::default(), &shadows, place, None)
+                        .map_err(encode)?;
+                }
                 if color.a > 0.0 {
                     self.sb
                         .draw_glyphs(
@@ -1552,9 +2121,6 @@ impl Painter<'_, '_> {
                 } else {
                     &[]
                 };
-                if decorations.is_empty() {
-                    continue;
-                }
                 let start = run.glyphs.first().map_or(0.0, |g| g.x);
                 let end = run.glyphs.last().map_or(0.0, |g| g.x + g.advance);
                 let baseline = run.baseline;
@@ -1592,6 +2158,9 @@ impl Painter<'_, '_> {
                         style: owner.text_decoration_style,
                     };
                     self.decoration(&line, dcolor, place)?;
+                }
+                if casts {
+                    self.sb.pop_layer().map_err(encode)?;
                 }
             }
         }
@@ -1731,14 +2300,7 @@ impl Painter<'_, '_> {
             let cut = [!piece.left, false, !piece.right, false];
             self.shadows(&style, false, x, y, w, h, r, cut, outer)?;
             let area = rounded(x, y, w, h, r);
-            if let Some(color) = ink(&style.background_color, &style.color)
-                && color.a > 0.0
-            {
-                self.sb
-                    .fill(FillRule::NonZero, outer, &solid(color), &area)
-                    .map_err(encode)?;
-            }
-            self.background_image(&style, x + image_x, y, image_w, h, &area, outer)?;
+            self.background_fill(&style, x + image_x, y, image_w, h, &area, outer)?;
             let sides = Sides {
                 left: if piece.left { b.border.left } else { 0.0 },
                 right: if piece.right { b.border.right } else { 0.0 },
@@ -1749,6 +2311,28 @@ impl Painter<'_, '_> {
         }
         Ok(())
     }
+}
+
+/// The least a repeated mask tile is wide and high: smaller ones would only
+/// average out.
+const MIN_TILE: f32 = 0.25;
+
+/// A style's `text-shadow` as the scene takes it, the first on top.
+fn text_shadows(style: &ComputedStyle) -> Vec<DropShadow> {
+    style
+        .text_shadow
+        .iter()
+        .filter_map(|s| {
+            let color = ink(&s.color, &style.color).filter(|c| c.a > 0.0)?;
+            let [dx, dy, blur] = [s.x, s.y, s.blur].map(|v| f64::from(px(v, 0.0)));
+            Some(DropShadow {
+                offset: Vec2::new(dx, dy),
+                // A blur radius is two standard deviations.
+                sigma: (blur / 2.0).max(0.0),
+                color: PaintColor::from(color),
+            })
+        })
+        .collect()
 }
 
 /// A ring's bands as one path, filled non-zero: contours from the outside

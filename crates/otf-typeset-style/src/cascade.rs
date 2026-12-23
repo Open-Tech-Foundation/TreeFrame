@@ -97,6 +97,11 @@ impl Styles {
         self.styles.get(index)
     }
 
+    /// The styles as a slice, in document order.
+    pub fn as_slice(&self) -> &[ComputedStyle] {
+        &self.styles
+    }
+
     /// The number of styles: the tree's non-text nodes.
     pub fn len(&self) -> usize {
         self.styles.len()
@@ -684,6 +689,100 @@ struct Vars {
     ring_offset_color: values::Color,
     inset_ring: Option<f32>,
     inset_ring_color: values::Color,
+    text_shadow: Vec<values::TextShadow>,
+    text_shadow_color: Option<values::Color>,
+    text_shadow_alpha: f32,
+    drop_shadow: Vec<values::DropShadow>,
+    drop_shadow_color: Option<values::Color>,
+    drop_shadow_alpha: f32,
+    drop_shadow_use: DropShadowUse,
+    mask_linear: MaskLinearUse,
+    /// Top, right, bottom, left; `None` is Tailwind's opaque placeholder.
+    mask_sides: [Option<MaskStops>; 4],
+    mask_angle: f32,
+    /// `None` until a class sets `--tw-mask-linear-stops`.
+    mask_stops: Option<MaskStops>,
+    mask_radial: bool,
+    mask_radial_stops: Option<MaskStops>,
+    mask_radial_shape: values::RadialShape,
+    mask_radial_size: values::RadialSize,
+    mask_radial_position: values::GradientCenter,
+}
+
+/// What `--tw-drop-shadow` holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DropShadowUse {
+    /// Nothing.
+    None,
+    /// The theme's shadow, in its own colours.
+    Theme,
+    /// `var(--tw-drop-shadow-size)`, in `--tw-drop-shadow-color`.
+    Sized,
+}
+
+/// What `--tw-mask-linear` holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MaskLinearUse {
+    /// The opaque placeholder.
+    None,
+    /// The four sides' gradients.
+    Sides,
+    /// One gradient at an angle.
+    Angle,
+}
+
+/// The two stops of a mask gradient: colour, whether it is
+/// sRGB-interpolating, and position.
+#[derive(Clone, Debug, PartialEq)]
+struct MaskStops([(values::Color, bool, Length); 2]);
+
+impl Default for MaskStops {
+    fn default() -> Self {
+        Self([
+            (values::Color::black(), true, Length::Percent(0.0)),
+            (values::Color::transparent(), true, Length::Percent(100.0)),
+        ])
+    }
+}
+
+impl MaskStops {
+    fn set(&mut self, stop: &effects::MaskStop) {
+        let [from, to] = &mut self.0;
+        match stop {
+            effects::MaskStop::Color(is_from, color, srgb) => {
+                let slot = if *is_from { from } else { to };
+                slot.0 = color.clone();
+                slot.1 = *srgb;
+            }
+            effects::MaskStop::Position(is_from, position) => {
+                (if *is_from { from } else { to }).2 = *position;
+            }
+        }
+    }
+
+    fn list(&self) -> (Vec<GradientStop>, Interpolation) {
+        let stops = self
+            .0
+            .iter()
+            .map(|(color, _, position)| GradientStop {
+                color: color.clone(),
+                position: Some(*position),
+            })
+            .collect();
+        (
+            stops,
+            values::default_interpolation(self.0.iter().all(|s| s.1)),
+        )
+    }
+
+    fn linear(&self, direction: GradientDirection) -> values::MaskImage {
+        let (stops, interpolation) = self.list();
+        values::MaskImage::Linear(LinearGradient {
+            direction,
+            interpolation,
+            stops,
+        })
+    }
 }
 
 /// `--tw-shadow` or `--tw-inset-shadow`, its colour and its alpha.
@@ -731,11 +830,113 @@ impl Default for Vars {
             ring_offset_color: values::Color::white(),
             inset_ring: None,
             inset_ring_color: values::Color::CurrentColor(1.0),
+            text_shadow: Vec::new(),
+            text_shadow_color: None,
+            text_shadow_alpha: 1.0,
+            drop_shadow: Vec::new(),
+            drop_shadow_color: None,
+            drop_shadow_alpha: 1.0,
+            drop_shadow_use: DropShadowUse::None,
+            mask_linear: MaskLinearUse::None,
+            mask_sides: [const { None }; 4],
+            mask_angle: 0.0,
+            mask_stops: None,
+            mask_radial: false,
+            mask_radial_stops: None,
+            mask_radial_shape: values::RadialShape::Ellipse,
+            mask_radial_size: values::RadialSize::Extent(values::RadialExtent::FarthestCorner),
+            mask_radial_position: values::GradientCenter::CENTER,
         }
     }
 }
 
 impl Vars {
+    fn text_shadow(&self) -> Vec<values::TextShadow> {
+        let mut list = self.text_shadow.clone();
+        if let Some(color) = &self.text_shadow_color {
+            let color = with_alpha(color, self.text_shadow_alpha);
+            for shadow in &mut list {
+                shadow.color = color.clone();
+            }
+        }
+        values::visible_text_shadows(list)
+    }
+
+    fn filter(&self) -> Vec<values::DropShadow> {
+        let mut list = match self.drop_shadow_use {
+            DropShadowUse::None => Vec::new(),
+            DropShadowUse::Theme | DropShadowUse::Sized => self.drop_shadow.clone(),
+        };
+        if let (DropShadowUse::Sized, Some(color)) = (self.drop_shadow_use, &self.drop_shadow_color)
+        {
+            let color = with_alpha(color, self.drop_shadow_alpha);
+            for shadow in &mut list {
+                shadow.color = color.clone();
+            }
+        }
+        values::visible_drop_shadows(list)
+    }
+
+    /// Tailwind's `mask-image`: the linear layer or the four sides', the
+    /// radial and the conic, opaque white where no class set one. A linear
+    /// or radial one with no stops is not a gradient, which makes the whole
+    /// list `none`, as in a browser.
+    fn mask_image(&self) -> Vec<values::MaskImage> {
+        let opaque = || {
+            let white = |_| GradientStop {
+                color: values::Color::white(),
+                position: None,
+            };
+            values::MaskImage::Linear(LinearGradient {
+                direction: GradientDirection::To { x: 0, y: 1 },
+                interpolation: Interpolation::Srgb,
+                stops: [(), ()].map(white).into(),
+            })
+        };
+        let mut out = Vec::new();
+        match self.mask_linear {
+            MaskLinearUse::None => out.push(opaque()),
+            MaskLinearUse::Sides => {
+                // Left, right, bottom, top.
+                for (side, x, y) in [(3, -1, 0), (1, 1, 0), (2, 0, 1), (0, 0, -1)] {
+                    let stops = self.mask_sides.get(side).and_then(Option::as_ref);
+                    out.push(stops.map_or_else(opaque, |s: &MaskStops| {
+                        s.linear(GradientDirection::To { x, y })
+                    }));
+                }
+            }
+            MaskLinearUse::Angle => match &self.mask_stops {
+                Some(stops) => out.push(stops.linear(GradientDirection::Angle(self.mask_angle))),
+                None => return Vec::new(),
+            },
+        }
+        if self.mask_radial {
+            let Some(stops) = &self.mask_radial_stops else {
+                return Vec::new();
+            };
+            // `ellipse 40px` and `circle 40px 20px` are no gradient either.
+            if matches!(
+                (self.mask_radial_shape, self.mask_radial_size),
+                (values::RadialShape::Ellipse, values::RadialSize::Radius(_))
+                    | (values::RadialShape::Circle, values::RadialSize::Radii(..))
+            ) {
+                return Vec::new();
+            }
+            let (stops, interpolation) = stops.list();
+            out.push(values::MaskImage::Radial(values::RadialGradient {
+                shape: self.mask_radial_shape,
+                size: self.mask_radial_size,
+                center: self.mask_radial_position,
+                interpolation,
+                stops,
+            }));
+        } else {
+            out.push(opaque());
+        }
+        out.push(opaque());
+        out
+    }
+
     fn shadow_mut(&mut self, kind: ShadowKind) -> &mut ShadowVars {
         match kind {
             ShadowKind::Outer => &mut self.shadow,
@@ -829,6 +1030,63 @@ pub(crate) fn resolve_ops(ops: &[Op], rtl: bool) -> Vec<Declaration> {
             Effect::RingColor(RingKind::Ring, c) => vars.ring_color = c.clone(),
             Effect::RingColor(RingKind::Offset, c) => vars.ring_offset_color = c.clone(),
             Effect::RingColor(RingKind::Inset, c) => vars.inset_ring_color = c.clone(),
+            Effect::TextShadow(list, alpha) => {
+                vars.text_shadow.clone_from(list);
+                if let Some(alpha) = alpha {
+                    vars.text_shadow_alpha = *alpha;
+                }
+            }
+            Effect::TextShadowColor(color) => vars.text_shadow_color.clone_from(color),
+            Effect::DropShadow {
+                list,
+                alpha,
+                themed,
+            } => {
+                vars.drop_shadow.clone_from(list);
+                if let Some(alpha) = alpha {
+                    vars.drop_shadow_alpha = *alpha;
+                }
+                vars.drop_shadow_use = if *themed {
+                    DropShadowUse::Theme
+                } else {
+                    DropShadowUse::Sized
+                };
+            }
+            Effect::NoDropShadow => vars.drop_shadow_use = DropShadowUse::None,
+            Effect::DropShadowColor(color) => {
+                vars.drop_shadow_color = Some(color.clone());
+                vars.drop_shadow_use = DropShadowUse::Sized;
+            }
+            Effect::MaskSide(side, stop) => {
+                vars.mask_linear = MaskLinearUse::Sides;
+                let index = match side {
+                    effects::Side::Top => 0,
+                    effects::Side::Right => 1,
+                    effects::Side::Bottom => 2,
+                    effects::Side::Left => 3,
+                };
+                if let Some(slot) = vars.mask_sides.get_mut(index) {
+                    slot.get_or_insert_default().set(stop);
+                }
+            }
+            Effect::MaskAngle(angle) => {
+                vars.mask_linear = MaskLinearUse::Angle;
+                vars.mask_angle = *angle;
+            }
+            Effect::MaskLinear(stop) => {
+                vars.mask_linear = MaskLinearUse::Angle;
+                vars.mask_stops.get_or_insert_default().set(stop);
+            }
+            Effect::MaskRadial(stop) => {
+                vars.mask_radial = true;
+                vars.mask_radial_stops.get_or_insert_default().set(stop);
+            }
+            Effect::MaskRadialShape(shape) => vars.mask_radial_shape = *shape,
+            Effect::MaskRadialSize(size, uses) => {
+                vars.mask_radial_size = *size;
+                vars.mask_radial |= *uses;
+            }
+            Effect::MaskRadialPosition(position) => vars.mask_radial_position = *position,
             Effect::Set(_) | Effect::Deferred(_) | Effect::Logical(_) => {}
         }
     }
@@ -862,6 +1120,9 @@ pub(crate) fn resolve_ops(ops: &[Op], rtl: bool) -> Vec<Declaration> {
                     y: vars.scale_y,
                 }),
                 Deferred::BoxShadow => Declaration::BoxShadow(vars.box_shadow()),
+                Deferred::TextShadow => Declaration::TextShadow(vars.text_shadow()),
+                Deferred::Filter => Declaration::Filter(vars.filter()),
+                Deferred::MaskImage => Declaration::MaskImage(vars.mask_image()),
                 Deferred::Gradient(kind) => Declaration::BackgroundImage(gradient(&vars, *kind)),
             },
             _ => continue,
@@ -1158,36 +1419,76 @@ fn finish(style: &mut ComputedStyle, parent: &ComputedStyle, font_scale: f32, me
             &mut shadow.blur,
             &mut shadow.spread,
         ] {
-            // Chromium keeps lengths within 2²⁵ px; more is not finite once
-            // scaled.
-            *length = match resolve(*length) {
-                Length::Px(px) => Length::Px(px.clamp(-MAX_SHADOW_PX, MAX_SHADOW_PX)),
-                other => other,
-            };
+            *length = shadow_px(resolve(*length));
         }
     }
-    let stops = match &mut style.background_image {
-        BackgroundImage::Linear(g) => Some(&mut g.stops),
-        BackgroundImage::Radial(g) => {
-            match &mut g.size {
-                values::RadialSize::Radius(r) => *r = resolve(*r),
-                values::RadialSize::Radii(rx, ry) => {
-                    *rx = resolve(*rx);
-                    *ry = resolve(*ry);
-                }
-                values::RadialSize::Extent(_) => {}
+    for shadow in &mut style.text_shadow {
+        paint(&mut shadow.color);
+        for length in [&mut shadow.x, &mut shadow.y, &mut shadow.blur] {
+            *length = shadow_px(resolve(*length));
+        }
+    }
+    for shadow in &mut style.filter {
+        paint(&mut shadow.color);
+        for length in [&mut shadow.x, &mut shadow.y, &mut shadow.deviation] {
+            *length = shadow_px(resolve(*length));
+        }
+    }
+    let linear = |g: &mut LinearGradient| {
+        for stop in &mut g.stops {
+            paint(&mut stop.color);
+            if let Some(position) = &mut stop.position {
+                *position = resolve(*position);
             }
-            g.center.x.offset = resolve(g.center.x.offset);
-            g.center.y.offset = resolve(g.center.y.offset);
-            Some(&mut g.stops)
         }
-        BackgroundImage::None => None,
     };
-    for stop in stops.into_iter().flatten() {
-        paint(&mut stop.color);
-        if let Some(position) = &mut stop.position {
-            *position = resolve(*position);
+    let radial = |g: &mut values::RadialGradient| {
+        match &mut g.size {
+            values::RadialSize::Radius(r) => *r = resolve(*r),
+            values::RadialSize::Radii(rx, ry) => {
+                *rx = resolve(*rx);
+                *ry = resolve(*ry);
+            }
+            values::RadialSize::Extent(_) => {}
         }
+        g.center.x.offset = resolve(g.center.x.offset);
+        g.center.y.offset = resolve(g.center.y.offset);
+        for stop in &mut g.stops {
+            paint(&mut stop.color);
+            if let Some(position) = &mut stop.position {
+                *position = resolve(*position);
+            }
+        }
+    };
+    match &mut style.background_image {
+        BackgroundImage::Linear(g) => linear(g),
+        BackgroundImage::Radial(g) => radial(g),
+        BackgroundImage::None => {}
+    }
+    for image in &mut style.mask_image {
+        match image {
+            values::MaskImage::Linear(g) => linear(g),
+            values::MaskImage::Radial(g) => radial(g),
+            values::MaskImage::Url(_) => {}
+        }
+    }
+    if let values::MaskSize::Lengths(w, h) = &mut style.mask_size {
+        for side in [w, h] {
+            if let LengthAuto::Length(length) = side {
+                *length = resolve(*length);
+            }
+        }
+    }
+    style.mask_position.x.offset = resolve(style.mask_position.x.offset);
+    style.mask_position.y.offset = resolve(style.mask_position.y.offset);
+}
+
+/// Chromium keeps a shadow's lengths within 2²⁵ px; more is not finite once
+/// scaled.
+fn shadow_px(length: Length) -> Length {
+    match length {
+        Length::Px(px) => Length::Px(px.clamp(-MAX_SHADOW_PX, MAX_SHADOW_PX)),
+        other => other,
     }
 }
 

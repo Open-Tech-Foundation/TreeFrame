@@ -6,13 +6,12 @@
 //! return before layout, and an empty list means every check before layout
 //! passes.
 
-use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use otf_typeset_style::{Media, Styles};
 use otf_typeset_tree::{Error, Limit, Tree};
 
-use crate::{DecodedImage, PageOptions, Resources, page};
+use crate::{PageOptions, Resources, page};
 
 /// What [`validate`] checks a tree for: the page it will be laid out on,
 /// and for image output the scale and pixel limit. Every options type
@@ -219,7 +218,7 @@ pub(crate) fn json_string(out: &mut String, text: &str) {
 /// written, its `style` properties), then its images, then what layout
 /// checks before measuring (table structure and collapsed borders, an
 /// inline element's `lang` and `dir`, `vertical-align` on inline boxes,
-/// `mix-blend-*`, SVG paint and paths, text with no font).
+/// masks on inline elements, SVG paint and paths, text with no font).
 ///
 /// The first diagnostic is the error
 /// [`render_image`](crate::render_image), [`render_svg`](crate::render_svg)
@@ -277,8 +276,8 @@ pub(crate) struct Ready {
     /// The page area: the page less its margins.
     pub area: (f32, f32),
     pub styles: Styles,
-    #[cfg_attr(not(feature = "raster"), allow(dead_code))]
-    pub decoded: HashMap<usize, DecodedImage>,
+    #[cfg(feature = "raster")]
+    pub decoded: crate::images::Decoded,
 }
 
 /// The checks every render makes before layout, in order. With `problems`,
@@ -366,24 +365,22 @@ pub(crate) fn before_layout(
     #[cfg(feature = "raster")]
     let decoded = crate::images::decode(
         tree,
+        styles.as_ref().map_or(&[][..], Styles::as_slice),
         resources,
         options.max_image_pixels,
         problems.as_deref_mut(),
     )?;
-    #[cfg(not(feature = "raster"))]
-    let decoded: HashMap<usize, DecodedImage> = HashMap::new();
     if checking {
         // What layout decides before measuring: rendering checks it in
         // `otf_typeset_layout::layout`, in the same order.
         if let (Some(styles), Some(p)) = (&styles, problems) {
             #[cfg(feature = "raster")]
-            let sizer =
-                |node: usize, _: &otf_typeset_tree::ImageSource| -> Result<(f32, f32), Error> {
-                    // An image that failed to decode is reported already.
-                    Ok(decoded
-                        .get(&node)
-                        .map_or((1.0, 1.0), |d| (d.width as f32, d.height as f32)))
-                };
+            let sizer = |node: usize,
+                         source: &otf_typeset_tree::ImageSource|
+             -> Result<(f32, f32), Error> {
+                // An image that failed to decode is reported already.
+                Ok(decoded.size(node, source).unwrap_or((1.0, 1.0)))
+            };
             #[cfg(not(feature = "raster"))]
             let sizer = crate::no_raster_sizer;
             p.extend(otf_typeset_layout::check(
@@ -398,6 +395,7 @@ pub(crate) fn before_layout(
     Ok(styles.map(|styles| Ready {
         area,
         styles,
+        #[cfg(feature = "raster")]
         decoded,
     }))
 }

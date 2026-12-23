@@ -35,6 +35,10 @@ const escape = (s) =>
   String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const kebab = (s) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
+// A mask names its image by key.
+const urls = (css, images) =>
+  Object.entries(images).reduce((t, [key, data]) => t.replaceAll(`url(${key})`, `url(${data})`), css);
+
 function html(node, images, classes, svg = false) {
   if (node.type === '#text') return escape(node.text);
   if (node.type === 'PageNumber' || node.type === 'PageCount') return '1';
@@ -51,7 +55,7 @@ function html(node, images, classes, svg = false) {
       const text = typeof value === 'number' && !UNITLESS.has(key) ? `${value}px` : value;
       return `${kebab(key)}: ${text}`;
     });
-    out += ` style="${escape(css.join('; '))}"`;
+    out += ` style="${escape(urls(css.join('; '), images))}"`;
   }
   out += '>';
   if (VOID.has(node.type)) return out;
@@ -71,7 +75,7 @@ async function page({ tree, width, height, base, dark, images }) {
     '@theme { --font-sans: Cantarell; --font-serif: Cantarell; --font-mono: Cantarell; }',
   ].join('\n');
   const compiled = await compile(source, { base: tailwind, onDependency() {} });
-  const css = compiled.build([...classes]);
+  const css = urls(compiled.build([...classes]), images);
   return `<!doctype html><html${dark ? ' class="dark"' : ''}><meta charset="utf-8"><style>
 @font-face { font-family: Cantarell; font-weight: 100 900; src: url(data:font/otf;base64,${font.toString('base64')}); }
 ${css}

@@ -62,7 +62,7 @@ function themeVariables() {
 const THEME_NAMESPACES = [
   /^--spacing$/, /^--color-/, /^--text-(?!shadow-)/, /^--font-(sans|serif|mono)$/, /^--font-weight-/,
   /^--leading-/, /^--tracking-/, /^--radius-/, /^--breakpoint-/, /^--container-/,
-  /^--default-(font|mono-font)-family$/, /^--(inset-)?shadow-/,
+  /^--default-(font|mono-font)-family$/, /^--(inset-|text-|drop-)?shadow-/,
 ];
 
 
@@ -169,6 +169,18 @@ const SUPPORTED = [
   new RegExp(`^-?translate-(x|y)-(${SPACING}|full|\\d+/\\d+)$`),
   /^mix-blend-(normal|multiply|screen|overlay|darken|lighten|color-dodge|color-burn|hard-light|soft-light|difference|exclusion|hue|saturation|color|luminosity)$/,
   /^object-(contain|cover)$/,
+  /^bg-blend-(normal|multiply|screen|overlay|darken|lighten|color-dodge|color-burn|hard-light|soft-light|difference|exclusion|hue|saturation|color|luminosity)$/,
+  /^(isolate|isolation-auto)$/,
+  /^text-shadow-(2xs|xs|sm|md|lg|none|initial)$/,
+  /^drop-shadow(-(xs|sm|md|lg|xl|2xl|none))?$/,
+  new RegExp(`^(text|drop)-shadow-${COLOR}$`),
+  /^mask-(none|add|intersect|alpha|luminance|match|auto|cover|contain|repeat|no-repeat|repeat-x|repeat-y|circle|ellipse|no-clip)$/,
+  /^mask-(center|top|bottom|left|right|top-left|top-right|bottom-left|bottom-right)$/,
+  /^mask-(clip|origin)-(border|padding|content)$/,
+  /^-?mask-linear-\d+$/,
+  new RegExp(`^mask-(t|r|b|l|x|y|linear|radial)-(from|to)-(${COLOR}|${SPACING}|\\d+%)$`),
+  /^mask-radial-(closest|farthest)-(side|corner)$/,
+  /^mask-radial-at-(center|top|bottom|left|right|top-left|top-right|bottom-left|bottom-right)$/,
   // Print
   /^break-(before|after)-(auto|avoid|page|all|avoid-page|left|right|column)$/,
   /^break-inside-(auto|avoid|avoid-page|avoid-column)$/,
@@ -201,6 +213,12 @@ const EXTRA = [
   'shadow-[0_1px_2px_red]/[0.3]', 'inset-shadow-xs/40', 'inset-shadow-red-500/25', 'inset-shadow-[0_2px_3px_#000]',
   'ring', 'inset-ring', 'ring-3', 'ring-[3px]', 'ring-[0.25rem]', 'ring-[#abcdef]', 'ring-red-500/50', 'inset-ring-[2px]', 'inset-ring-blue-500/50',
   'ring-offset-[3px]', 'ring-offset-[#abcdef]', 'ring-offset-red-500/50', 'md:shadow-lg', 'dark:shadow-none', 'dark:ring-white/10',
+  'drop-shadow', 'drop-shadow/50', 'drop-shadow-md/50', 'drop-shadow-[0_1px_red]', 'drop-shadow-[0_1px_2px_red]/30', 'drop-shadow-[#f00]', 'drop-shadow-red-500/50',
+  'drop-shadow-[0_1px_2px_red,0_3px_5px_blue]',
+  'text-shadow-md/50', 'text-shadow-[0_1px_2px_red]', 'text-shadow-[1px_1px_#000,2px_2px_4px_red]/40', 'text-shadow-red-500/50', 'text-shadow-[#f00]',
+  'mask-[url(a.png)]', 'mask-[linear-gradient(black,transparent)]', 'mask-[radial-gradient(circle_at_top,black_40%,transparent),url(b.png)]',
+  'mask-size-[10px_20px]', 'mask-size-[50%]', 'mask-position-[1px_2px]', 'mask-position-[right_10px_bottom_4px]',
+  'mask-linear-[1.5rad]', 'mask-t-from-[10px]', 'mask-b-to-[33%]', 'mask-r-from-black/50', 'mask-x-to-[#00000080]', 'mask-radial-[25%_25%]', 'mask-radial-at-[25%_75%]',
   'dark:bg-black', 'dark:text-white', 'md:dark:p-4', 'dark:md:p-4', 'print:dark:hidden', 'dark:rtl:pr-2',
 ];
 
@@ -231,18 +249,24 @@ const SETS = [
   'shadow-md inset-shadow-sm', 'inset-shadow-sm inset-shadow-indigo-500 shadow-black/50 shadow-xl', 'shadow-md shadow-none', 'shadow-md shadow-transparent',
   'ring-2 ring-sky-500', 'ring-sky-500 ring-4 ring-offset-2', 'ring-2 ring-offset-4 ring-offset-slate-900 ring-pink-500/75', 'ring-2 ring-inset ring-red-500',
   'ring-2 ring-inset ring-offset-2', 'inset-ring-2 inset-ring-red-500 ring-1 shadow-sm', 'ring-1 ring-black/5 shadow-lg inset-shadow-xs inset-ring', 'ring-offset-2 shadow-md',
+  'text-shadow-lg text-shadow-sky-500/50', 'text-shadow-sm/30 text-shadow-red-500', 'text-shadow-red-500 text-shadow-initial text-shadow-md',
+  'drop-shadow-lg drop-shadow-cyan-500/50', 'drop-shadow-xl/40 drop-shadow-indigo-500', 'drop-shadow-md drop-shadow-none', 'drop-shadow-[0_0_3px_red] drop-shadow-current',
+  'mask-t-from-50% mask-t-to-90%', 'mask-x-from-70% mask-y-to-80%', 'mask-linear-45 mask-linear-from-20% mask-linear-to-80%', '-mask-linear-30 mask-linear-from-black/60',
+  'mask-radial-from-40% mask-radial-to-70% mask-radial-at-top-left mask-circle', 'mask-radial-closest-side mask-radial-to-100%', 'mask-circle mask-radial-[40px] mask-radial-to-90%', 'mask-radial-[50%_80%] mask-radial-from-75%',
+  'mask-b-from-60% mask-radial-from-50% mask-no-repeat mask-center', 'mask-t-from-50% mask-linear-90 mask-linear-from-10%', 'mask-t-from-50% mask-add', 'mask-l-from-red-500 mask-l-to-white/0',
+  'mask-[url(a.png)] mask-contain mask-no-repeat mask-luminance',
   'dark:bg-black bg-white', 'md:p-2 dark:p-4', 'dark:p-4 print:p-6', 'md:dark:p-4 dark:p-2',
 ];
 
 // Classes Tailwind generates that Typeset must refuse (docs/PLAN.md D4).
 const UNSUPPORTED = [
-  'float-left', 'drop-shadow-md', 'shadow-inherit', 'inset-shadow-inherit', 'ring-inherit', 'inset-ring-inherit', 'ring-offset-inherit', 'blur-sm', 'inline-flex', 'inline-table',
+  'float-left', 'shadow-inherit', 'text-shadow-inherit', 'drop-shadow-inherit', 'mix-blend-plus-lighter', 'mask-t-from-inherit', 'mask-x-to-inherit', 'mask-radial-from-inherit', 'mask-linear-to-inherit', 'mask-conic-90', 'mask-conic-from-20%', 'mask-subtract', 'mask-exclude', 'mask-repeat-round', 'mask-repeat-space', 'mask-type-alpha', 'mask-clip-fill', 'mask-origin-view', 'inset-shadow-inherit', 'ring-inherit', 'inset-ring-inherit', 'ring-offset-inherit', 'blur-sm', 'inline-flex', 'inline-table',
   'table-caption', 'table-column', 'table-column-group',
   'sticky', 'overflow-scroll', 'hover:p-2', 'focus:underline', 'dark:hover:bg-black', 'group-hover:flex',
   'peer-checked:block', 'before:content-none', 'animate-spin', 'transition', 'cursor-pointer',
   'grid-flow-col', 'col-start-2', 'order-1', 'aspect-square',
   'outline', 'bg-conic', 'bg-conic-90', 'bg-[url(x.png)]', 'container', 'columns-2',
-  'text-shadow-sm', 'underline-offset-2', 'indent-4',
+  'underline-offset-2', 'indent-4',
   'list-inside', 'list-image-none', 'list-[upper-roman]', 'select-none', 'skew-x-6', 'rotate-x-45', 'backdrop-blur', 'filter',
   'p-4!', 'w-dvh', 'h-lh', 'font-stretch-condensed', 'text-wrap', 'wrap-break-word',
   'justify-center-safe', 'max-w-[40ch]', 'w-[calc(100%-2rem)]',
@@ -563,7 +587,7 @@ const theme = [...allTheme]
 // ---- Run -----------------------------------------------------------------------
 
 const listed = ds.getClassList().map(([name]) => name);
-const supported = listed.filter((name) => SUPPORTED.some((re) => re.test(name)) && !UNSUPPORTED.includes(name));
+const supported = listed.filter((name) => SUPPORTED.some((re) => re.test(name)) && !UNSUPPORTED.includes(name) && !/^(mask|text-shadow|drop-shadow)-.*inherit$/.test(name));
 const singles = [...new Set([...supported, ...EXTRA])];
 
 // Compile everything once first so every @property initial value is known.
@@ -577,7 +601,17 @@ const GRADIENT_DIRECTION = /^bg-(linear-to-|radial)/;
 // variables: each is checked on a shadow or a ring.
 const SHADOW_PIECE = /^(inset-shadow|shadow|inset-ring|ring-offset|ring)-/;
 const SHADOW_CONTEXT = { 'inset-shadow': 'inset-shadow-sm', shadow: 'shadow-md', 'inset-ring': 'inset-ring-2', 'ring-offset': 'ring-2', ring: 'ring-2' };
+// Colours that only set variables, and mask pieces that are no gradient alone.
+const PIECES = [
+  [/^text-shadow-/, 'text-shadow:', 'text-shadow-md'],
+  [/^drop-shadow-/, 'filter:', 'drop-shadow-md'],
+  [/^mask-(circle|ellipse)$/, 'mask-image:', 'mask-radial-from-20%'],
+  [/^mask-radial-(at-|closest-|farthest-)/, 'mask-image:', 'mask-radial-from-20%'],
+];
 const withContext = singles.map((c) => {
+  for (const [re, property, context] of PIECES) if (re.test(c) && !cssOf(c).includes(property)) return `${context} ${c}`;
+  if (/^-?mask-linear-(\d+|\[.*)$/.test(c)) return `${c} mask-linear-from-20%`;
+  if (/^mask-radial-\[/.test(c)) return `${c} mask-radial-from-20%`;
   const piece = c.match(SHADOW_PIECE);
   if (piece && !cssOf(c).includes('box-shadow:')) return `${SHADOW_CONTEXT[piece[1]]} ${c}`;
   if (GRADIENT_STOP.test(c) && /\d%$/.test(c)) return `bg-linear-to-r from-red-500 via-green-500 to-blue-500 ${c}`;

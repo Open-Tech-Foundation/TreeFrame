@@ -1049,6 +1049,29 @@ fn the_shadow_card_renders_as_pdf() {
     assert_eq!(masks(ring), 0);
 }
 
+/// Blend modes, masks and cast shadows as PDF: the text reads back once,
+/// whatever shadows it casts.
+#[test]
+fn compositing_renders_as_pdf() {
+    for (name, json, width, height, look) in documents::cases() {
+        if !matches!(name, "blend-modes" | "masks" | "cast-shadows") {
+            continue;
+        }
+        let tree = Tree::from_json(json.as_bytes()).unwrap();
+        let options = PdfOptions::new((width, height)).base(look.0);
+        let text = page_texts(&open(
+            render_pdf(&tree, &documents::resources(), &options).unwrap(),
+        ))
+        .join(" ");
+        let once = match name {
+            "blend-modes" => "bg-blend-luminosity",
+            "masks" => "mask-clip-padding",
+            _ => "Underlined",
+        };
+        assert_eq!(text.matches(once).count(), 1, "{name}: {text}");
+    }
+}
+
 /// A shadow over the pixel limit is sampled more coarsely, not
 /// refused.
 #[test]

@@ -3,10 +3,10 @@
 //! and [`layout`](crate::layout) stops at the same first one.
 //!
 //! Building the box tree checks the structure (table parts, `align-top` and
-//! `align-bottom` on inline boxes, `mix-blend-*`, SVG paint and paths). Then [`walk`] goes over the
+//! `align-bottom` on inline boxes, mask images, SVG paint and paths). Then [`walk`] goes over the
 //! boxes for what needs the whole inline formatting context or table:
 //! `vertical-align` shifts `inline.rs` cannot place, the collapsed borders
-//! of each table, and whether text has a font to be set in.
+//! of each table, masks on inline boxes, and whether text has a font to be set in.
 
 use std::collections::HashMap;
 
@@ -249,6 +249,14 @@ pub(crate) fn walk(
                         InlineItem::Open { style, node, .. } => {
                             let own = ctx.style(*style);
                             content |= painted(own);
+                            if !own.mask_image.is_empty() {
+                                let e = Error::unsupported("a mask on an inline element")
+                                    .with_subject("mask-image")
+                                    .with_hint(otf_typeset_style::gaps::layout_hint(
+                                        "mask-* on inline text",
+                                    ));
+                                report(at(e, Some(*node)))?;
+                            }
                             let next = match shift(scope_shift, parent_style, own, false) {
                                 Ok(next) => next,
                                 Err(e) => {
@@ -272,6 +280,21 @@ pub(crate) fn walk(
                         }
                         InlineItem::OutOfFlow(other) => {
                             content = true;
+                            if open
+                                .iter()
+                                .any(|(s, _, _)| crate::inline::grouped(ctx.style(*s)))
+                            {
+                                let e = Error::unsupported(
+                                    "an absolute or fixed box in an inline element with \
+                                     opacity, blending, isolation or a filter",
+                                )
+                                .with_hint(
+                                    otf_typeset_style::gaps::layout_hint(
+                                        "absolute box in a grouped inline element",
+                                    ),
+                                );
+                                report(at(e, other.node))?;
+                            }
                             children.push(other);
                         }
                     }

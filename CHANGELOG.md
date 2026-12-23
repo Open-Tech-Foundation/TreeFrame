@@ -19,6 +19,18 @@ versioning: [SemVer](https://semver.org/).
   to Fonts with the element's text, for its glyphs, line breaks and case;
   `dir` isolates the text (HTML's `[dir] { unicode-bidi: isolate }`), so it
   does not reorder what is around it. Both were errors.
+- **otf-typeset-style, otf-typeset-layout, otf-typeset:** compositing, in
+  PNG, SVG and PDF, each class checked against Tailwind 4.3.5 and the
+  drawing against Chrome:
+  - `mix-blend-*`, `bg-blend-*` (`backgroundBlendMode`) and `isolate`;
+  - `mask-*` (`maskImage` and its longhands): linear and radial gradients,
+    the sides' (`mask-t-from-*` …), and images by their key in the
+    resources, `mask-[url(key)]`;
+  - `drop-shadow-*` (`filter`) and `text-shadow-*` (`textShadow`).
+
+  `opacity-*` and the rest also apply to inline elements, as one group;
+  opacity there was ignored. New goldens: `blend-modes`, `masks`,
+  `cast-shadows`.
 - `tsr chrome:check`, also in CI: every golden document as HTML with the
   pinned Tailwind, rendered by Chrome, must match its golden within
   tolerance. New golden: `inline-boxes`.
@@ -34,8 +46,7 @@ versioning: [SemVer](https://semver.org/).
   150 dpi soft mask in PDF, coarser past 4 million samples. The theme gains
   `--shadow-*` and `--inset-shadow-*`; `ComputedStyle` gains `box_shadow`.
   `shadow-inherit` and the other `-inherit` colours are errors with a hint,
-  as are `drop-shadow-*`, `text-shadow-*` and `outline-*`, which now points
-  to `ring-*`.
+  as is `outline-*`, which now points to `ring-*`.
 - **otf-typeset:** new goldens `shadow-card` (`shadow-md`, coloured shadows
   and rings; also checked as SVG and PDF) and `inset-shadows`, tests that
   `validate` and every render refuse the same shadows, and both pages as

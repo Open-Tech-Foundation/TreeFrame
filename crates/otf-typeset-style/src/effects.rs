@@ -45,6 +45,13 @@ pub(crate) enum Deferred {
     /// `box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow),
     /// var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)`.
     BoxShadow,
+    /// `text-shadow`, its colours `var(--tw-text-shadow-color, …)`.
+    TextShadow,
+    /// `filter: … var(--tw-drop-shadow, )`.
+    Filter,
+    /// `mask-image: var(--tw-mask-linear), var(--tw-mask-radial),
+    /// var(--tw-mask-conic)`.
+    MaskImage,
 }
 
 /// What a utility does to an element.
@@ -99,6 +106,50 @@ pub(crate) enum Effect {
     InsetRing(f32),
     /// `--tw-ring-color` and the like.
     RingColor(RingKind, Color),
+    /// `text-shadow`'s list, and `--tw-text-shadow-alpha`.
+    TextShadow(Vec<TextShadow>, Option<f32>),
+    /// `--tw-text-shadow-color`; `None` unsets it.
+    TextShadowColor(Option<Color>),
+    /// `--tw-drop-shadow-size`, `--tw-drop-shadow-alpha`, and whether
+    /// `--tw-drop-shadow` is the theme's shadow, whose colours no
+    /// `--tw-drop-shadow-color` reaches.
+    DropShadow {
+        list: Vec<DropShadow>,
+        alpha: Option<f32>,
+        themed: bool,
+    },
+    /// `--tw-drop-shadow` alone (`drop-shadow-none`).
+    NoDropShadow,
+    /// `--tw-drop-shadow-color`, and `--tw-drop-shadow` back to the sized
+    /// shadow in it.
+    DropShadowColor(Color),
+    /// `--tw-mask-linear` as the four sides' gradients, with one side's
+    /// stop set.
+    MaskSide(Side, MaskStop),
+    /// `--tw-mask-linear` as one gradient at `--tw-mask-linear-position`
+    /// degrees.
+    MaskAngle(f32),
+    /// `--tw-mask-linear` as one gradient, with a stop set.
+    MaskLinear(MaskStop),
+    /// `--tw-mask-radial`, with a stop set.
+    MaskRadial(MaskStop),
+    /// `--tw-mask-radial-shape`.
+    MaskRadialShape(RadialShape),
+    /// `--tw-mask-radial-size`, and `--tw-mask-radial` when the class sets
+    /// that too (`mask-radial-[…]`).
+    MaskRadialSize(RadialSize, bool),
+    /// `--tw-mask-radial-position`.
+    MaskRadialPosition(GradientCenter),
+}
+
+/// A colour or a position of a mask gradient's two stops.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum MaskStop {
+    /// The colour of `from`, or else of `to`, and whether it is
+    /// sRGB-interpolating.
+    Color(bool, Color, bool),
+    /// The position of `from`, or else of `to`.
+    Position(bool, Length),
 }
 
 /// The two shadows Tailwind keeps apart.

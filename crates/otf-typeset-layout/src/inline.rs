@@ -20,7 +20,8 @@ use crate::block::{Ctx, Sizing, border, len, padding};
 use crate::boxtree::{BoxKind, InlineItem, Slot};
 use crate::fonts::Stack;
 use crate::fragment::{
-    Content, Fragment, InlineBox, InlinePiece, Placeholder, Rect, SpanDecoration, Text, TextSpan,
+    Content, Fragment, InlineBox, InlineGroup, InlinePiece, Placeholder, Rect, SpanDecoration,
+    Text, TextSpan,
 };
 
 const OBJECT: char = '\u{FFFC}';
@@ -99,7 +100,18 @@ struct SpanSpec {
     shift: Shift,
     /// The relative offset of the inline boxes around it, for painting.
     offset: (f32, f32),
+    /// The group it paints in.
+    group: Option<usize>,
     decorations: Vec<SpanDecoration>,
+}
+
+/// Whether an inline element paints as one: what makes a box a stacking
+/// context and an inline element can have.
+pub(crate) fn grouped(style: &ComputedStyle) -> bool {
+    style.opacity < 1.0
+        || style.mix_blend_mode != otf_typeset_style::BlendMode::Normal
+        || style.isolation != otf_typeset_style::Isolation::Auto
+        || !style.filter.is_empty()
 }
 
 /// An inline box (a non-atomic inline element) in the paragraph.
@@ -110,6 +122,7 @@ struct Elem {
     end: InlineEdge,
     shift: Shift,
     offset: (f32, f32),
+    group: Option<usize>,
     spans: std::ops::Range<usize>,
     /// Its text is isolated: a control follows it.
     isolated: bool,
@@ -123,6 +136,7 @@ struct Scope {
     style: usize,
     shift: Shift,
     offset: (f32, f32),
+    group: Option<usize>,
 }
 
 /// An atomic inline, laid out.
@@ -131,6 +145,7 @@ struct AtomBox<'b> {
     margin_left: f32,
     margin_top: f32,
     offset: (f32, f32),
+    group: Option<usize>,
     pending: Vec<crate::block::Pending<'b>>,
 }
 
@@ -150,6 +165,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let mut placeholders: Vec<Placeholder> = Vec::new();
         let mut specs: Vec<SpanSpec> = Vec::new();
         let mut elems: Vec<Elem> = Vec::new();
+        let mut groups: Vec<InlineGroup> = Vec::new();
         // Open inline boxes, as indices into `elems`.
         let mut open: Vec<usize> = Vec::new();
         // An inline box started or ended since the last span.
@@ -161,6 +177,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
             style: container,
             shift: Shift::NONE,
             offset: (0.0, 0.0),
+            group: None,
         };
         let scope_of = |open: &[usize], elems: &[Elem]| -> Scope {
             open.last()
@@ -169,6 +186,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     style: e.style,
                     shift: e.shift,
                     offset: e.offset,
+                    group: e.group,
                 })
         };
         let decorations_now = |open: &[usize], elems: &[Elem], styles: &[ComputedStyle]| {
@@ -236,6 +254,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                             descent: 0.0,
                             shift: scope.shift,
                             offset: scope.offset,
+                            group: scope.group,
                             decorations,
                         }),
                     }
@@ -255,6 +274,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         descent: 0.0,
                         shift: scope.shift,
                         offset: scope.offset,
+                        group: scope.group,
                         decorations: Vec::new(),
                     });
                 }
@@ -285,7 +305,17 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         };
                         push_control(&mut text, &mut specs, control, parent);
                     }
+                    let group = if grouped(s) {
+                        groups.push(InlineGroup {
+                            style: *style,
+                            parent: parent.group,
+                        });
+                        Some(groups.len() - 1)
+                    } else {
+                        parent.group
+                    };
                     elems.push(Elem {
+                        group,
                         isolated: isolate.is_some(),
                         style: *style,
                         node: *node,
@@ -306,10 +336,10 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     };
                     if specs.len() == first {
                         // No content: a zero-width object carries the edges.
-                        let (style, shift, offset) = elems
+                        let (style, shift, offset, group) = elems
                             .get(i)
-                            .map_or((container, Shift::NONE, (0.0, 0.0)), |e| {
-                                (e.style, e.shift, e.offset)
+                            .map_or((container, Shift::NONE, (0.0, 0.0), None), |e| {
+                                (e.style, e.shift, e.offset, e.group)
                             });
                         let start = text.len();
                         text.push(OBJECT);
@@ -322,6 +352,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                             descent: 0.0,
                             shift,
                             offset,
+                            group,
                             decorations: Vec::new(),
                         });
                     }
@@ -354,6 +385,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                                 margin_left: 0.0,
                                 margin_top: 0.0,
                                 offset: (0.0, 0.0),
+                                group: None,
                                 pending: Vec::new(),
                             },
                         )
@@ -384,6 +416,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                                 margin_left: laid.margin.left,
                                 margin_top: laid.margin.top,
                                 offset: scope.offset,
+                                group: scope.group,
                                 frag: Some(laid.frag),
                                 pending,
                             },
@@ -401,6 +434,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         descent,
                         shift,
                         offset: scope.offset,
+                        group: scope.group,
                         decorations: Vec::new(),
                     });
                 }
@@ -421,6 +455,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         descent: 0.0,
                         shift: Shift::NONE,
                         offset: scope.offset,
+                        group: scope.group,
                         decorations: Vec::new(),
                     });
                 }
@@ -551,6 +586,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                                 );
                                 frag.rect.x = x + dx + atom.offset.0;
                                 frag.rect.y = y + dy + atom.offset.1;
+                                frag.group = atom.group;
                                 children.push(frag);
                             }
                         }
@@ -594,6 +630,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     padding: padding(s, avail),
                     border: border(s),
                     offset: e.offset,
+                    group: e.group,
                     rtl: cstyle.direction == CssDirection::Rtl,
                     pieces: pieces(index, e, &specs, &layout),
                 });
@@ -607,6 +644,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     stack,
                     decorations: spec.decorations.clone(),
                     offset: spec.offset,
+                    group: spec.group,
                 })
                 .collect();
             let layout_lines = layout.lines.len();
@@ -621,9 +659,11 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     size: base_size,
                     decorations: Vec::new(),
                     offset: (0.0, 0.0),
+                    group: None,
                 },
                 spans: span_info,
                 boxes,
+                groups,
                 lines: 0..layout_lines,
                 placeholders,
             }))
@@ -859,6 +899,7 @@ fn push_control(text: &mut String, specs: &mut Vec<SpanSpec>, control: char, sco
         descent: 0.0,
         shift: scope.shift,
         offset: scope.offset,
+        group: scope.group,
         decorations: Vec::new(),
     });
 }

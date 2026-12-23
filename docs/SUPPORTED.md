@@ -70,6 +70,7 @@ The `color_scheme` option is `Light` (default) or `Dark`, as CSS's `prefers-colo
 | `align-content` | `alignContent` | no |
 | `align-items` | `alignItems` | no |
 | `align-self` | `alignSelf` | no |
+| `background-blend-mode` | `backgroundBlendMode` | no |
 | `background-color` | `backgroundColor` | no |
 | `background-image` | `backgroundImage` | no |
 | `border-bottom-color` | `borderBottomColor` | no |
@@ -102,6 +103,7 @@ The `color_scheme` option is `Light` (default) or `Dark`, as CSS's `prefers-colo
 | `direction` | `direction` | yes |
 | `display` | `display` | no |
 | `fill` | `fill` | yes |
+| `filter` | `filter` | no |
 | `flex-basis` | `flexBasis` | no |
 | `flex-direction` | `flexDirection` | no |
 | `flex-grow` | `flexGrow` | no |
@@ -116,6 +118,7 @@ The `color_scheme` option is `Light` (default) or `Dark`, as CSS's `prefers-colo
 | `grid-template-columns` | `gridTemplateColumns` | no |
 | `grid-template-rows` | `gridTemplateRows` | no |
 | `height` | `height` | no |
+| `isolation` | `isolation` | no |
 | `justify-content` | `justifyContent` | no |
 | `left` | `left` | no |
 | `letter-spacing` | `letterSpacing` | yes |
@@ -127,6 +130,14 @@ The `color_scheme` option is `Light` (default) or `Dark`, as CSS's `prefers-colo
 | `margin-left` | `marginLeft` | no |
 | `margin-right` | `marginRight` | no |
 | `margin-top` | `marginTop` | no |
+| `mask-clip` | `maskClip` | no |
+| `mask-composite` | `maskComposite` | no |
+| `mask-image` | `maskImage` | no |
+| `mask-mode` | `maskMode` | no |
+| `mask-origin` | `maskOrigin` | no |
+| `mask-position` | `maskPosition` | no |
+| `mask-repeat` | `maskRepeat` | no |
+| `mask-size` | `maskSize` | no |
 | `max-height` | `maxHeight` | no |
 | `max-width` | `maxWidth` | no |
 | `min-height` | `minHeight` | no |
@@ -155,6 +166,7 @@ The `color_scheme` option is `Light` (default) or `Dark`, as CSS's `prefers-colo
 | `text-decoration-style` | `textDecorationStyle` | no |
 | `text-decoration-thickness` | `textDecorationThickness` | no |
 | `text-overflow` | `textOverflow` | no |
+| `text-shadow` | `textShadow` | yes |
 | `text-transform` | `textTransform` | yes |
 | `top` | `top` | no |
 | `translate` | `translate` | no |
@@ -244,7 +256,7 @@ Breakpoints (`sm:` to `2xl:`) compare with the page area's width; `print:` alway
 | `break-after-*` | `all`, `auto`, `avoid`, `avoid-page`, `column`, `left`, `page`, `right` |
 | `break-before-*` | `all`, `auto`, `avoid`, `avoid-page`, `column`, `left`, `page`, `right` |
 | `break-inside-*` | `auto`, `avoid`, `avoid-column`, `avoid-page` |
-| `inset-*` | spacing scale (`4` = 1rem, any multiple of 0.25; `px` = 1px); fractions (`1/2`, `2/3`); arbitrary values (`[…]`); `auto`, `full`; negative |
+| `inset-*` | spacing scale (`4` = 1rem, any multiple of 0.25; `px` = 1px); fractions (`1/2`, `2/3`); arbitrary values (`[…]`); `auto`, `full`, `shadow-2xs`, `shadow-sm`, `shadow-xs`; negative |
 | `inset-x-*` | spacing scale (`4` = 1rem, any multiple of 0.25; `px` = 1px); fractions (`1/2`, `2/3`); arbitrary values (`[…]`); `auto`, `full`; negative |
 | `inset-y-*` | spacing scale (`4` = 1rem, any multiple of 0.25; `px` = 1px); fractions (`1/2`, `2/3`); arbitrary values (`[…]`); `auto`, `full`; negative |
 | `left-*` | spacing scale (`4` = 1rem, any multiple of 0.25; `px` = 1px); fractions (`1/2`, `2/3`); arbitrary values (`[…]`); `auto`, `full`; negative |
@@ -324,7 +336,7 @@ Also: `grid`
 | `font-*` | arbitrary values (`[…]`); `mono`, `normal`, `sans`, `serif` |
 | `leading-*` | spacing scale (`4` = 1rem, any multiple of 0.25; `px` = 1px); arbitrary values (`[…]`); `loose`, `none`, `normal`, `relaxed`, `snug`, `tight` |
 | `line-clamp-*` | whole numbers; arbitrary values (`[…]`); `none` |
-| `text-*` | theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`); `base`, `center`, `end`, `inherit`, `left`, `lg`, `right`, `sm`, `start`, `xl`, `xs`, `2xl`, `3xl`, `4xl`, `5xl`, `6xl`, `7xl`, `8xl`, `9xl` |
+| `text-*` | theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`); `base`, `center`, `end`, `inherit`, `left`, `lg`, `right`, `shadow-2xs`, `shadow-lg`, `shadow-md`, `shadow-sm`, `shadow-xs`, `sm`, `start`, `xl`, `xs`, `2xl`, `3xl`, `4xl`, `5xl`, `6xl`, `7xl`, `8xl`, `9xl` |
 | `tracking-*` | arbitrary values (`[…]`); `normal`, `tight`, `tighter`, `wide`, `wider`, `widest` |
 | `whitespace-*` | `break-spaces`, `normal`, `nowrap`, `pre`, `pre-line`, `pre-wrap` |
 
@@ -376,13 +388,40 @@ Also: `break-all`, `break-keep`, `break-normal`, `break-words`, `capitalize`, `i
 
 | Class | Values |
 |---|---|
+| `bg-blend-*` | `normal`, `screen` |
+| `drop-shadow-*` | `drop-shadow` alone; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`); `lg`, `md`, `none`, `sm`, `xl`, `xs`, `2xl` |
 | `inset-ring-*` | `inset-ring` alone; whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
 | `inset-shadow-*` | theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`); `initial`, `none`, `sm`, `xs`, `2xs` |
+| `mask-*` | `auto`, `bottom`, `center`, `contain`, `cover`, `left`, `none`, `right`, `top` |
+| `mask-b-from-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `mask-b-to-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `mask-l-from-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `mask-l-to-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `mask-linear-*` | whole numbers; arbitrary values (`[…]`); negative |
+| `mask-linear-from-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `mask-linear-to-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `mask-position-*` | arbitrary values (`[…]`) |
+| `mask-r-from-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `mask-r-to-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `mask-radial-*` | arbitrary values (`[…]`) |
+| `mask-radial-at-*` | arbitrary values (`[…]`); `bottom`, `center`, `left`, `right`, `top` |
+| `mask-radial-from-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `mask-radial-to-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `mask-size-*` | arbitrary values (`[…]`) |
+| `mask-t-from-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `mask-t-to-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `mask-x-from-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `mask-x-to-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `mask-y-from-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
+| `mask-y-to-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
 | `mix-blend-*` | `normal`, `screen` |
 | `opacity-*` | whole numbers; arbitrary values (`[…]`) |
 | `ring-*` | `ring` alone; whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`); `inset` |
 | `ring-offset-*` | whole numbers; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`) |
 | `shadow-*` | `shadow` alone; theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`); `initial`, `inner`, `lg`, `md`, `none`, `sm`, `xl`, `xs`, `2xl`, `2xs` |
+| `text-shadow-*` | theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`); `initial`, `lg`, `md`, `none`, `sm`, `xs`, `2xs` |
+
+Also: `isolate`, `isolation-auto`
 
 ### Transforms
 
@@ -442,9 +481,11 @@ Each refusal carries the hint below. `*` stands for any text.
 | Refused | Instead |
 |---|---|
 | `float-*`, `clear-*` | Floats are not supported: lay things side by side with `flex` (`flex justify-between`, or `ml-auto` on the item to push it right). |
-| `drop-shadow`, `drop-shadow-*`, `text-shadow-*` | Only boxes have shadows: use `shadow-*`, or the `boxShadow` style property, on the box. |
-| `shadow-inherit`, `inset-shadow-inherit`, `ring-inherit`, `inset-ring-inherit`, `ring-offset-inherit` | Name the colour on this element, such as `shadow-sky-500/50` or `ring-sky-500`. |
-| `blur`, `blur-*`, `backdrop-*`, `filter`, `filter-*`, `brightness-*`, `contrast-*`, `grayscale`, `grayscale-*`, `hue-rotate-*`, `-hue-rotate-*`, `invert`, `invert-*`, `saturate-*`, `sepia`, `sepia-*` | Filters are not supported: use the colour you want directly. |
+| `shadow-inherit`, `inset-shadow-inherit`, `ring-inherit`, `inset-ring-inherit`, `ring-offset-inherit`, `text-shadow-inherit`, `drop-shadow-inherit` | Name the colour on this element, such as `shadow-sky-500/50` or `ring-sky-500`. |
+| `mix-blend-plus-lighter`, `mix-blend-plus-darker` | Not one of CSS's sixteen shared blend modes: use `screen` or `lighten`. |
+| `mask-t-from-inherit`, `mask-t-to-inherit`, `mask-r-from-inherit`, `mask-r-to-inherit`, `mask-b-from-inherit`, `mask-b-to-inherit`, `mask-l-from-inherit`, `mask-l-to-inherit`, `mask-x-from-inherit`, `mask-x-to-inherit`, `mask-y-from-inherit`, `mask-y-to-inherit`, `mask-linear-from-inherit`, `mask-linear-to-inherit`, `mask-radial-from-inherit`, `mask-radial-to-inherit` | Only the mask's opacity counts: use `black`, `transparent` or an opacity such as `black/50`. |
+| `mask-conic*`, `-mask-conic*`, `mask-subtract`, `mask-exclude`, `mask-repeat-round`, `mask-repeat-space`, `mask-type-*`, `mask-clip-fill`, `mask-clip-stroke`, `mask-clip-view`, `mask-origin-fill`, `mask-origin-stroke`, `mask-origin-view` | Masks combine with `mask-intersect` or `mask-add`, repeat whole (`mask-repeat`, `mask-no-repeat`) and are linear, radial or images. |
+| `blur`, `blur-*`, `backdrop-*`, `filter`, `filter-*`, `brightness-*`, `contrast-*`, `grayscale`, `grayscale-*`, `hue-rotate-*`, `-hue-rotate-*`, `invert`, `invert-*`, `saturate-*`, `sepia`, `sepia-*` | The only filter is `drop-shadow-*`: use the colour you want directly. |
 | `inline-flex`, `inline-grid` | Use `flex` or `grid` on a block, or wrap the content in an `inline-block`. |
 | `inline-table`, `table-caption`, `table-column`, `table-column-group` | Use `table` (or the `table` tag) with rows of cells; put a caption in a block above the table. |
 | `sticky` | Pages do not scroll: use `relative`, or `fixed` to repeat a box on every page. |
@@ -466,7 +507,6 @@ Each refusal carries the hint below. `*` stands for any text.
 | `skew-*`, `-skew-*`, `rotate-x-*`, `rotate-y-*`, `rotate-z-*`, `-rotate-x-*`, `-rotate-y-*`, `-rotate-z-*`, `perspective-*`, `transform-3d`, `transform-flat`, `backface-*`, `translate-z-*`, `-translate-z-*`, `scale-z-*`, `scale-3d`, `translate-3d` | Transforms are 2D: `rotate-*`, `scale-*` and `translate-*`. |
 | `origin-*` | Not supported yet: transforms turn and scale about the box's centre. |
 | `transform`, `transform-none`, `transform-gpu`, `transform-cpu` | Not needed: `rotate-*`, `scale-*` and `translate-*` apply on their own. Remove it. |
-| `bg-blend-*` | Only normal blending, until 2D-Engine has blend modes. |
 | `*-dvh`, `*-svh`, `*-lvh`, `*-dvw`, `*-svw`, `*-lvw` | Use `h-screen` or `w-screen` (the page's height or width), or `h-full`. |
 | `*-lh` | Use a length, such as `h-6`. |
 | `font-stretch-*` | Not supported: add a condensed or expanded font and name it with `font-[…]`. |
@@ -478,7 +518,6 @@ Each refusal carries the hint below. `*` stands for any text.
 | `object-fill`, `object-none`, `object-scale-down`, `object-top*`, `object-bottom*`, `object-left*`, `object-right*`, `object-center` | Use `object-contain` or `object-cover`; images are centred. |
 | `sr-only`, `not-sr-only` | Text is drawn or it is not: leave it out of the tree, or use `hidden`. |
 | `content-none`, `content-[*` | Pseudo-elements are not drawn: add a real element to the tree. |
-| `isolate`, `isolation-auto` | Not needed: positioned boxes with `z-*` already make their own stacking context. |
 | `tabular-nums`, `proportional-nums`, `lining-nums`, `oldstyle-nums`, `slashed-zero`, `ordinal`, `diagonal-fractions`, `stacked-fractions`, `normal-nums` | Not supported yet: numbers use the font's default figures. |
 | `space-x-reverse`, `space-y-reverse`, `divide-x-reverse`, `divide-y-reverse` | Not supported: put the children in reverse order instead. |
 | `hyphens-*` | Not supported yet: lines break between words, or anywhere with `break-words`. |
@@ -499,8 +538,8 @@ Each refusal carries the hint below. `*` stands for any text.
 | Refused | Instead |
 |---|---|
 | `float`, `clear` | Floats are not supported: lay things side by side with `flex` (`flex justify-between`, or `ml-auto` on the item to push it right). |
-| `text-shadow` | Only boxes have shadows: use `shadow-*`, or the `boxShadow` style property, on the box. |
-| `filter`, `backdrop-filter`, `-webkit-backdrop-filter` | Filters are not supported: use the colour you want directly. |
+| `filter`, `backdrop-filter`, `-webkit-backdrop-filter` | The only filter is `drop-shadow-*`: use the colour you want directly. |
+| `mask`, `mask-type`, `mask-border*` | Use `maskImage`, with `maskSize`, `maskPosition`, `maskRepeat` and the other longhands. |
 | `transition*`, `animation*` | Pages are static: remove it. |
 | `cursor`, `user-select`, `pointer-events`, `touch-action`, `resize`, `scroll-*`, `appearance`, `caret-color`, `accent-color`, `will-change` | It has no effect on a page: remove it. |
 | `grid-column-start`, `grid-column-end`, `grid-row-start`, `grid-row-end`, `grid-area`, `grid-auto-flow`, `grid-template-areas`, `justify-items`, `justify-self`, `place-*` | Grid items fill the cells in source order: put the children in the order they should appear, with `col-span-*` and `row-span-*` to span. |
@@ -511,10 +550,8 @@ Each refusal carries the hint below. `*` stands for any text.
 | `list-style-position`, `list-style-image` | Markers hang outside the item (`outside`, with `paddingLeft` on the list for room) and are text or drawn shapes: use `listStyleType`. |
 | `text-indent` | Indent with `paddingLeft` on the paragraph instead. |
 | `text-underline-offset` | Not supported yet: the underline sits where the font puts it. |
-| `background-blend-mode` | Only normal blending, until 2D-Engine has blend modes. |
 | `perspective*`, `transform-style`, `backface-visibility` | Transforms are 2D: `rotate-*`, `scale-*` and `translate-*`. |
 | `transform-origin` | Not supported yet: transforms turn and scale about the box's centre. |
-| `isolation` | Not needed: positioned boxes with `zIndex` already make their own stacking context. |
 | `font-variant-numeric`, `font-feature-settings` | Not supported yet: numbers use the font's default figures. |
 | `background-size`, `background-position*`, `background-repeat`, `background-attachment`, `background-origin`, `background-clip` | Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`). |
 | `content` | Pseudo-elements are not drawn: add a real element to the tree. |
@@ -524,7 +561,8 @@ Each refusal carries the hint below. `*` stands for any text.
 
 | Refused | Instead |
 |---|---|
-| `mix-blend-*`, `mix-blend-mode` | Only normal blending, until 2D-Engine has blend modes. |
+| `mask-* on inline text` | Put the mask on a block or an `inline-block`. |
+| `absolute box in a grouped inline element` | Make the element an `inline-block`, or move the absolute box out of it. |
 | `align-top`, `align-bottom` | Not supported yet on inline boxes: use `align-middle`, or `flex items-start` / `items-end` on the parent. |
 | `align-text-top`, `align-text-bottom` | On text, use `align-super`, `align-sub` or a length such as `align-[4px]`; on images and inline blocks they work. |
 | `nested align-middle` | Put `align-middle` on the outermost inline box only. |

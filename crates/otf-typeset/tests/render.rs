@@ -338,7 +338,7 @@ fn the_bundled_fonts_cover_what_added_fonts_do_not() {
 #[test]
 fn what_cannot_be_drawn_is_an_error_not_dropped() {
     let t = tree(
-        r#"{"type": "div", "children": [{"type": "div", "className": "mix-blend-multiply h-4"}]}"#,
+        r#"{"type": "div", "children": [{"type": "div", "className": "mask-[url(none.png)] h-4"}]}"#,
     );
     let e = render_image(
         &t,
@@ -346,8 +346,110 @@ fn what_cannot_be_drawn_is_an_error_not_dropped() {
         &ImageOptions::new((20.0, 20.0)).base(Base::Tailwind),
     )
     .unwrap_err();
-    assert_eq!(e.code(), ErrorCode::Unsupported);
-    assert!(e.to_string().contains("mix-blend-mode"), "{e}");
+    assert_eq!(e.code(), ErrorCode::Invalid);
+    assert!(
+        e.to_string()
+            .contains("image \"none.png\": no image has this key at div > div[1]"),
+        "{e}"
+    );
+}
+
+/// The pixel at the middle of a 20 px square page.
+fn middle(json: &str) -> [u8; 4] {
+    let data = rgba(
+        &tree(json),
+        &resources(),
+        ImageOptions::new((20.0, 20.0)).base(Base::Tailwind),
+    );
+    pixel(&data, 20, 10, 10)
+}
+
+#[test]
+fn a_blend_stops_at_its_stacking_context() {
+    let page = |class: &str, inner: &str| {
+        format!(
+            r##"{{"type": "div", "className": "h-full bg-[#ff8000]", "children": [
+                {{"type": "div", "className": "h-full {class}", "children": [
+                    {{"type": "div", "className": "h-full bg-[#808080] mix-blend-multiply {inner}"}}]}}]}}"##
+        )
+    };
+    let blended = [128, 64, 0, 255];
+    let alone = [128, 128, 128, 255];
+    assert_eq!(middle(&page("", "")), blended);
+    // Clips let it through, one or many, the context's own included.
+    assert_eq!(middle(&page("overflow-hidden", "")), blended);
+    assert_eq!(
+        middle(&page("overflow-hidden rounded-sm", "overflow-hidden")),
+        blended
+    );
+    let clipped = page("", "").replacen("bg-[#ff8000]", "bg-[#ff8000] overflow-hidden", 1);
+    assert_eq!(middle(&clipped), blended);
+    // Everything that makes a stacking context stops it.
+    for class in [
+        "isolate",
+        "relative z-0",
+        "rotate-0 translate-x-[0.001px]",
+        "opacity-99",
+        "drop-shadow-[0_0_0_#fff]",
+        "mask-[linear-gradient(#000,#000)]",
+    ] {
+        let [r, g, b, _] = middle(&page(class, ""));
+        for v in [r, g, b] {
+            assert!(v.abs_diff(alone[0]) <= 3, "{class}: {r} {g} {b}");
+        }
+    }
+}
+
+#[test]
+fn an_inline_element_fades_and_blends_as_one() {
+    let span = |class: &str| {
+        middle(&format!(
+            r##"{{"type": "div", "className": "h-full bg-white text-[40px]/[20px]", "children": [
+                {{"type": "span", "className": "bg-black text-black {class}", "children": [
+                    {{"type": "#text", "text": "HHH"}}]}}]}}"##
+        ))
+    };
+    assert_eq!(span(""), [0, 0, 0, 255]);
+    // Text and background fade together: no darker where they overlap.
+    assert_eq!(span("opacity-50"), [128, 128, 128, 255]);
+    assert_eq!(span("opacity-0"), [255, 255, 255, 255]);
+    // Atomic inlines fade with the element they are in.
+    let atom = r##"{"type": "p", "className": "bg-white leading-[0]", "children": [
+        {"type": "span", "className": "opacity-50", "children": [
+            {"type": "span", "className": "inline-block h-5 w-5 bg-black"}]}]}"##;
+    assert_eq!(middle(atom), [128, 128, 128, 255]);
+}
+
+#[test]
+fn a_backgrounds_blend_stays_in_its_box() {
+    let json = r##"{"type": "div", "className": "h-full bg-[#ff0000]", "children": [
+        {"type": "div", "className": "h-full bg-[#00ff00] bg-blend-screen",
+         "style": {"backgroundImage": "linear-gradient(#0000ff, #0000ff)"}}]}"##;
+    assert_eq!(middle(json), [0, 255, 255, 255]);
+}
+
+#[test]
+fn mask_images_are_checked_like_img() {
+    let t = tree(
+        r##"{"type": "div", "className": "h-full bg-black mask-[url(half.png)] mask-size-[100%]"}"##,
+    );
+    let mut r = Resources::new();
+    r.add_image("half.png", png(4, 4, [255, 255, 255, 128]));
+    let options = || ImageOptions::new((20.0, 20.0)).base(Base::Tailwind);
+    let data = rgba(&t, &r, options());
+    assert_eq!(pixel(&data, 20, 10, 10)[3], 255, "over a white page");
+    assert!(pixel(&data, 20, 10, 10)[0].abs_diff(127) <= 1);
+    // One that does not decode is an error too.
+    r.add_image("half.png", b"not a picture".to_vec());
+    let e = render_image(&t, &r, &options()).unwrap_err();
+    assert_eq!(e.code(), ErrorCode::Invalid);
+    assert!(e.to_string().contains("half.png"), "{e}");
+    // It counts towards the pixel limit.
+    r.add_image("half.png", png(4, 4, [0, 0, 0, 255]));
+    let mut small = options();
+    small.page.max_image_pixels = 15;
+    let e = render_image(&t, &r, &small).unwrap_err();
+    assert_eq!(e.code(), ErrorCode::Limit);
 }
 
 #[test]

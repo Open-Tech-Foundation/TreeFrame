@@ -332,8 +332,8 @@ pub(crate) struct Laid {
     pub styles: Vec<otf_typeset_style::ComputedStyle>,
     /// The page boxes.
     pub pages: Vec<otf_typeset_layout::Fragment>,
-    /// Each `img` element's pixel size, by its index in document order.
-    pub sizes: HashMap<usize, (f32, f32)>,
+    /// Each image's pixel size.
+    pub sizes: paint::ImageSizes,
     #[cfg(feature = "raster")]
     pub decoded: HashMap<usize, DecodedImage>,
 }
@@ -380,12 +380,12 @@ pub(crate) fn lay_out(
     #[cfg(feature = "raster")]
     let decoded = ready.decoded;
     #[cfg(feature = "raster")]
-    let sizer = |node: usize, _: &otf_typeset_tree::ImageSource| -> Result<(f32, f32), Error> {
-        decoded
-            .get(&node)
-            .map(|d| (d.width as f32, d.height as f32))
-            .ok_or_else(|| Error::invalid("image: not decoded"))
-    };
+    let sizer =
+        |node: usize, source: &otf_typeset_tree::ImageSource| -> Result<(f32, f32), Error> {
+            decoded
+                .size(node, source)
+                .ok_or_else(|| Error::invalid("image: not decoded"))
+        };
     #[cfg(not(feature = "raster"))]
     let sizer = no_raster_sizer;
     let layout_options = otf_typeset_layout::LayoutOptions::new(width, height)
@@ -405,12 +405,18 @@ pub(crate) fn lay_out(
         (page.width, page.height, page.styles, vec![page.root])
     };
     #[cfg(feature = "raster")]
-    let sizes: HashMap<usize, (f32, f32)> = decoded
-        .iter()
-        .map(|(node, d)| (*node, (d.width as f32, d.height as f32)))
-        .collect();
+    let sizes = paint::ImageSizes {
+        sizes: decoded
+            .images
+            .iter()
+            .map(|(node, d)| (*node, (d.width as f32, d.height as f32)))
+            .collect(),
+        masks: decoded.masks,
+    };
+    #[cfg(feature = "raster")]
+    let decoded = decoded.images;
     #[cfg(not(feature = "raster"))]
-    let sizes = HashMap::new();
+    let sizes = paint::ImageSizes::default();
     Ok(Laid {
         width: page_w,
         height: page_h,

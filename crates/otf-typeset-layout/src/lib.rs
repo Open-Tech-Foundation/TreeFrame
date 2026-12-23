@@ -61,8 +61,8 @@ use crate::boxtree::{BoxKind, BoxNode, Builder, InlineItem};
 pub use crate::check::check;
 pub use crate::fonts::{Face, Fonts, Stack};
 pub use crate::fragment::{
-    Content, Fragment, InlineBox, InlinePiece, Page, Placeholder, Rect, Sides, SpanDecoration,
-    TableBorder, Text, TextSpan,
+    Content, Fragment, InlineBox, InlineGroup, InlinePiece, Page, Placeholder, Rect, Sides,
+    SpanDecoration, TableBorder, Text, TextSpan,
 };
 pub use crate::paginate::{Pages, layout_pages};
 
