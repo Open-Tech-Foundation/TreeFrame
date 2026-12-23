@@ -19,6 +19,10 @@ otf-typeset-style.workspace = true
 otf-fonts.workspace = true
 otf-2d-engine-draw.workspace = true
 otf-fonts-bundled = { version = "0.9.1", optional = true }
+# Case mappings for `text-transform`; otf-fonts already brings the rest of
+# ICU4X at this version.
+icu_casemap = "2.4.0"
+icu_locale_core = { version = "2.4.0", default-features = false }
 
 [features]
 default = ["tailwind"]

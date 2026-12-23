@@ -3,6 +3,7 @@
 
 use std::rc::Rc;
 
+use crate::case::Stretch;
 use otf_fonts::{
     Align, Atom, BaselineShift, DecorationBreak, Direction, InlineBox as FontBox, InlineEdge,
     LayoutOptions, LineHeight as FontLineHeight, Span, SpanStyle, WordBreak as FontWordBreak,
@@ -155,7 +156,6 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let mut boundary = false;
         let mut atoms: Vec<AtomBox> = Vec::new();
         let mut last_space = true;
-        let mut prev_char: Option<char> = None;
         let base_decorations = self.decorations.clone();
         let root = Scope {
             style: container,
@@ -192,12 +192,6 @@ impl<'a, 'b> Ctx<'a, 'b> {
             d
         };
         let avail = width.unwrap_or(0.0);
-        // Turkish and Azerbaijani case `i` and `ı` apart (CSS Text 3 §2.1:
-        // case mapping follows the content language).
-        let turkic = self.lang(container).is_some_and(|lang| {
-            let primary = lang.split('-').next().unwrap_or_default();
-            primary.eq_ignore_ascii_case("tr") || primary.eq_ignore_ascii_case("az")
-        });
         for item in items {
             match item {
                 InlineItem::Text {
@@ -206,12 +200,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     slot,
                 } => {
                     let s = self.style(*style);
-                    let piece = collapse(
-                        raw,
-                        (s.white_space, s.text_transform, turkic),
-                        &mut last_space,
-                        &mut prev_char,
-                    );
+                    let piece = collapse(raw, s.white_space, &mut last_space);
                     if piece.is_empty() {
                         continue;
                     }
@@ -256,7 +245,6 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     let start = text.len();
                     text.push('\n');
                     last_space = true;
-                    prev_char = Some('\n');
                     let scope = scope_of(&open, &elems);
                     specs.push(SpanSpec {
                         range: start..text.len(),
@@ -349,7 +337,6 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 }
                 InlineItem::Atomic(b) => {
                     last_space = false;
-                    prev_char = Some(OBJECT);
                     let scope = scope_of(&open, &elems);
                     let (w, ascent, descent, shift, atom) = if measure {
                         let (min, max) = self.intrinsic(b)?;
@@ -439,6 +426,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 }
             }
         }
+
+        self.transform(&mut text, &mut specs, &mut elems, &mut placeholders);
 
         let has_content = !atoms.is_empty()
             || specs.iter().any(|s| matches!(s.kind, SpanKind::Static(_)))
@@ -647,6 +636,49 @@ impl<'a, 'b> Ctx<'a, 'b> {
             first_baseline,
             last_baseline,
         })
+    }
+
+    /// Applies `text-transform` to a paragraph's text, and moves the ranges
+    /// into it to match.
+    fn transform(
+        &self,
+        text: &mut String,
+        specs: &mut [SpanSpec],
+        elems: &mut [Elem],
+        placeholders: &mut [Placeholder],
+    ) {
+        let transform = |s: &SpanSpec| match s.kind {
+            SpanKind::Text => self.style(s.style).text_transform,
+            _ => TextTransform::None,
+        };
+        if specs.iter().all(|s| transform(s) == TextTransform::None) {
+            return;
+        }
+        let stretches: Vec<Stretch<'_>> = specs
+            .iter()
+            .map(|s| Stretch {
+                range: s.range.clone(),
+                transform: transform(s),
+                lang: self.lang(s.style),
+                transparent: matches!(s.kind, SpanKind::Empty | SpanKind::Static(_)),
+            })
+            .collect();
+        let marks: Vec<usize> = placeholders
+            .iter()
+            .flat_map(|p| [p.range.start, p.range.end])
+            .collect();
+        let cased = crate::case::transform(text, &stretches, &marks);
+        drop(stretches);
+        for s in specs {
+            s.range = cased.range(&s.range);
+        }
+        for e in elems {
+            e.range = cased.range(&e.range);
+        }
+        for p in placeholders {
+            p.range = cased.range(&p.range);
+        }
+        *text = cased.text;
     }
 
     /// Sets the lines holding `line-height: normal` text again, with each
@@ -1033,14 +1065,9 @@ fn options(
     options
 }
 
-/// White-space processing (CSS Text 3 §4) and `text-transform`, for one
-/// piece of text; `last_space` carries across pieces.
-fn collapse(
-    raw: &str,
-    (white_space, transform, turkic): (WhiteSpace, TextTransform, bool),
-    last_space: &mut bool,
-    prev: &mut Option<char>,
-) -> String {
+/// White-space processing (CSS Text 3 §4), for one piece of text;
+/// `last_space` carries across pieces.
+fn collapse(raw: &str, white_space: WhiteSpace, last_space: &mut bool) -> String {
     let mut out = String::with_capacity(raw.len());
     let keep_spaces = matches!(
         white_space,
@@ -1049,8 +1076,8 @@ fn collapse(
     let keep_newlines = keep_spaces || white_space == WhiteSpace::PreLine;
     for c in raw.chars() {
         let c = if c == '\r' { '\n' } else { c };
-        let ch = if keep_spaces {
-            Some(c)
+        if keep_spaces {
+            out.push(c);
         } else if c == '\n' && keep_newlines {
             // Spaces before a kept newline go.
             while out.ends_with(' ') {
@@ -1058,39 +1085,14 @@ fn collapse(
             }
             *last_space = true;
             out.push('\n');
-            *prev = Some('\n');
-            continue;
         } else if matches!(c, ' ' | '\t' | '\n') {
-            if *last_space {
-                None
-            } else {
-                *last_space = true;
-                Some(' ')
+            if !std::mem::replace(last_space, true) {
+                out.push(' ');
             }
         } else {
             *last_space = false;
-            Some(c)
-        };
-        let Some(ch) = ch else { continue };
-        let upper = |out: &mut String| match ch {
-            'i' if turkic => out.push('İ'),
-            _ => out.extend(ch.to_uppercase()),
-        };
-        match transform {
-            TextTransform::Uppercase => upper(&mut out),
-            TextTransform::Lowercase => match ch {
-                'I' if turkic => out.push('ı'),
-                'İ' if turkic => out.push('i'),
-                _ => out.extend(ch.to_lowercase()),
-            },
-            TextTransform::Capitalize
-                if ch.is_alphabetic() && !prev.is_some_and(char::is_alphanumeric) =>
-            {
-                upper(&mut out);
-            }
-            _ => out.push(ch),
+            out.push(c);
         }
-        *prev = Some(ch);
     }
     out
 }
@@ -1099,48 +1101,19 @@ fn collapse(
 mod tests {
     use super::*;
 
-    fn run(pieces: &[(&str, WhiteSpace, TextTransform)]) -> String {
-        let (mut last, mut prev) = (true, None);
+    fn run(pieces: &[(&str, WhiteSpace)]) -> String {
+        let mut last = true;
         pieces
             .iter()
-            .map(|(t, w, x)| collapse(t, (*w, *x, false), &mut last, &mut prev))
+            .map(|(t, w)| collapse(t, *w, &mut last))
             .collect()
     }
 
     #[test]
     fn white_space_collapses_across_pieces() {
-        let n = (WhiteSpace::Normal, TextTransform::None);
-        assert_eq!(
-            run(&[("  a \n\t b ", n.0, n.1), ("  c", n.0, n.1)]),
-            "a b c"
-        );
-        assert_eq!(
-            run(&[("a  \n b", WhiteSpace::PreLine, TextTransform::None)]),
-            "a\nb"
-        );
-        assert_eq!(
-            run(&[(" a  b ", WhiteSpace::Pre, TextTransform::None)]),
-            " a  b "
-        );
-    }
-
-    #[test]
-    fn transforms() {
-        assert_eq!(
-            run(&[("hello wörld", WhiteSpace::Normal, TextTransform::Uppercase)]),
-            "HELLO WÖRLD"
-        );
-        assert_eq!(
-            run(&[(
-                "hello big-world",
-                WhiteSpace::Normal,
-                TextTransform::Capitalize
-            )]),
-            "Hello Big-World"
-        );
-        assert_eq!(
-            run(&[("ABC", WhiteSpace::Normal, TextTransform::Lowercase)]),
-            "abc"
-        );
+        let n = WhiteSpace::Normal;
+        assert_eq!(run(&[("  a \n\t b ", n), ("  c", n)]), "a b c");
+        assert_eq!(run(&[("a  \n b", WhiteSpace::PreLine)]), "a\nb");
+        assert_eq!(run(&[(" a  b ", WhiteSpace::Pre)]), " a  b ");
     }
 }

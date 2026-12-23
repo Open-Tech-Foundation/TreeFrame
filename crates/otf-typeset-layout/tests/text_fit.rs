@@ -977,7 +977,7 @@ fn a_paragraph_language_cases_text_its_way() {
 fn an_inline_element_has_its_own_language() {
     let laid = lay(&p_with(
         r#""lang": "en","#,
-        "",
+        "uppercase",
         &format!(
             r#"{}, {{"type": "span", "lang": "tr", "children": [{}]}}, {}"#,
             t("title "),
@@ -986,7 +986,7 @@ fn an_inline_element_has_its_own_language() {
         ),
     ));
     let (_, _, para) = text(&laid.page);
-    assert_eq!(para.text, "title istanbul in");
+    assert_eq!(para.text, "TITLE İSTANBUL IN");
     let ranges: Vec<_> = lines(&laid.page)[0]
         .runs
         .iter()
@@ -1118,4 +1118,36 @@ fn a_leading_fallback_does_not_change_the_font_after_it() {
         t(" hello")
     );
     assert_eq!(glyphs(&p("", &isolated)), plain, "after an isolate");
+}
+
+/// `text-transform` reads a word across elements, and the elements' boxes
+/// follow their text when it changes length.
+#[test]
+fn a_transform_reads_words_across_elements() {
+    let laid = lay(&p_with(
+        r#""lang": "nl","#,
+        "capitalize",
+        &[
+            el("span", "font-bold bg-red-500", &t("i")),
+            t("jsland en "),
+            el("span", "uppercase bg-red-500", &t("stra")),
+            el("span", "uppercase bg-red-500", &t("ße")),
+            t(" ok"),
+        ]
+        .join(","),
+    ));
+    let (_, _, para) = text(&laid.page);
+    assert_eq!(para.text, "IJsland En STRASSE Ok");
+    let x = |at: usize| {
+        runs(&para.layout)
+            .flat_map(|r| &r.glyphs)
+            .find(|g| g.cluster as usize == at)
+            .unwrap()
+            .x
+    };
+    let starts: Vec<f32> = boxes(&laid).iter().map(|b| b.pieces[0].x).collect();
+    assert_eq!(starts.len(), 3);
+    for (start, at) in starts.iter().zip([0, 11, 15]) {
+        near(*start, x(at), "an element's box starts at its text");
+    }
 }

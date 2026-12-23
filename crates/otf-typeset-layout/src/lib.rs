@@ -43,6 +43,7 @@
 
 mod block;
 mod boxtree;
+mod case;
 mod check;
 mod flex;
 mod fonts;

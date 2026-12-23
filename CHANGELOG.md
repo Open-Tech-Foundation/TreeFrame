@@ -59,6 +59,12 @@ versioning: [SemVer](https://semver.org/).
   task runner does not read.
 
 ### Changed
+- **otf-typeset-layout:** `text-transform` uses ICU's case mappings
+  (`icu_casemap`), in each element's language: Turkish and Azerbaijani `i`,
+  Lithuanian dots, Greek capitals without accents and final sigma, Dutch
+  `IJ`, `ß` to `SS`. A word that crosses elements is one word, for
+  `capitalize` too, where browsers treat each element's text alone.
+  `capitalize` no longer capitalizes the `t` of `don't`.
 - **otf-typeset, otf-typeset-layout, otf-typeset-style (breaking):**
   2D-Engine 0.6, otf-fonts 0.9.1, otf-pixels 0.9 and otf-pdf 0.6 (were 0.3,
   0.7, 0.7 and 0.4), whose types are in the API: `render_scenes` returns

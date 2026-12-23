@@ -76,7 +76,7 @@ write UI.
   HTML would isolate it, and otf-fonts has no bidi isolation.
 - **`lang`:** a BCP 47 tag (`en`, `he-IL`, `sr-Latn`), checked for shape,
   inherited. On a block it is its paragraphs' language for otf-fonts
-  (language forms) and for `text-transform` (Turkish and Azerbaijani `i`).
+  (language forms) and for `text-transform`, which reads a word across elements (Chrome does not).
   The root's is the document language: the PDF `/Lang` in T5. On an inline
   element a language different from its paragraph's is unsupported (D4)
   until otf-fonts takes a language per span (§8, item 7).
@@ -285,8 +285,9 @@ two apart means a Tailwind update never touches the contract crate.
 
 **Allowed dependencies:** `otf-fonts` 0.9+, `otf-2d-engine-{geom,color,scene,draw}`,
 `otf-2d-engine-cpu` and `otf-pixels` (feature `raster`), `otf-2d-engine-svg`
-(feature `svg`), `otf-pdf` 0.6+ with `write` (feature `pdf`). Nothing else at
-run time. `otf-pdf` reads compressed streams with `otf-compress`, whose Brotli
+(feature `svg`), `otf-pdf` 0.6+ with `write` (feature `pdf`), and `icu_casemap`
+2.4 for `text-transform`, with `icu_locale_core`, whose language type it takes
+(`otf-fonts` brings ICU4X at that version already). Nothing else at run time. `otf-pdf` reads compressed streams with `otf-compress`, whose Brotli
 decoder brings `alloc-no-stdlib` (BSD-3-Clause): `deny.toml` allows that
 licence for that one crate, as Fonts does. The default `bundled-fonts` feature adds
 `otf-fonts-bundled`, whose Noto fonts are OFL-1.1 font data: `deny.toml`
