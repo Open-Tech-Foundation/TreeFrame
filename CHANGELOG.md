@@ -20,6 +20,8 @@ versioning: [SemVer](https://semver.org/).
   naming the node, such as an `img` without `alt`; `validate` finds what does
   not depend on the drawing. `tsr verapdf`, also in CI, has veraPDF check
   the output.
+- `tsr bench`: times Typeset against react-pdf, Satori and Takumi on the same
+  templates ([bench/](bench)), and writes the README's speed table.
 - **otf-typeset-tree, otf-typeset-style, otf-typeset-layout, otf-typeset:**
   `CancelToken`, and `cancel` on every options type, to stop a render from
   another thread. It is checked between nodes and pages and gives

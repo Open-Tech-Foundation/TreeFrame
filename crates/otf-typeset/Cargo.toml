@@ -52,5 +52,10 @@ otf-pdf = { workspace = true }
 # Reading diagnostics' JSON back.
 serde_json = "1.0.157"
 
+# `tsr bench` runs it.
+[[example]]
+name = "bench"
+required-features = ["raster", "pdf"]
+
 [lints]
 workspace = true

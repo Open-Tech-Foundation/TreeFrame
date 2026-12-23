@@ -73,7 +73,7 @@ is tagged for screen readers, and can be held to PDF/UA-1 and PDF/A.
 | 🌬️ **Tailwind, if you want it** | Tailwind 4.3.5 classes, checked class by class against the CSS Tailwind itself generates; a feature you can leave out. |
 | 📄 **Real documents, not just cards** | Pagination designed in from the start: lines, table rows and blocks break across pages, with orphans, widows and `break-*`. |
 | 🦀 **Pure Rust** | No browser, no Node, no C libraries; fonts, images, drawing and PDF all come from the Open Tech Foundation's own crates. |
-| 🔒 **Safe on hostile input** | `unsafe` is forbidden; limits on input size, depth, nodes, pages and pixels; every target is fuzzed. |
+| 🔒 **Safe on hostile input** | `unsafe` is forbidden; limits on input size, depth, nodes, pages and pixels; every target is fuzzed, and most of what the fuzzer makes gets as far as rendering; a `CancelToken` stops a render from another thread. |
 | 🚫 **Nothing silently dropped** | An unsupported class or feature is an error that names it and the node, e.g. `ERR_TYPESET_UNSUPPORTED: class "float-left" at div > p[2]`. |
 | 🔁 **Deterministic** | The same input writes the same bytes, in every format. |
 
@@ -90,6 +90,32 @@ is tagged for screen readers, and can be held to PDF/UA-1 and PDF/A.
 
 Each Satori and react-pdf entry links to the part of its own documentation
 it comes from; — means that documentation does not cover it.
+
+### Speed
+
+<!-- bench:start (written by `tsr bench`; do not edit) -->
+| Template | Library | Median time | Pages | File |
+| --- | --- | ---: | ---: | ---: |
+| Social card, 1200 × 630 | **Typeset** | 68.2 ms | 1 | 44 kB |
+|  | Takumi 2.23.2 | 2.85 ms | 1 | 33 kB |
+|  | Satori 0.67.1 + resvg-js 2.6.2 | 19.7 ms | 1 | 36 kB |
+| Invoice, 1 page | **Typeset** | 8.65 ms | 1 | 12 kB |
+|  | takumi-pdf 0.22.2 | 8.73 ms | 1 | 12 kB |
+|  | react-pdf 4.9.2 | 21.7 ms | 1 | 11 kB |
+| Statement, 1,200 rows | **Typeset** | 473 ms | 33 | 234 kB |
+|  | takumi-pdf 0.22.2 | 419 ms | 33 | 155 kB |
+|  | react-pdf 4.9.2 | 4,040 ms | 32 | 145 kB |
+
+Measured 2026-12-23 on Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz, Node v26.15.0.
+<!-- bench:end -->
+
+The same template in every library, from its tree to the encoded file, each
+in a process of its own, with its default settings and fonts loaded once
+beforehand. Typeset is called from Rust and its time includes reading the tree
+from JSON; the others are called from Node.
+[bench/](https://github.com/Open-Tech-Foundation/Typeset/tree/main/bench) has
+the templates and the script; run it yourself with `tsr bench`. Most of the
+card's time is PNG compression, in otf-pixels.
 
 ## What it does
 
@@ -162,6 +188,7 @@ tsr tailwind:check  # the Tailwind fixture matches the pinned Tailwind release
 tsr verapdf         # check PDF/UA and PDF/A output with veraPDF
 tsr reference       # regenerate docs/SUPPORTED.md, supported.json, tree.schema.json
 tsr svg:check       # SVG output validates and matches the PNG goldens in Chrome
+tsr bench           # time Typeset, react-pdf, Satori and Takumi (Node, a quiet machine)
 tsr fuzz            # a short run of every fuzz target (nightly + cargo-fuzz)
 ```
 

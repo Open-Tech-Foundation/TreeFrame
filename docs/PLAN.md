@@ -410,6 +410,10 @@ allows that licence for that crate only, as Fonts does.
   by reading the PDF back.
 - **T6 — Hardening.** Fuzzing the whole pipeline, limits under hostile trees,
   committed benches against react-pdf, Satori and Takumi on the same templates.
+  *Done:* the fuzz targets edit inputs as trees (`fuzz/src/lib.rs`), and
+  `tsr fuzz` fails when under 20% of a target's inputs are rendered; a
+  `CancelToken` stops a render between nodes and pages (§7); `bench/` times
+  the same templates in each library, and writes the README's table.
 - **T7 — Agent corpus.** A committed set of templates written by AI agents
   (invoice, receipt, report, card). *Check:* no unsupported-class errors beyond
   those listed in the docs; every gap found is fixed or documented.
