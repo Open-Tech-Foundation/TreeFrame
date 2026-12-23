@@ -62,6 +62,7 @@ struct Painter<'p, 's> {
     /// The font handles this scene has recorded.
     declared: std::collections::HashSet<u32>,
     tags: Tags<'p>,
+    options: &'p crate::PageOptions,
 }
 
 /// The structure a scene's content is tagged with, for PDF.
@@ -127,6 +128,7 @@ pub(crate) fn paint_root(
     sizes: &ImageSizes,
     reg: &mut Registry,
     tags: Tags<'_>,
+    options: &crate::PageOptions,
 ) -> Result<Scene, Error> {
     let mut scene = Scene::with_unit(SceneUnit::Pixel);
     {
@@ -137,6 +139,7 @@ pub(crate) fn paint_root(
             reg,
             declared: std::collections::HashSet::new(),
             tags,
+            options,
         };
         // CSS composites in gamma-encoded sRGB (2D-Engine D-100).
         painter
@@ -594,6 +597,7 @@ impl Painter<'_, '_> {
         py0: f32,
         blend: BlendMode,
     ) -> Result<(), Error> {
+        self.options.go_on()?;
         self.tags.repeated += usize::from(frag.repeated);
         let done = self.context_inner(frag, outer, px0, py0, blend);
         self.tags.repeated -= usize::from(frag.repeated);
@@ -1147,6 +1151,7 @@ impl Painter<'_, '_> {
     /// Paints a box that is no stacking context: its background, borders
     /// and content, leaving its positioned descendants to its context.
     fn plain(&mut self, frag: &Fragment, outer: Affine, px0: f32, py0: f32) -> Result<(), Error> {
+        self.options.go_on()?;
         self.tags.repeated += usize::from(frag.repeated);
         let done = self.plain_inner(frag, outer, px0, py0);
         self.tags.repeated -= usize::from(frag.repeated);

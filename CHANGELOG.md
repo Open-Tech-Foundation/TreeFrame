@@ -20,6 +20,10 @@ versioning: [SemVer](https://semver.org/).
   naming the node, such as an `img` without `alt`; `validate` finds what does
   not depend on the drawing. `tsr verapdf`, also in CI, has veraPDF check
   the output.
+- **otf-typeset-tree, otf-typeset-style, otf-typeset-layout, otf-typeset:**
+  `CancelToken`, and `cancel` on every options type, to stop a render from
+  another thread. It is checked between nodes and pages and gives
+  `ERR_TYPESET_CANCELLED` (`ErrorCode::Cancelled`).
 - **otf-typeset-tree:** `alt` on `img` and `svg`, and `scope` on `th`
   (`HeaderScope`).
 - **otf-typeset-layout:** `TextSpan::text` (the text node a span is from),

@@ -97,7 +97,7 @@ pub use otf_2d_engine_color::Color;
 pub use otf_2d_engine_scene::Scene;
 pub use otf_typeset_layout::{Face, Fonts, Page, Sides};
 pub use otf_typeset_style::{Base, ColorScheme, Theme};
-pub use otf_typeset_tree::{Error, ErrorCode, Limit, Limits, Tree};
+pub use otf_typeset_tree::{CancelToken, Error, ErrorCode, Limit, Limits, Tree};
 
 pub use crate::page::{PageSize, Unit};
 
@@ -185,9 +185,16 @@ pub struct PageOptions {
     /// classes apply. Nothing else changes, the page's background included.
     /// Default [`ColorScheme::Light`].
     pub color_scheme: ColorScheme,
+    /// Stops the render between nodes and pages. Default none.
+    pub cancel: Option<CancelToken>,
 }
 
 impl PageOptions {
+    /// An error once the render was cancelled.
+    pub(crate) fn go_on(&self) -> Result<(), Error> {
+        self.cancel.as_ref().map_or(Ok(()), CancelToken::check)
+    }
+
     /// A page of `size`, with no margins: a [`PageSize`], or a
     /// `(width, height)` pair in CSS px.
     pub fn new(size: impl Into<PageSize>) -> Self {
@@ -200,6 +207,7 @@ impl PageOptions {
             max_pages: DEFAULT_MAX_PAGES,
             base: Base::default(),
             color_scheme: ColorScheme::default(),
+            cancel: None,
         }
     }
 
@@ -231,6 +239,14 @@ impl PageOptions {
     #[must_use]
     pub fn color_scheme(mut self, color_scheme: ColorScheme) -> Self {
         self.color_scheme = color_scheme;
+        self
+    }
+
+    /// Lets `cancel` stop the render from another thread: it checks between
+    /// nodes and pages, and returns `ERR_TYPESET_CANCELLED`.
+    #[must_use]
+    pub fn cancel(mut self, cancel: CancelToken) -> Self {
+        self.cancel = Some(cancel);
         self
     }
 
@@ -277,6 +293,7 @@ pub fn render_scenes(
             &laid.sizes,
             &mut reg,
             paint::Tags::default(),
+            options,
         )?);
     }
     let images = laid.images(&reg.images);
@@ -394,7 +411,8 @@ pub(crate) fn lay_out(
     let sizer = no_raster_sizer;
     let layout_options = otf_typeset_layout::LayoutOptions::new(width, height)
         .image_size(&sizer)
-        .margins(m);
+        .margins(m)
+        .cancel(options.cancel.clone().unwrap_or_default());
     let (page_w, page_h, styles, pages) = if paginate {
         let pages = otf_typeset_layout::layout_pages(
             tree,
@@ -461,6 +479,7 @@ fn render_page(
         &laid.sizes,
         &mut reg,
         paint::Tags::default(),
+        options,
     )?;
     Ok(Rendered {
         scene,

@@ -60,6 +60,7 @@
 //! `style` values are numbers or strings. Links are `https://` URLs or `#id`.
 #![forbid(unsafe_code)]
 
+mod cancel;
 mod convert;
 mod error;
 pub mod gaps;
@@ -70,6 +71,7 @@ mod path;
 mod schema;
 mod validate;
 
+pub use cancel::CancelToken;
 pub use error::{Error, ErrorCode};
 pub use limits::{Limit, Limits, MAX_DEPTH_CEILING};
 pub use node::{

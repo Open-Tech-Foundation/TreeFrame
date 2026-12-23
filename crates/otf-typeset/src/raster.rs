@@ -82,6 +82,14 @@ impl ImageOptions {
         self
     }
 
+    /// Lets `cancel` stop the render from another thread: it checks between
+    /// nodes and pages, and returns `ERR_TYPESET_CANCELLED`.
+    #[must_use]
+    pub fn cancel(mut self, cancel: crate::CancelToken) -> Self {
+        self.page.cancel = Some(cancel);
+        self
+    }
+
     /// Turns the page so its longer side is horizontal, as CSS's
     /// `landscape`. Already landscape, it stays as it is.
     #[must_use]
@@ -133,6 +141,7 @@ pub fn render_image(
     options: &ImageOptions,
 ) -> Result<Vec<u8>, Error> {
     let (pixmap, width, height) = render_pixels(tree, resources, options)?;
+    options.page.go_on()?;
     let image = crate::images::from_premultiplied(width, height, pixmap.data())
         .map_err(|e| Error::invalid(format!("encoding: {e}")))?;
     let quality =
@@ -181,6 +190,7 @@ pub(crate) fn render_pixels(
         .map(|i| ImageView::new(&i.pixels, i.width, i.height, PixelFormat::Rgba8Premul))
         .collect();
 
+    page.go_on()?;
     let mut pixmap = Pixmap::new(width, height, PixelFormat::Rgba8Premul);
     let mut params: RenderParams<'_> = RenderParams::new(width, height);
     params.base_color = options.background.unwrap_or(Color::TRANSPARENT);

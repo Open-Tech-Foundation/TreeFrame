@@ -11,7 +11,7 @@ use otf_typeset_style::{
     BoxSizing, ComputedStyle, Direction, Display, Length, LengthAuto, LineHeight, ObjectFit,
     Overflow, Position, Size,
 };
-use otf_typeset_tree::{Error, NodePath};
+use otf_typeset_tree::{CancelToken, Error, NodePath};
 
 use crate::boxtree::{BoxKind, BoxNode, Marker};
 use crate::fonts::FontCache;
@@ -107,6 +107,8 @@ pub(crate) struct Pending<'b> {
 
 pub(crate) struct Ctx<'a, 'b> {
     pub styles: &'a [ComputedStyle],
+    /// Stops it between boxes.
+    pub cancel: CancelToken,
     /// Each style's language (`lang`), by the same index.
     pub langs: &'a [Option<String>],
     /// Elements that are links or have an `id` (their inline boxes are
@@ -233,6 +235,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
             laid: HashMap::new(),
             next_placeholder: 0,
             decorations: Vec::new(),
+            cancel: CancelToken::new(),
         }
     }
 
@@ -260,6 +263,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
         cb_height: Option<f32>,
         sizing: Sizing,
     ) -> Result<Laid<'b>, Error> {
+        self.cancel.check()?;
         // The containing block's height reaches a box only through its own
         // percentages; below it, children resolve against the box itself.
         // Dropping it otherwise lets a flex item's passes share layouts.

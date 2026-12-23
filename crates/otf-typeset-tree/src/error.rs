@@ -20,6 +20,8 @@ pub enum ErrorCode {
     /// Input over one of the [`Limits`](crate::Limits). [`Error::limit`] says
     /// which.
     Limit,
+    /// The caller stopped it, through a [`CancelToken`](crate::CancelToken).
+    Cancelled,
 }
 
 impl ErrorCode {
@@ -29,6 +31,7 @@ impl ErrorCode {
             Self::Unsupported => "ERR_TYPESET_UNSUPPORTED",
             Self::Invalid => "ERR_TYPESET_INVALID",
             Self::Limit => "ERR_TYPESET_LIMIT",
+            Self::Cancelled => "ERR_TYPESET_CANCELLED",
         }
     }
 }

@@ -20,7 +20,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use otf_typeset_tree::{
-    Dir, Element, Error, Node, NodePath, Segment, StyleValue, Tag, Text, Tree, Vector,
+    CancelToken, Dir, Element, Error, Node, NodePath, Segment, StyleValue, Tag, Text, Tree, Vector,
 };
 
 use crate::base::{self, Base};
@@ -138,7 +138,18 @@ impl Styles {
 /// does not have, and `ERR_TYPESET_INVALID` for a value it cannot read, each
 /// with the node's path.
 pub fn compute(tree: &Tree, theme: &Theme, base: Base, media: Media) -> Result<Styles, Error> {
-    run(tree, theme, base, media, None)
+    compute_cancellable(tree, theme, base, media, &CancelToken::new())
+}
+
+/// [`compute`], which `cancel` stops between nodes.
+pub fn compute_cancellable(
+    tree: &Tree,
+    theme: &Theme,
+    base: Base,
+    media: Media,
+    cancel: &CancelToken,
+) -> Result<Styles, Error> {
+    run(tree, theme, base, media, None, cancel)
 }
 
 /// Every problem [`compute`] would stop at, in the order it meets them:
@@ -175,7 +186,14 @@ pub fn compute_checked(
     let mut problems = Vec::new();
     // Collecting, the run records each problem and goes on without the
     // class or property at fault; it only stops where nothing can follow.
-    match run(tree, theme, base, media, Some(&mut problems)) {
+    match run(
+        tree,
+        theme,
+        base,
+        media,
+        Some(&mut problems),
+        &CancelToken::new(),
+    ) {
         Ok(styles) => (Some(styles), problems),
         Err(e) => {
             problems.push(e);
@@ -192,6 +210,7 @@ fn run(
     base: Base,
     media: Media,
     problems: Option<&mut Vec<Error>>,
+    cancel: &CancelToken,
 ) -> Result<Styles, Error> {
     let mut cascade = Cascade {
         theme,
@@ -254,6 +273,7 @@ fn run(
         styles.push(style);
     }
     while let Some(frame) = stack.last_mut() {
+        cancel.check()?;
         let Some(node) = frame.children.get(frame.next) else {
             stack.pop();
             path.pop();

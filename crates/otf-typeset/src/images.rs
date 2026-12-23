@@ -37,9 +37,10 @@ pub(crate) fn decode(
     tree: &Tree,
     styles: &[otf_typeset_style::ComputedStyle],
     resources: &Resources,
-    max_pixels: u64,
+    options: &crate::PageOptions,
     mut problems: Option<&mut Vec<Error>>,
 ) -> Result<Decoded, Error> {
+    let max_pixels = options.max_image_pixels;
     let mut out = Decoded::default();
     let mut masks: Vec<(String, DecodedImage)> = Vec::new();
     let mut by_key: HashMap<String, DecodedImage> = HashMap::new();
@@ -58,6 +59,7 @@ pub(crate) fn decode(
     let mut node = Some(root);
     loop {
         if let Some(current) = node.take() {
+            options.go_on()?;
             if !matches!(current, Node::Text(_)) {
                 let images = styles.get(index).map_or(&[][..], |s| &s.mask_image);
                 for image in images {

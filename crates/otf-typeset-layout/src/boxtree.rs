@@ -10,7 +10,8 @@ use otf_typeset_style::{
     Radius, Styles, TextAlign, TextTransform, VerticalAlign, WhiteSpace, svg_paint,
 };
 use otf_typeset_tree::{
-    Error, ImageSource, Node, NodePath, Paint, Segment, Shape, ShapeKind, Tag, Text, Tree, Vector,
+    CancelToken, Error, ImageSource, Node, NodePath, Paint, Segment, Shape, ShapeKind, Tag, Text,
+    Tree, Vector,
 };
 
 /// A box.
@@ -187,6 +188,8 @@ pub(crate) struct Builder<'a> {
     numbers: &'a crate::PageNumbers,
     /// `<PageNumber/>`s met so far.
     next_number: usize,
+    /// Stops it between nodes.
+    pub cancel: CancelToken,
     /// How many text nodes came before.
     next_text: usize,
     /// Elements that are links or have an `id`: their inline boxes are
@@ -232,6 +235,7 @@ impl<'a> Builder<'a> {
             problems: None,
             table_part: false,
             counters: vec![0],
+            cancel: CancelToken::new(),
         }
     }
 
@@ -306,6 +310,7 @@ impl<'a> Builder<'a> {
     }
 
     fn node(&mut self, node: &Node, segment: Segment) -> Result<Built, Error> {
+        self.cancel.check()?;
         let index = match node {
             Node::Text(_) => return Ok(Built::None),
             _ => {

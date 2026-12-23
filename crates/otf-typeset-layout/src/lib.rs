@@ -54,7 +54,7 @@ mod paginate;
 mod table;
 
 use otf_typeset_style::{ComputedStyle, Position, Styles};
-use otf_typeset_tree::{Error, ImageSource, Tree};
+use otf_typeset_tree::{CancelToken, Error, ImageSource, Tree};
 
 use crate::block::{Ctx, Pending, Sizing, place};
 use crate::boxtree::{BoxKind, BoxNode, Builder, InlineItem};
@@ -86,6 +86,8 @@ pub struct LayoutOptions<'a> {
     /// placed on the whole page, margins included (docs/PLAN.md D6).
     /// Default none.
     pub margins: Sides,
+    /// Stops the layout between boxes and pages.
+    pub cancel: CancelToken,
     /// What page placeholders read.
     pub(crate) numbers: PageNumbers,
 }
@@ -102,6 +104,7 @@ impl<'a> LayoutOptions<'a> {
             height,
             image_size: &no_images,
             margins: Sides::default(),
+            cancel: CancelToken::new(),
             numbers: PageNumbers::default(),
         }
     }
@@ -110,6 +113,13 @@ impl<'a> LayoutOptions<'a> {
     #[must_use]
     pub fn image_size(mut self, image_size: ImageSizer<'a>) -> Self {
         self.image_size = image_size;
+        self
+    }
+
+    /// Sets what stops the layout between boxes and pages.
+    #[must_use]
+    pub fn cancel(mut self, cancel: CancelToken) -> Self {
+        self.cancel = cancel;
         self
     }
 
@@ -200,6 +210,7 @@ pub(crate) fn run(
         return Err(Error::invalid("page size with margins is not finite"));
     }
     let mut builder = Builder::new(styles, options.image_size, &options.numbers);
+    builder.cancel = options.cancel.clone();
     let root = builder.root(tree)?;
     let anchors = std::mem::take(&mut builder.anchors);
     let langs = builder.langs;
@@ -210,6 +221,7 @@ pub(crate) fn run(
     let mut page = Fragment::new(page_style, None, sheet);
     {
         let mut ctx = Ctx::new(&styles, &langs, &anchors, fonts);
+        ctx.cancel = options.cancel.clone();
         // What the styles and fonts decide, before measuring: the checks
         // `check` reports, stopping at the first.
         if let Some(root) = &root {

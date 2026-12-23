@@ -47,6 +47,14 @@ impl SvgOptions {
         self
     }
 
+    /// Lets `cancel` stop the render from another thread: it checks between
+    /// nodes and pages, and returns `ERR_TYPESET_CANCELLED`.
+    #[must_use]
+    pub fn cancel(mut self, cancel: crate::CancelToken) -> Self {
+        self.page.cancel = Some(cancel);
+        self
+    }
+
     /// Turns the page so its longer side is horizontal, as CSS's
     /// `landscape`. Already landscape, it stays as it is.
     #[must_use]
@@ -110,6 +118,7 @@ pub fn render_svg(
         .with_images(&images)
         .with_id_prefix(&options.id_prefix);
     let extent = Size::new(f64::from(page.width), f64::from(page.height));
+    page.go_on()?;
     write_svg(&rendered.scene, extent, &svg).map_err(error)
 }
 

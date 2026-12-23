@@ -862,3 +862,17 @@ fn dark_follows_the_colour_scheme() {
         );
     }
 }
+
+#[test]
+fn a_cancelled_cascade_stops() {
+    use otf_typeset_style::compute_cancellable;
+    use otf_typeset_tree::CancelToken;
+
+    let json = r#"{"type": "div", "children": [{"type": "p"}]}"#;
+    let tree = Tree::from_json(json.as_bytes()).unwrap();
+    let token = CancelToken::new();
+    let run = || compute_cancellable(&tree, &Theme::new(), Base::Browser, A4, &token);
+    assert_eq!(run().unwrap().len(), 2);
+    token.cancel();
+    assert_eq!(run().unwrap_err().code(), ErrorCode::Cancelled);
+}

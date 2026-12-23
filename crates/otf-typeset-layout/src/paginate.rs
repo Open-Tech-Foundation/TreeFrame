@@ -107,6 +107,7 @@ fn with<'a>(options: &LayoutOptions<'a>, numbers: PageNumbers) -> LayoutOptions<
         height: options.height,
         image_size: options.image_size,
         margins: options.margins,
+        cancel: options.cancel.clone(),
         numbers,
     }
 }
@@ -773,6 +774,7 @@ impl<'p> Plan<'p> {
         let count = self.ranges.len();
         let mut pages = Vec::with_capacity(count);
         for (k, range) in self.ranges.iter().enumerate() {
+            options.cancel.check()?;
             let slice = Slice::new(self, range, k == 0, k + 1 == count);
             let mut root = Fragment::new(page.root.style, None, page.root.rect);
             let flow = page

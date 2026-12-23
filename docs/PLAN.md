@@ -313,8 +313,11 @@ writer allows it.
   parser and layout are fuzzed.
 - **Limits, each with a default and an error naming the limit:** nodes, tree
   depth, text bytes, pages, page and image size, decoded image pixels.
-- A cancel/budget hook is checked during layout and painting, not only
-  between pages.
+- **Cancelling:** `PageOptions::cancel` takes a `CancelToken`, checked
+  between nodes while computing styles, laying out and painting, between
+  images, and between pages; the render returns `ERR_TYPESET_CANCELLED`.
+  Rasterizing and encoding one image, and writing a PDF's fonts, each run
+  to their end.
 - **Text stays text.** Nothing is parsed as markup, so data cannot inject
   anything.
 

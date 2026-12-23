@@ -338,6 +338,14 @@ impl PdfOptions {
         self
     }
 
+    /// Lets `cancel` stop the render from another thread: it checks between
+    /// nodes and pages, and returns `ERR_TYPESET_CANCELLED`.
+    #[must_use]
+    pub fn cancel(mut self, cancel: crate::CancelToken) -> Self {
+        self.page.cancel = Some(cancel);
+        self
+    }
+
     /// Turns the page so its longer side is horizontal, as CSS's
     /// `landscape`. Already landscape, it stays as it is.
     #[must_use]
@@ -461,6 +469,7 @@ pub fn render_pdf(
             &laid.sizes,
             &mut reg,
             paint::Tags::new(&structure, page == 0),
+            &options.page,
         )?);
     }
 
@@ -493,6 +502,7 @@ pub fn render_pdf(
     let _ = ImageRef::new(0);
     let extent = Size::new(f64::from(laid.width), f64::from(laid.height));
     for scene in &scenes {
+        options.page.go_on()?;
         add_scene(&mut writer, scene, extent)?;
     }
 
@@ -530,9 +540,11 @@ pub fn render_pdf(
         ..Info::default()
     };
     describe(&mut writer, info, tree, &structure).map_err(write_error)?;
+    options.page.go_on()?;
     let doc = writer
         .finish()
         .map_err(|e| refused(e, tree, &structure, &laid))?;
+    options.page.go_on()?;
     let save = match profiles.as_ref().and_then(Profiles::pdfa) {
         Some(profile) => SaveOptions::for_pdfa(profile),
         None => SaveOptions::default(),

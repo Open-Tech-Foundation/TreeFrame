@@ -1462,3 +1462,43 @@ fn captions_go_above_and_below_as_in_chrome() {
     ));
     close(rect(&page, 0), (0.0, 0.0, 120.0, 14.0));
 }
+
+#[test]
+fn a_cancelled_layout_stops_at_the_next_node() {
+    use std::cell::Cell;
+
+    use otf_typeset_layout::layout_pages;
+    use otf_typeset_tree::CancelToken;
+
+    let img = r#"{"type": "img", "src": "a"}"#;
+    let json = format!(
+        r#"{{"type": "div", "children": [{}]}}"#,
+        [img; 50].join(",")
+    );
+    let tree = Tree::from_json(json.as_bytes()).unwrap();
+    let media = Media::new(400.0, 300.0);
+    let styles = compute(&tree, &Theme::new(), Base::Browser, media).unwrap();
+    for paginate in [false, true] {
+        // Measuring the third image cancels it.
+        let token = CancelToken::new();
+        let measured = Cell::new(0);
+        let sizer = |_: usize, _: &ImageSource| -> Result<(f32, f32), Error> {
+            measured.set(measured.get() + 1);
+            if measured.get() == 3 {
+                token.cancel();
+            }
+            Ok((10.0, 10.0))
+        };
+        let options = LayoutOptions::new(400.0, 300.0)
+            .image_size(&sizer)
+            .cancel(token.clone());
+        let fonts = Fonts::new();
+        let e = if paginate {
+            layout_pages(&tree, &styles, &fonts, &options, 10).unwrap_err()
+        } else {
+            layout(&tree, &styles, &fonts, &options).unwrap_err()
+        };
+        assert_eq!(e.code(), ErrorCode::Cancelled);
+        assert_eq!(measured.get(), 3, "it went on");
+    }
+}

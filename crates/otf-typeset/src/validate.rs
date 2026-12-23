@@ -116,7 +116,8 @@ impl From<crate::PdfOptions> for ValidateOptions {
 #[non_exhaustive]
 pub struct Diagnostic {
     /// The stable code: `ERR_TYPESET_UNSUPPORTED`, `ERR_TYPESET_INVALID` or
-    /// `ERR_TYPESET_LIMIT`.
+    /// `ERR_TYPESET_LIMIT`; `ERR_TYPESET_CANCELLED` last, if checking was
+    /// stopped.
     pub code: &'static str,
     /// The node at fault, as `div#invoice > p[2]`; `None` for problems
     /// with the options or the document as a whole.
@@ -381,19 +382,21 @@ pub(crate) fn before_layout(
             p.extend(found);
             styles
         }
-        None => Some(otf_typeset_style::compute(
+        None => Some(otf_typeset_style::compute_cancellable(
             tree,
             &resources.theme,
             options.base,
             media,
+            &options.cancel.clone().unwrap_or_default(),
         )?),
     };
+    options.go_on()?;
     #[cfg(feature = "raster")]
     let decoded = crate::images::decode(
         tree,
         styles.as_ref().map_or(&[][..], Styles::as_slice),
         resources,
-        options.max_image_pixels,
+        options,
         problems.as_deref_mut(),
     )?;
     #[cfg(feature = "pdf")]
@@ -437,9 +440,14 @@ pub(crate) fn before_layout(
 #[cfg(test)]
 fn known(code: &str) -> bool {
     use otf_typeset_tree::ErrorCode;
-    [ErrorCode::Unsupported, ErrorCode::Invalid, ErrorCode::Limit]
-        .iter()
-        .any(|c| c.as_str() == code)
+    [
+        ErrorCode::Unsupported,
+        ErrorCode::Invalid,
+        ErrorCode::Limit,
+        ErrorCode::Cancelled,
+    ]
+    .iter()
+    .any(|c| c.as_str() == code)
 }
 
 #[cfg(test)]
