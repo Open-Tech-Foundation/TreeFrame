@@ -394,6 +394,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "itoa"
+version = "1.0.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+
+[[package]]
 name = "jobserver"
 version = "0.1.36"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -440,6 +446,12 @@ dependencies = [
  "cfg-if",
  "digest",
 ]
+
+[[package]]
+name = "memchr"
+version = "2.8.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "once_cell"
@@ -544,6 +556,16 @@ dependencies = [
  "otf-fonts-core",
  "otf-fonts-layout",
  "otf-fonts-shape",
+ "otf-fonts-woff",
+]
+
+[[package]]
+name = "otf-fonts-bundled"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3b159ac850808f9d5d0d057816e3a8b103db33d165eac94fa9560965c2bd6ac3"
+dependencies = [
+ "otf-fonts-core",
 ]
 
 [[package]]
@@ -592,6 +614,15 @@ dependencies = [
  "otf-fonts-core",
  "read-fonts",
  "skera",
+]
+
+[[package]]
+name = "otf-fonts-woff"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b7ef331208a1b136b9980a05c1ec8dfc3716a4b151e535dc1817bd6c2cc29ba8"
+dependencies = [
+ "otf-compress",
 ]
 
 [[package]]
@@ -692,10 +723,22 @@ version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a1851ac48fda909c31020d9cf1b7f4823f85cde4126e5da7d3930bce62cc4818"
 dependencies = [
+ "otf-pixels-codec-avif",
  "otf-pixels-codec-jpeg",
+ "otf-pixels-codec-png",
  "otf-pixels-codec-raw",
+ "otf-pixels-codec-webp",
  "otf-pixels-core",
  "otf-pixels-ops",
+]
+
+[[package]]
+name = "otf-pixels-codec-avif"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a6583dc20ec45a6915bb691d3ae836e448ae6ecc7920ee2fd27fcfe6f322fe4"
+dependencies = [
+ "otf-pixels-core",
 ]
 
 [[package]]
@@ -708,10 +751,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "otf-pixels-codec-png"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "35a19eabb36be25cf8eeca509593b0ea5e98168e58320c66110364d78ee90bcc"
+dependencies = [
+ "otf-compress",
+ "otf-pixels-core",
+ "otf-pixels-ops",
+]
+
+[[package]]
 name = "otf-pixels-codec-raw"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a58b075f1e8a94b9155c21c3bd5388ee3d2c5ccd0aeafa600a87934b6e251503"
+dependencies = [
+ "otf-pixels-core",
+]
+
+[[package]]
+name = "otf-pixels-codec-webp"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3fafdef881ed7a440d2cc42912453e65de990a7393c2f5eaf8b6d156db2cff77"
 dependencies = [
  "otf-pixels-core",
 ]
@@ -736,12 +799,14 @@ name = "otf-typeset"
 version = "0.2.0"
 dependencies = [
  "otf-2d-engine-color",
+ "otf-2d-engine-cpu",
  "otf-2d-engine-draw",
  "otf-2d-engine-geom",
  "otf-2d-engine-scene",
  "otf-2d-engine-svg",
  "otf-fonts",
  "otf-pdf",
+ "otf-pixels",
  "otf-typeset-layout",
  "otf-typeset-style",
  "otf-typeset-tree",
@@ -754,6 +819,7 @@ dependencies = [
  "libfuzzer-sys",
  "otf-typeset",
  "otf-typeset-tree",
+ "serde_json",
 ]
 
 [[package]]
@@ -764,6 +830,7 @@ dependencies = [
  "icu_locale_core",
  "otf-2d-engine-draw",
  "otf-fonts",
+ "otf-fonts-bundled",
  "otf-typeset-style",
  "otf-typeset-tree",
 ]
@@ -866,6 +933,19 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
+]
+
+[[package]]
+name = "serde_json"
+version = "1.0.157"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
+dependencies = [
+ "itoa",
+ "memchr",
+ "serde",
+ "serde_core",
+ "zmij",
 ]
 
 [[package]]
@@ -1111,3 +1191,9 @@ dependencies = [
  "quote",
  "syn",
 ]
+
+[[package]]
+name = "zmij"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"

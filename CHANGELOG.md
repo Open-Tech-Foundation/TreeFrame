@@ -82,6 +82,11 @@ versioning: [SemVer](https://semver.org/).
 
 - **otf-typeset-layout, otf-typeset:** `add_font` takes WOFF and WOFF2, as its
   documentation said; it refused them.
+- Fuzzing: only 4% of the `render` target's inputs were read as a tree and
+  0.4% rendered, so its clean runs said little about layout. Both targets now
+  edit their inputs as trees, with every class the Tailwind fixture has and
+  every new feature: about 75% of `render`'s and 40% of `json`'s inputs are
+  rendered. `tsr fuzz` prints each target's share and fails under 20%.
 - **otf-typeset-style:** a bare number for `zIndex` in a `style` object is a
   number, as in React; it was read as px and refused.
 - **otf-typeset-layout, otf-typeset:** tables, each as in Chrome:

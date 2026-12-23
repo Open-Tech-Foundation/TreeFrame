@@ -56,6 +56,16 @@ fn a_token_nobody_cancels_changes_nothing() {
     );
 }
 
+#[test]
+fn a_cancelled_render_says_so_whatever_else_is_wrong() {
+    let json = br#"{"type": "div", "style": {"float": "left"}}"#;
+    let (tree, r) = (Tree::from_json(json).unwrap(), Resources::new());
+    let token = CancelToken::new();
+    token.cancel();
+    let e = render_pdf(&tree, &r, &PdfOptions::a4().cancel(token)).unwrap_err();
+    assert_eq!(e.code(), ErrorCode::Cancelled);
+}
+
 /// Cancels a render at moments all through it: it must stop, and soon.
 #[test]
 fn a_render_under_way_stops_wherever_it_is() {

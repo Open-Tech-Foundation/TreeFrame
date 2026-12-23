@@ -317,6 +317,7 @@ pub(crate) fn before_layout(
     output: &Output,
     mut problems: Option<&mut Vec<Error>>,
 ) -> Result<Option<Ready>, Error> {
+    options.go_on()?;
     let report = |e: Error, problems: &mut Option<&mut Vec<Error>>| match problems {
         Some(p) => {
             p.push(e);
