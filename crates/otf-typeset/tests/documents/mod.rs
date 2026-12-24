@@ -996,7 +996,6 @@ pub const INLINE_BOXES: &str = r##"{"type": "div", "className": "flex h-full gap
         {"type": "#text", "text": "and left to right inside it!"}]}]}]}
 ]}"##;
 
-/// The golden documents: name, tree, page size, and base styles with the
 /// Tables: `rowSpan`, captions on both sides, and the backgrounds of rows
 /// behind cells that span them.
 pub fn tables() -> String {
@@ -1125,6 +1124,74 @@ pub fn tables() -> String {
     )
 }
 
+/// What a span holds over its background: `atom` beside
+/// text in a padded span, one that wraps, one inside another, and one
+/// with an opacity, and in a link with rounded corners.
+fn span_atoms(atom: &str) -> String {
+    let span = |class: &str, inner: &str| {
+        format!(r##"{{"type": "span", "className": "{class}", "children": [{inner}]}}"##)
+    };
+    let text = |t: &str| format!(r##"{{"type": "#text", "text": "{t}"}}"##);
+    let p = |inner: &str| format!(r##"{{"type": "p", "children": [{inner}]}}"##);
+    let rows = [
+        p(&format!(
+            "{},{}",
+            text("In a "),
+            span(
+                "bg-amber-200 px-2 py-1",
+                &format!("{atom},{}", text(" padded span"))
+            )
+        )),
+        p(&span(
+            "rounded-lg border border-sky-600 bg-sky-100 px-2",
+            &format!(
+                "{},{atom},{},{atom}",
+                text("One that goes on over the line "),
+                text(" with another on the next ")
+            ),
+        )),
+        p(&span(
+            "bg-emerald-200 px-2 py-2",
+            &format!(
+                "{},{}",
+                text("Inside "),
+                span("bg-white px-1", &format!("{atom},{}", text(" another")))
+            ),
+        )),
+        p(&span(
+            "bg-rose-300 px-2 opacity-60",
+            &format!("{},{atom}", text("Faded as one ")),
+        )),
+        format!(
+            r##"{{"type": "p", "children": [{{"type": "a", "href": "https://example.org",
+                "className": "rounded-full bg-indigo-600 px-3 py-1 text-white", "children": [{atom},{}]}}]}}"##,
+            text(" A link")
+        ),
+    ];
+    format!(
+        r##"{{"type": "div", "className": "flex h-full flex-col gap-4 bg-white p-5 text-base/8 text-slate-800", "children": [{}]}}"##,
+        rows.join(",")
+    )
+}
+
+/// Inline blocks in spans with backgrounds.
+pub fn span_blocks() -> String {
+    span_atoms(r##"{"type": "span", "className": "inline-block h-4 w-6 rounded-sm bg-blue-600"}"##)
+}
+
+/// Images in spans with backgrounds.
+pub fn span_images() -> String {
+    span_atoms(
+        r##"{"type": "img", "src": "avatar.png", "className": "inline h-5 w-7 align-middle"}"##,
+    )
+}
+
+/// Icons in spans with backgrounds.
+pub fn span_icons() -> String {
+    span_atoms(&icon("search", "inline size-5 align-middle"))
+}
+
+/// The golden documents: name, tree, page size, and base styles with the
 /// colour scheme.
 pub fn cases() -> Vec<(&'static str, String, f32, f32, Look)> {
     vec![
@@ -1212,6 +1279,9 @@ pub fn cases() -> Vec<(&'static str, String, f32, f32, Look)> {
             344.0,
             TAILWIND,
         ),
+        ("span-blocks", span_blocks(), 280.0, 320.0, TAILWIND),
+        ("span-images", span_images(), 280.0, 320.0, TAILWIND),
+        ("span-icons", span_icons(), 280.0, 320.0, TAILWIND),
     ]
 }
 

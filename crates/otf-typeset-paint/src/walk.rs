@@ -421,6 +421,9 @@ impl Walk<'_> {
     }
 
     /// A box's in-flow content: its image, its in-flow children, its text.
+    /// A paragraph's children are atomic inlines (inline blocks, images,
+    /// drawings): over the inline boxes they are in, each as a whole (CSS 2.2
+    /// Appendix E, 7.2.4).
     fn content<V: Visitor>(&self, v: &mut V, at: &Place<'_>) -> Result<(), Error> {
         let (frag, x, y, space) = (at.frag, at.x, at.y, at.space);
         if matches!(frag.content, Content::Vector { .. } | Content::Image { .. }) {
@@ -430,6 +433,9 @@ impl Walk<'_> {
             v.open_marker(frag, marker)?;
             self.plain(v, marker, space, x, y)?;
             v.close_marker()?;
+        }
+        if let Content::Text(text) = &frag.content {
+            Self::boxes(v, text, None, x, y, space)?;
         }
         let in_flex = self.looks.get(frag.style).display == Display::Flex;
         for child in &frag.children {
@@ -442,13 +448,13 @@ impl Walk<'_> {
             v.table_borders(borders, x, y, space)?;
         }
         if let Content::Text(text) = &frag.content {
-            Self::text(v, text, None, x, y, space)?;
+            v.lines(text, None, x + text.x, y + text.y, space)?;
         }
         Ok(())
     }
 
-    /// An inline element with an effect: its atomic inlines, then its boxes
-    /// and text on every line, then the groups inside it.
+    /// An inline element with an effect: its boxes on every line, its atomic
+    /// inlines, its text, then the groups inside it.
     #[allow(clippy::too_many_arguments)]
     fn group<V: Visitor>(
         &self,
@@ -468,10 +474,11 @@ impl Walk<'_> {
             return Ok(());
         }
         v.open_group(own.style, space, blended)?;
+        Self::boxes(v, text, Some(group), x, y, space)?;
         for child in frag.children.iter().filter(|c| c.group == Some(group)) {
             self.context(v, child, space, x, y, true)?;
         }
-        Self::text(v, text, Some(group), x, y, space)?;
+        v.lines(text, Some(group), x + text.x, y + text.y, space)?;
         for (i, inner) in text.groups.iter().enumerate() {
             if inner.parent == Some(group) {
                 self.group(v, frag, text, i, x, y, space, true)?;
@@ -480,9 +487,8 @@ impl Walk<'_> {
         v.close_group()
     }
 
-    /// The parts of a paragraph in `group` and in no group inside it: its
-    /// inline boxes, then its lines.
-    fn text<V: Visitor>(
+    /// The inline boxes of a paragraph in `group` and in no group inside it.
+    fn boxes<V: Visitor>(
         v: &mut V,
         text: &Text,
         group: Option<usize>,
@@ -494,7 +500,7 @@ impl Walk<'_> {
         for b in text.boxes.iter().filter(|b| b.group == group) {
             v.inline_box(b, text, x, y, space)?;
         }
-        v.lines(text, group, x, y, space)
+        Ok(())
     }
 }
 

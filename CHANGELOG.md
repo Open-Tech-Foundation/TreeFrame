@@ -101,6 +101,11 @@ versioning: [SemVer](https://semver.org/).
 
 ### Fixed
 
+- **otf-typeset-paint, otf-typeset:** an inline block, image or icon in an
+  inline element with a background shows: it is painted whole, over the
+  element's background and borders, as in browsers. It was painted under
+  them. New goldens `span-blocks`, `span-images` and `span-icons`, also
+  compared with Chrome.
 - **otf-typeset-layout, otf-typeset:** `add_font` takes WOFF and WOFF2, as its
   documentation said; it refused them.
 - Fuzzing: only 4% of the `render` target's inputs were read as a tree and
