@@ -339,6 +339,14 @@ and nothing after it. It never depends on `otf-pdf`, `otf-2d-engine-svg`,
 of `tsr ci`). Images come in as sizes. A document's structure is its own
 type: `otf-typeset` turns it into what the PDF writer takes.
 
+It also finds the element at a point (`element_at`), for pointers. One walk
+(`walk.rs`) knows the painting order, clips and transforms; painting draws as
+it goes, hit testing keeps the last element the point is in. The answers are
+Chrome's: `tsr chrome:check` asks `document.elementFromPoint` every 4 px of
+every golden document. Two known differences there come from layout: how
+automatic table columns share spare width, and the inner half of a collapsed
+table's outer border, which is the table's here and the cells' in Chrome.
+
 Style and layout depend on `otf-typeset-tree`. The tree is the input contract
 that ES-Runtime and Rust callers build: it changes rarely and carries its own
 semver. The Tailwind table changes with every Tailwind release; keeping the

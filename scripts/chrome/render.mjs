@@ -4,6 +4,11 @@
 // `html_rasters_match_the_goldens` compares the screenshots.
 //
 //   node render.mjs <directory of name.json files> <output directory>
+//
+// With `--hits` it asks Chrome instead which element is at each point of a
+// grid (`document.elementFromPoint`), for `chrome_finds_the_same_elements` in
+// tests/hits.rs: name.json has the index of the element, in document order,
+// for each point, row by row from half the step, and -1 for none.
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -16,7 +21,10 @@ const tailwind = resolve(here, '../tailwind');
 const { compile } = await import(
   pathToFileURL(join(tailwind, 'node_modules/@tailwindcss/node/dist/index.mjs')).href
 );
-const [input, output] = process.argv.slice(2).map((p) => resolve(p));
+const hits = process.argv.includes('--hits');
+const [input, output] = process.argv.slice(2).filter((p) => p !== '--hits').map((p) => resolve(p));
+// CSS px between two points of the grid.
+const STEP = 4;
 const chrome = process.env.CHROME;
 const run = promisify(execFile);
 
@@ -39,10 +47,13 @@ const kebab = (s) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 const urls = (css, images) =>
   Object.entries(images).reduce((t, [key, data]) => t.replaceAll(`url(${key})`, `url(${data})`), css);
 
-function html(node, images, classes, svg = false) {
+// `count` numbers the elements as Typeset does; an svg's shapes have none.
+function html(node, images, classes, count, svg = false) {
   if (node.type === '#text') return escape(node.text);
+  const index = svg ? undefined : count.n++;
   if (node.type === 'PageNumber' || node.type === 'PageCount') return '1';
   let out = `<${node.type}`;
+  if (index !== undefined) out += ` data-n="${index}"`;
   for (const [key, value] of Object.entries(node)) {
     if (['type', 'children', 'style', 'src'].includes(key)) continue;
     if (key === 'className') for (const c of value.split(/\s+/)) classes.add(c);
@@ -59,13 +70,13 @@ function html(node, images, classes, svg = false) {
   }
   out += '>';
   if (VOID.has(node.type)) return out;
-  const inner = (node.children ?? []).map((c) => html(c, images, classes, svg || node.type === 'svg'));
+  const inner = (node.children ?? []).map((c) => html(c, images, classes, count, svg || node.type === 'svg'));
   return `${out}${inner.join('')}</${node.type}>`;
 }
 
 async function page({ tree, width, height, base, dark, images }) {
   const classes = new Set();
-  const body = html(tree, images, classes);
+  const body = html(tree, images, classes, { n: 0 });
   const source = [
     '@layer theme, base, components, utilities;',
     '@import "tailwindcss/theme" layer(theme);',
@@ -84,6 +95,22 @@ html { font-family: Cantarell; }
 </style><body>${body}</body></html>`;
 }
 
+// Has the page write what is at each point into itself, once its font is in.
+const probe = ({ width, height }) => `<script>
+addEventListener('load', async () => {
+  await document.fonts.ready;
+  // Typeset's root keeps its children's margins, as an <html> does.
+  const root = document.body.firstElementChild;
+  if (getComputedStyle(root).display === 'block') root.style.display = 'flow-root';
+  const found = [];
+  for (let y = ${STEP / 2}; y < ${height}; y += ${STEP})
+    for (let x = ${STEP / 2}; x < ${width}; x += ${STEP})
+      found.push(+(document.elementFromPoint(x, y)?.closest('[data-n]')?.dataset.n ?? -1));
+  const view = [innerWidth, innerHeight];
+  document.body.innerHTML = '<pre>HITS' + JSON.stringify({ step: ${STEP}, view, found }) + 'HITS</pre>';
+});
+</script>`;
+
 const work = await mkdtemp(join(tmpdir(), 'otf-chrome-'));
 try {
   const names = (await readdir(input)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
@@ -92,17 +119,30 @@ try {
     for (let name = queue.shift(); name; name = queue.shift()) {
       const document = JSON.parse(await readFile(join(input, `${name}.json`), 'utf8'));
       const file = join(output, `${name}.html`);
-      await writeFile(file, await page(document));
-      await run(chrome, [
+      const content = await page(document);
+      await writeFile(file, hits ? content.replace('</body>', `${probe(document)}</body>`) : content);
+      // elementFromPoint sees the window only, whose own bars take some of it.
+      const height = Math.ceil(document.height) + (hits ? 200 : 0);
+      const { stdout } = await run(chrome, [
         '--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
         `--user-data-dir=${join(work, String(id))}`, '--force-device-scale-factor=1',
-        `--window-size=${Math.ceil(document.width)},${Math.ceil(document.height)}`,
-        `--screenshot=${join(output, `${name}.png`)}`, pathToFileURL(file).href,
-      ]);
+        `--window-size=${Math.ceil(document.width)},${height}`,
+        ...(hits
+          ? ['--virtual-time-budget=10000', '--dump-dom']
+          : [`--screenshot=${join(output, `${name}.png`)}`]),
+        pathToFileURL(file).href,
+      ], { maxBuffer: 1 << 28 });
+      if (!hits) continue;
+      const found = JSON.parse(stdout.split('HITS')[1] ?? 'null');
+      if (!found) throw new Error(`${name}: Chrome gave no elements`);
+      if (found.view[0] < document.width || found.view[1] < document.height) {
+        throw new Error(`${name}: Chrome's window is ${found.view.join(' × ')}`);
+      }
+      await writeFile(join(output, `${name}.json`), JSON.stringify(found));
     }
   };
   await Promise.all([0, 1, 2, 3].map(worker));
-  console.log(`${names.length} documents rendered by Chrome`);
+  console.log(`${names.length} documents ${hits ? 'probed' : 'rendered'} by Chrome`);
 } finally {
   await rm(work, { recursive: true, force: true });
 }

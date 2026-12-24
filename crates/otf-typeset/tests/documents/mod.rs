@@ -1,5 +1,5 @@
-//! The documents the golden tests render, shared by `golden.rs` and
-//! `pdf.rs`.
+//! The documents the golden tests render, shared by `golden.rs`,
+//! `hits.rs` and `pdf.rs`.
 #![allow(
     dead_code,
     clippy::unwrap_used,
@@ -1213,4 +1213,46 @@ pub fn cases() -> Vec<(&'static str, String, f32, f32, Look)> {
             TAILWIND,
         ),
     ]
+}
+
+/// The images as `data:` URLs, for `scripts/chrome/render.mjs`.
+pub fn html_images() -> serde_json::Value {
+    serde_json::json!({
+        "avatar.png": format!("data:image/png;base64,{}", base64(&avatar())),
+        "stamp.png": format!("data:image/png;base64,{}", base64(&stamp())),
+    })
+}
+
+/// A document as `scripts/chrome/render.mjs` reads it.
+pub fn html_document(
+    json: &str,
+    width: f32,
+    height: f32,
+    look: Look,
+    images: &serde_json::Value,
+) -> serde_json::Value {
+    serde_json::json!({
+        "tree": serde_json::from_str::<serde_json::Value>(json).unwrap(),
+        "width": width,
+        "height": height,
+        "base": if look.0 == Base::Tailwind { "tailwind" } else { "browser" },
+        "dark": look.1 == ColorScheme::Dark,
+        "images": images,
+    })
+}
+
+fn base64(data: &[u8]) -> String {
+    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for chunk in data.chunks(3) {
+        let n = chunk.iter().fold(0u32, |n, b| n << 8 | u32::from(*b)) << (8 * (3 - chunk.len()));
+        for k in 0..4 {
+            out.push(if k <= chunk.len() {
+                ALPHABET[(n >> (18 - 6 * k)) as usize & 63] as char
+            } else {
+                '='
+            });
+        }
+    }
+    out
 }

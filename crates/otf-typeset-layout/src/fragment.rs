@@ -133,7 +133,8 @@ pub struct Fragment {
     pub captions: (f32, f32),
     /// For a table's row or row group: where its background shows, behind
     /// its cells; for a cell with collapsed borders: its background, on to
-    /// the middle of the lines. Relative to the border box, which a cell
+    /// the middle of the lines; for a list item's bullet: its room on the
+    /// line, for pointers. Relative to the border box, which a cell
     /// spanning rows reaches out of.
     pub areas: Vec<Rect>,
     /// A copy of a box another page has: a `thead` or `tfoot` at a page
@@ -259,8 +260,10 @@ pub struct Text {
     /// Each span of the layout: its style and fonts. Spans of inline boxes'
     /// edges and atomic inlines are here too, with no stack.
     pub spans: Vec<TextSpan>,
-    /// Inline boxes with backgrounds or borders, to paint behind the text,
-    /// and inline elements that are links or have an `id`, for their areas.
+    /// The inline boxes that are more than the text in them: with a
+    /// background, border or padding, to paint behind the text, and around
+    /// atomic inlines; and those that are links or have an `id`, for their
+    /// areas.
     pub boxes: Vec<InlineBox>,
     /// The inline elements that paint as one, each after what encloses it.
     pub groups: Vec<InlineGroup>,

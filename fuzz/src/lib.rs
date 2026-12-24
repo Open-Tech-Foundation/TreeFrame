@@ -6,10 +6,11 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 use serde_json::{Map, Value, json};
 
-/// How many inputs there were, and how many were read, laid out and rendered.
+/// How many inputs there were, how many were read, laid out and rendered, and
+/// how many had an element found at a point.
 /// Written to the file `OTF_FUZZ_SHARE` names, which scripts/fuzz.sh reads:
 /// a target whose inputs mostly stop at the reader tests nothing behind it.
-pub struct Share([AtomicU64; 4]);
+pub struct Share([AtomicU64; 5]);
 
 /// How far an input got.
 #[derive(Clone, Copy)]
@@ -17,12 +18,13 @@ pub enum Stage {
     Read = 1,
     LaidOut = 2,
     Rendered = 3,
+    Hit = 4,
 }
 
 impl Share {
     #[allow(clippy::new_without_default)]
     pub const fn new() -> Self {
-        Self([const { AtomicU64::new(0) }; 4])
+        Self([const { AtomicU64::new(0) }; 5])
     }
 
     /// Counts an input, before anything is done with it.
@@ -31,8 +33,12 @@ impl Share {
         if n % 16 == 15 {
             static FILE: OnceLock<Option<std::ffi::OsString>> = OnceLock::new();
             if let Some(file) = FILE.get_or_init(|| std::env::var_os("OTF_FUZZ_SHARE")) {
-                let [all, read, laid, rendered] = [0, 1, 2, 3].map(|i| self.0[i].load(Relaxed));
-                let _ = std::fs::write(file, format!("{} {read} {laid} {rendered}\n", all - 1));
+                let [all, read, laid, rendered, hit] =
+                    [0, 1, 2, 3, 4].map(|i| self.0[i].load(Relaxed));
+                let _ = std::fs::write(
+                    file,
+                    format!("{} {read} {laid} {rendered} {hit}\n", all - 1),
+                );
             }
         }
     }

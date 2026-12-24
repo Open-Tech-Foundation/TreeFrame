@@ -710,6 +710,14 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 if *hollow {
                     frag.border = Sides::all(1.0);
                 }
+                // Chrome's marker box: a pixel wider on each side than the
+                // symbol, and as tall as the line.
+                frag.areas = vec![Rect::new(
+                    grow - 1.0,
+                    ascent - top + grow - own,
+                    side + 2.0,
+                    line,
+                )];
                 Ok((frag, baseline.is_none().then_some((line, own))))
             }
         }

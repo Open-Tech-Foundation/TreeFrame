@@ -166,7 +166,7 @@ Sans". Turn it off at run time with `resources.fonts.set_bundled(false)`.
 | Crate | Role |
 | --- | --- |
 | [`otf-typeset`](https://crates.io/crates/otf-typeset) | **Start here.** `render_pdf`, `render_image`, `render_svg`, `render_scenes` |
-| [`otf-typeset-paint`](https://crates.io/crates/otf-typeset-paint) | A laid-out page to a 2D-Engine scene, for a renderer of your own |
+| [`otf-typeset-paint`](https://crates.io/crates/otf-typeset-paint) | A laid-out page to a 2D-Engine scene, for a renderer of your own, and the element at a point |
 | [`otf-typeset-layout`](https://crates.io/crates/otf-typeset-layout) | The box tree, layout and pagination |
 | [`otf-typeset-style`](https://crates.io/crates/otf-typeset-style) | Base styles, `style` objects and Tailwind classes to computed styles |
 | [`otf-typeset-tree`](https://crates.io/crates/otf-typeset-tree) | The input tree: node types, the JSON reader, limits and errors |

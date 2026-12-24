@@ -5,7 +5,8 @@
 #
 # Each target counts how far its inputs get, and fails if under 20% of them
 # are rendered: a clean run whose inputs stop at the reader says nothing
-# about layout. Needs cargo-fuzz and a nightly toolchain.
+# about layout. For `render` as many must have an element at some point of
+# their pages, too. Needs cargo-fuzz and a nightly toolchain.
 #
 #   scripts/fuzz.sh [seconds-per-target]   (default 30)
 #
@@ -57,14 +58,16 @@ done
 for fuzz_target in json render; do
     find target/share -name "$fuzz_target.[0-9]" -exec cat {} + |
         awk -v target="$fuzz_target" '
-            { all += $1; read += $2; laid += $3; rendered += $4 }
+            { all += $1; read += $2; laid += $3; rendered += $4; hit += $5 }
             END {
                 if (!all) { print target ": no inputs counted"; exit 1 }
-                printf "%s: of %d inputs, %.0f%% read, %.0f%% laid out, %.0f%% rendered\n",
+                printf "%s: of %d inputs, %.0f%% read, %.0f%% laid out, %.0f%% rendered",
                     target, all, 100 * read / all, 100 * laid / all, 100 * rendered / all
-                exit rendered < all / 5
+                if (target == "render") printf ", %.0f%% hit tested", 100 * hit / all
+                print ""
+                exit rendered < all / 5 || (target == "render" && hit < all / 5)
             }' || {
-        echo "✗ $fuzz_target: under 20% of its inputs are rendered" >&2
+        echo "✗ $fuzz_target: under 20% of its inputs are rendered, or hit tested" >&2
         status=1
     }
 done

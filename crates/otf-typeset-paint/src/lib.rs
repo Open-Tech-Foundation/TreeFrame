@@ -34,17 +34,25 @@
 //! # Ok::<(), otf_typeset_tree::Error>(())
 //! ```
 //!
+//! # The element at a point
+//!
+//! [`element_at`] gives the topmost element under a point of the same page,
+//! for pointers. It goes through the page as painting does.
+//!
 //! # Tagged content
 //!
 //! [`paint_tagged`] draws the same and marks each piece of content with the
 //! element it belongs to in a [`structure::Structure`], for tagged PDF.
 #![forbid(unsafe_code)]
 
+mod hit;
 mod paint;
 pub mod structure;
+mod walk;
 
 pub use otf_2d_engine_scene::Scene;
 
+pub use crate::hit::{Hit, element_at};
 pub use crate::paint::{ImageSizes, Registry, Tags, paint, paint_tagged};
 
 // The README's example runs as a doctest.

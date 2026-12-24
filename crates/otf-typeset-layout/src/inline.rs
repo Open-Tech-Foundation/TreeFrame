@@ -536,7 +536,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
         for (i, e) in elems.iter().enumerate() {
             if !e.start.is_empty()
                 || !e.end.is_empty()
-                || self.painted(e.style)
+                || self.boxed(e, &specs, avail)
                 || self.anchors.contains(&e.node)
             {
                 boxed.push(i);
@@ -618,17 +618,12 @@ impl<'a, 'b> Ctx<'a, 'b> {
             let mut boxes = Vec::new();
             for (index, &i) in boxed.iter().enumerate() {
                 let Some(e) = elems.get(i) else { continue };
-                if !self.painted(e.style) && !self.anchors.contains(&e.node) {
+                if !self.boxed(e, &specs, avail) && !self.anchors.contains(&e.node) {
                     continue;
                 }
                 let s = self.style(e.style);
                 let stack = self.fonts.stack(s, "").map_err(|e| self.err(e))?;
-                let (ascent, descent) = if s.line_height == LineHeight::Normal {
-                    let m = normal_metrics(&stack, 0, font_px(s));
-                    (m.ascent, m.descent)
-                } else {
-                    content_area(&stack, font_px(s))
-                };
+                let (ascent, descent) = text_area(&stack, font_px(s), s);
                 boxes.push(InlineBox {
                     style: e.style,
                     node: Some(e.node),
@@ -815,6 +810,18 @@ impl<'a, 'b> Ctx<'a, 'b> {
             line.height = height;
         }
         layout.height += moved;
+    }
+
+    /// Whether an inline box is more than its text: it draws something of
+    /// its own, or has padding or holds an atomic inline, whose surroundings
+    /// are its to a pointer.
+    fn boxed(&self, e: &Elem, specs: &[SpanSpec], avail: f32) -> bool {
+        let pad = padding(self.style(e.style), avail);
+        self.painted(e.style)
+            || pad.horizontal() + pad.vertical() > 0.0
+            || specs
+                .get(e.spans.clone())
+                .is_some_and(|held| held.iter().any(|s| matches!(s.kind, SpanKind::Atomic(_))))
     }
 
     /// Whether an inline box draws anything of its own.
@@ -1056,6 +1063,28 @@ pub(crate) fn normal_metrics(stack: &Stack, font: usize, size: f32) -> NormalMet
             || NormalMetrics::new(0.8 * size, 0.2 * size, 0.0),
             |m| NormalMetrics::new(m.ascent, -m.descent, m.line_gap),
         )
+}
+
+impl TextSpan {
+    /// How far its content area reaches above and below its baseline: its
+    /// first font's ascent and descent, whatever fonts its glyphs came from,
+    /// as browsers have it. `style` is its [`style`](Self::style).
+    pub fn content_area(&self, style: &ComputedStyle) -> (f32, f32) {
+        match &self.stack {
+            Some(stack) => text_area(stack, self.size, style),
+            None => (0.0, 0.0),
+        }
+    }
+}
+
+/// The content area of text of `style`: whole pixels where its lines are.
+fn text_area(stack: &Stack, size: f32, style: &ComputedStyle) -> (f32, f32) {
+    if style.line_height == LineHeight::Normal {
+        let m = normal_metrics(stack, 0, size);
+        (m.ascent, m.descent)
+    } else {
+        content_area(stack, size)
+    }
 }
 
 /// The ascent and descent of a stack's first font at `size`: an inline box's

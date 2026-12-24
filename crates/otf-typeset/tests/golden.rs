@@ -144,37 +144,11 @@ fn html_documents() {
     const DIR: &str = concat!(env!("CARGO_TARGET_TMPDIR"), "/html-goldens");
     let _ = std::fs::remove_dir_all(DIR);
     std::fs::create_dir_all(DIR).unwrap();
-    let images = serde_json::json!({
-        "avatar.png": format!("data:image/png;base64,{}", base64(&avatar())),
-        "stamp.png": format!("data:image/png;base64,{}", base64(&stamp())),
-    });
+    let images = html_images();
     for (name, json, width, height, look) in cases() {
-        let document = serde_json::json!({
-            "tree": serde_json::from_str::<serde_json::Value>(&json).unwrap(),
-            "width": width,
-            "height": height,
-            "base": if look.0 == Base::Tailwind { "tailwind" } else { "browser" },
-            "dark": look.1 == otf_typeset::ColorScheme::Dark,
-            "images": images,
-        });
+        let document = html_document(&json, width, height, look, &images);
         std::fs::write(format!("{DIR}/{name}.json"), document.to_string()).unwrap();
     }
-}
-
-fn base64(data: &[u8]) -> String {
-    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::new();
-    for chunk in data.chunks(3) {
-        let n = chunk.iter().fold(0u32, |n, b| n << 8 | u32::from(*b)) << (8 * (3 - chunk.len()));
-        for k in 0..4 {
-            out.push(if k <= chunk.len() {
-                ALPHABET[(n >> (18 - 6 * k)) as usize & 63] as char
-            } else {
-                '='
-            });
-        }
-    }
-    out
 }
 
 /// A3 turned landscape: 420 × 297 mm, 1587.4 × 1122.5 CSS px, drawn on

@@ -819,6 +819,9 @@ version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
  "otf-typeset",
+ "otf-typeset-layout",
+ "otf-typeset-paint",
+ "otf-typeset-style",
  "otf-typeset-tree",
  "serde_json",
 ]

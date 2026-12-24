@@ -1,6 +1,6 @@
 [package]
 name = "otf-typeset-paint"
-description = "Typeset painting: a laid-out page into a 2D-Engine scene, in CSS's painting order, with the fonts and images it draws."
+description = "Typeset painting: a laid-out page into a 2D-Engine scene, in CSS's painting order, and the element at a point."
 readme = "README.md"
 # Only what a dependent builds against: no tests, goldens, fixtures or fonts.
 include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/LICENSE", "/NOTICE"]

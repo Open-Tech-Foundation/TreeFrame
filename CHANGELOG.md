@@ -19,6 +19,15 @@ versioning: [SemVer](https://semver.org/).
   API and every byte it renders are as before. No PDF or SVG writer,
   renderer or image decoder comes with it, which `tsr paint:deps` checks in
   CI.
+- **otf-typeset-paint:** `element_at`: the topmost element (its node path) at
+  a point of a laid-out page, as `document.elementFromPoint` in browsers. It
+  goes through the page by the same walk as painting, so stacking contexts,
+  `z-index`, clips, transforms and rounded corners count alike. `tsr
+  chrome:check` compares it with Chrome on a grid over the golden documents,
+  and the `render` fuzz target covers it.
+- **otf-typeset-layout:** for hit testing, `TextSpan::content_area`;
+  `Text::boxes` also has inline elements with only padding or around atomic
+  inlines, and a bullet's `Fragment::areas` its room on the line.
 - **otf-typeset:** tagged PDF. Headings, paragraphs, lists, tables with
   header scopes and spans, figures with their `alt`, links and other
   languages are elements of the document's structure, in the order of the

@@ -35,6 +35,8 @@ paints with this crate.
 - **Drawing:** backgrounds, borders, shadows, gradients, masks, blend modes,
   transforms, clips, text with its decorations, images and inline SVG, with
   stacking contexts and `z-index`.
+- **Pointers:** `element_at` gives the topmost element at a point of a page
+  and its path in the tree, as `document.elementFromPoint` does in browsers.
 - **Images** come in as sizes alone: decoding them is yours.
 - **Tagged content:** `paint_tagged` marks text and figures with the elements
   of a `Structure` (headings, lists, tables, links), for tagged PDF.

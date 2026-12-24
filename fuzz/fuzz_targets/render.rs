@@ -1,6 +1,7 @@
 //! Lay out, paginate and paint hostile JSON: every outcome is an error, the
 //! scenes or a document, without panicking, overflowing the stack or running
-//! away, whatever the classes, styles and nesting.
+//! away, whatever the classes, styles and nesting. What renders is also hit
+//! tested, over each page and past its edges.
 #![no_main]
 
 use libfuzzer_sys::{fuzz_mutator, fuzz_target};
@@ -10,6 +11,9 @@ use otf_typeset::{
     render_scenes, render_svg, validate,
 };
 use otf_typeset_fuzz::{Share, Stage, mutate};
+use otf_typeset_layout::{LayoutOptions, layout_pages, node_paths};
+use otf_typeset_paint::element_at;
+use otf_typeset_style::{Media, compute};
 
 static SHARE: Share = Share::new();
 
@@ -45,6 +49,48 @@ fuzz_mutator!(|data: &mut [u8], size: usize, max_size: usize, seed: u32| {
         })
     })
 });
+
+/// Looks for the element at points of every page of a tree that renders.
+/// Gives whether any point had one.
+fn hits(tree: &Tree, r: &Resources, options: &PageOptions) -> bool {
+    let m = options.margins;
+    let (w, h) = (
+        options.width - m.horizontal(),
+        options.height - m.vertical(),
+    );
+    let mut media = Media::new(w, h);
+    media.color_scheme = options.color_scheme;
+    let styles = compute(tree, &r.theme, options.base, media).expect("it renders");
+    // Every image is the one picture.
+    let size = |_: usize, _: &_| Ok((2.0, 2.0));
+    let layout = LayoutOptions::new(w, h).image_size(&size).margins(m);
+    let laid = layout_pages(tree, &styles, &r.fonts, &layout, options.max_pages);
+    let laid = laid.expect("it renders");
+    let paths = node_paths(tree);
+    let (w, h) = (laid.width, laid.height);
+    let mut any = false;
+    for page in &laid.pages {
+        let at = |x, y| element_at(&laid.styles, page, &paths, x, y);
+        for i in 0..36u8 {
+            let (across, down) = (f32::from(i % 6) + 0.5, f32::from(i / 6) + 0.5);
+            let (x, y) = (across * w / 6.0, down * h / 6.0);
+            if let Some(hit) = at(x, y) {
+                assert_eq!(paths.get(hit.node), Some(hit.path));
+                any = true;
+            }
+        }
+        for (x, y) in [
+            (-1.0, 1.0),
+            (1.0, -1.0),
+            (w, 0.0),
+            (0.0, h),
+            (f32::NAN, 0.0),
+        ] {
+            assert_eq!(at(x, y), None, "outside the page");
+        }
+    }
+    any
+}
 
 fuzz_target!(|data: &[u8]| {
     SHARE.input();
@@ -86,6 +132,9 @@ fuzz_target!(|data: &[u8]| {
             Ok(_) => {
                 assert!(found.is_empty(), "rendered, but {}", found[0]);
                 reached.1 = true;
+                if hits(&tree, r, &pages) {
+                    SHARE.reached(Stage::Hit);
+                }
             }
         }
         // The writers read the same scene: whatever they are given, they
