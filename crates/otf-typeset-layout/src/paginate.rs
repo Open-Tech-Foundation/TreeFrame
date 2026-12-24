@@ -138,6 +138,8 @@ struct Candidate {
     /// it, outermost first: tables, their `thead` and `tfoot`; boxes with
     /// `box-decoration-break: clone`, their edges.
     open: Vec<usize>,
+    /// Half the collapsed line it goes along, which each page shows whole.
+    half: f32,
 }
 
 /// What a break before or after a box asks for.
@@ -198,6 +200,8 @@ struct Repeat {
     frag: Fragment,
     /// Its collapsed borders, relative to its top.
     borders: Vec<TableBorder>,
+    /// Half the line between it and the rows.
+    half: f32,
 }
 
 /// What a table or a cloned box that may break repeats.
@@ -205,8 +209,9 @@ struct Repeat {
 struct Table {
     head: Option<Repeat>,
     foot: Option<Repeat>,
-    /// The border and padding a cloned box has at the top and bottom of
-    /// each piece, outside the rest.
+    /// What is at the top and bottom of each piece, outside the rest: a
+    /// cloned box's border and padding, and a collapsing table's half of the
+    /// lines above its `thead` and below its `tfoot`.
     edges: (f32, f32),
 }
 
@@ -231,6 +236,10 @@ struct Range {
     start_open: Vec<usize>,
     /// Those going on to the next page, outermost first.
     end_open: Vec<usize>,
+    /// Room for the half of a collapsed line that sticks out of the rows
+    /// before the break, at the page's top and at its end, where no header
+    /// or footer has it.
+    lines: (f32, f32),
     /// A page added so the next one is on the side a break asks for: it
     /// holds no content.
     blank: bool,
@@ -286,6 +295,9 @@ struct Walk<'p> {
     area_h: f32,
     found: Vec<Candidate>,
     tables: HashMap<usize, Table>,
+    /// The collapsed lines across the table being walked, each with its
+    /// middle and half its width.
+    lines: Vec<(f32, f32)>,
 }
 
 impl<'p> Walk<'p> {
@@ -304,6 +316,7 @@ impl<'p> Walk<'p> {
         forced: bool,
         side: Option<PageSide>,
         open: &[usize],
+        half: f32,
     ) {
         if end.is_finite() && start.is_finite() {
             self.found.push(Candidate {
@@ -313,6 +326,7 @@ impl<'p> Walk<'p> {
                 forced,
                 side,
                 open: open.to_vec(),
+                half,
             });
         }
     }
@@ -384,6 +398,13 @@ impl<'p> Walk<'p> {
             self.repeats(f, node, table, cloned);
             inner.push(node);
         }
+        // Breaks in a cell are not along this table's lines.
+        let lines = match &f.content {
+            Content::TableBorders(borders) => Some(across(borders, y)),
+            _ if table || style.display == Display::TableCell => Some(Vec::new()),
+            _ => None,
+        };
+        let outer = lines.map(|lines| std::mem::replace(&mut self.lines, lines));
         if let Content::Text(t) = &f.content {
             let lines = &t.layout.lines;
             let n = lines.len();
@@ -395,9 +416,12 @@ impl<'p> Walk<'p> {
                 let end = y + t.y + prev.top + prev.height;
                 let start = y + t.y + next.top;
                 let avoided = avoid || i < orphans || n - i < widows;
-                self.push(end, start, class(avoided), false, None, &inner);
+                self.push(end, start, class(avoided), false, None, &inner, 0.0);
             }
             // Atoms on the lines go with their lines.
+            if let Some(outer) = outer {
+                self.lines = outer;
+            }
             return;
         }
         let mut kids: Vec<&Fragment> = f
@@ -444,7 +468,8 @@ impl<'p> Walk<'p> {
                     class(true)
                 };
                 let open = if captioned { open } else { &inner };
-                self.push(low, top, class, forced, side, open);
+                let half = if captioned { 0.0 } else { self.half_line(low) };
+                self.push(low, top, class, forced, side, open, half);
             }
             if self.style(c.style).display == Display::TableRow {
                 spanning.extend(
@@ -460,6 +485,18 @@ impl<'p> Walk<'p> {
             low = low.max(top + c.rect.height);
             prev = Some(c);
         }
+        if let Some(outer) = outer {
+            self.lines = outer;
+        }
+    }
+
+    /// Half the widest collapsed line at `y`.
+    fn half_line(&self, y: f32) -> f32 {
+        let at = self
+            .lines
+            .iter()
+            .filter(|(middle, _)| (middle - y).abs() <= EPS);
+        at.map(|(_, half)| *half).fold(0.0, f32::max)
     }
 
     /// Notes a table's repeating `thead` and `tfoot`, and a cloned box's
@@ -470,9 +507,16 @@ impl<'p> Walk<'p> {
             _ => &[],
         };
         let display = |c: &Fragment| self.style(c.style).display;
-        let repeat = |c: &Fragment| Repeat {
+        let half = |at: f32| {
+            let lines = across(borders, 0.0).into_iter();
+            lines
+                .filter(|(middle, _)| (middle - at).abs() <= EPS)
+                .fold(0.0, |most: f32, (_, half)| most.max(half))
+        };
+        let repeat = |c: &Fragment, inner: f32| Repeat {
             frag: c.clone(),
             borders: band(borders, c.rect.y, c.rect.y + c.rect.height),
+            half: half(inner),
         };
         let groups: Vec<&Fragment> = f
             .children
@@ -485,17 +529,18 @@ impl<'p> Walk<'p> {
         let foot = groups
             .last()
             .filter(|c| groups.len() > 1 && display(c) == Display::TableFooterGroup);
+        let mut edges = (
+            head.map_or(0.0, |c| half(c.rect.y)),
+            foot.map_or(0.0, |c| half(c.rect.y + c.rect.height)),
+        );
+        if cloned {
+            edges.0 += f.border.top + f.padding.top;
+            edges.1 += f.border.bottom + f.padding.bottom;
+        }
         let table = Table {
-            head: head.map(|c| repeat(c)),
-            foot: foot.map(|c| repeat(c)),
-            edges: if cloned {
-                (
-                    f.border.top + f.padding.top,
-                    f.border.bottom + f.padding.bottom,
-                )
-            } else {
-                (0.0, 0.0)
-            },
+            head: head.map(|c| repeat(c, c.rect.y + c.rect.height)),
+            foot: foot.map(|c| repeat(c, c.rect.y)),
+            edges,
         };
         self.tables.insert(node, table);
     }
@@ -516,8 +561,20 @@ fn cuts_a_line(f: &Fragment, y: f32, at: f32) -> bool {
     own || f.children.iter().any(|c| cuts_a_line(c, y + c.rect.y, at))
 }
 
+/// The collapsed lines across a table whose top is at `y`: the middle of
+/// each and half its width.
+fn across(borders: &[TableBorder], y: f32) -> Vec<(f32, f32)> {
+    let lines = borders.iter().filter(|b| !b.vertical);
+    lines
+        .map(|b| {
+            let half = b.rect.height / 2.0;
+            (y + b.rect.y + half, half)
+        })
+        .collect()
+}
+
 /// The collapsed borders in the band `y0..y1` of a table, relative to `y0`:
-/// vertical lines cut to it, horizontal lines centred in it.
+/// vertical lines cut to it, horizontal lines centred in it or on its edges.
 fn band(borders: &[TableBorder], y0: f32, y1: f32) -> Vec<TableBorder> {
     borders
         .iter()
@@ -580,6 +637,7 @@ impl<'p> Plan<'p> {
             area_h: area.height,
             found: Vec::new(),
             tables: HashMap::new(),
+            lines: Vec::new(),
         };
         let mut bottom = area.y;
         for c in &flow {
@@ -630,6 +688,18 @@ impl<'p> Plan<'p> {
         let mut ranges = Vec::new();
         let mut a = area.y;
         let mut start_open: Vec<usize> = Vec::new();
+        // The room for the half line along a break: a repeated header or
+        // footer of the table it is in has its own, and what the two differ
+        // by keeps lines on the pixels they were on.
+        let line = |c: &Candidate| {
+            let table = c.open.last().and_then(|n| tables.get(n));
+            let beside = |repeat: Option<f32>| (c.half - repeat.unwrap_or(0.0)).abs();
+            (
+                beside(table.and_then(|t| t.head.as_ref()).map(|r| r.half)),
+                beside(table.and_then(|t| t.foot.as_ref()).map(|r| r.half)),
+            )
+        };
+        let mut lead = 0.0;
         let mut first = 0;
         loop {
             let head: f32 = start_open
@@ -637,7 +707,7 @@ impl<'p> Plan<'p> {
                 .filter_map(|n| tables.get(n))
                 .map(Table::head_height)
                 .sum();
-            let mut cap = area.height - head;
+            let mut cap = area.height - head - lead;
             if cap < 1.0 {
                 // Headers that leave no room do not repeat.
                 cap = area.height;
@@ -651,7 +721,7 @@ impl<'p> Plan<'p> {
                 if c.end - a > cap + EPS {
                     break;
                 }
-                if c.start <= a + EPS || c.end - a + foot(c) > cap + EPS {
+                if c.start <= a + EPS || c.end - a + foot(c) + line(c).1 > cap + EPS {
                     continue;
                 }
                 if c.forced {
@@ -672,6 +742,7 @@ impl<'p> Plan<'p> {
                     b: f32::INFINITY,
                     start_open,
                     end_open: Vec::new(),
+                    lines: (lead, 0.0),
                     blank: false,
                 });
                 break;
@@ -681,11 +752,13 @@ impl<'p> Plan<'p> {
                 // Nothing fits: cut at the page's end.
                 None => (a + cap, a + cap, Vec::new(), None),
             };
+            let (next_lead, trail) = best.map_or((0.0, 0.0), line);
             ranges.push(Range {
                 a,
                 b,
                 start_open,
                 end_open: end_open.clone(),
+                lines: (lead, trail),
                 blank: false,
             });
             if ranges.len() >= max_pages {
@@ -698,6 +771,7 @@ impl<'p> Plan<'p> {
                     b: next,
                     start_open: Vec::new(),
                     end_open: Vec::new(),
+                    lines: (0.0, 0.0),
                     blank: true,
                 });
                 if ranges.len() >= max_pages {
@@ -706,6 +780,7 @@ impl<'p> Plan<'p> {
             }
             a = next;
             start_open = end_open;
+            lead = next_lead;
         }
         Ok(Self {
             styles,
@@ -855,7 +930,7 @@ struct Slice<'s, 'p> {
     hi: f32,
     first: bool,
     last: bool,
-    /// The height of what repeats at the top.
+    /// The height of what repeats at the top, and of the half line there.
     head: f32,
 }
 
@@ -875,12 +950,8 @@ struct Around {
 
 impl<'s, 'p> Slice<'s, 'p> {
     fn new(plan: &'s Plan<'p>, range: &'s Range, first: bool, last: bool) -> Self {
-        let head = range
-            .start_open
-            .iter()
-            .filter_map(|n| plan.tables.get(n))
-            .map(Table::head_height)
-            .sum();
+        let heads = range.start_open.iter().filter_map(|n| plan.tables.get(n));
+        let head = heads.map(Table::head_height).sum::<f32>() + range.lines.0;
         Self {
             plan,
             range,
@@ -899,7 +970,7 @@ impl<'s, 'p> Slice<'s, 'p> {
 
     /// Where the content before the break ends on the page.
     fn end(&self) -> f32 {
-        self.map(self.range.b)
+        self.map(self.range.b) + self.range.lines.1
     }
 
     /// The height of what repeats after the content before the break, for

@@ -538,7 +538,8 @@ fn spanning_cells_widen_their_columns() {
 #[test]
 fn collapsing_borders_merge_and_take_room() {
     // Table 2 px, cells 1 px: 2 + 50 + 1 + 50 + 2, the outer lines wholly
-    // inside the table's box, as Chrome and Firefox draw them.
+    // inside the table's box, as Chrome and Firefox draw them. Cells meet
+    // in the middle of the lines, half of which are their borders.
     let page = lay(&el(
         "table",
         "border-2 border-black",
@@ -549,8 +550,10 @@ fn collapsing_borders_merge_and_take_room() {
         ),
     ));
     close(rect(&page, 0), (0.0, 0.0, 105.0, 14.0));
-    close(rect(&page, 2), (2.0, 2.0, 50.0, 10.0));
-    close(rect(&page, 4), (53.0, 2.0, 50.0, 10.0));
+    close(rect(&page, 2), (1.0, 1.0, 51.5, 12.0));
+    close(rect(&page, 3), (2.0, 2.0, 50.0, 10.0));
+    close(rect(&page, 4), (52.5, 1.0, 51.5, 12.0));
+    close(rect(&page, 5), (53.0, 2.0, 50.0, 10.0));
     let (_, table) = find(&page, 0);
     let Content::TableBorders(borders) = &table.content else {
         panic!("no borders: {:?}", table.content);
@@ -580,7 +583,8 @@ fn collapsing_borders_merge_and_take_room() {
     close(rect(&page, 0), (0.0, 0.0, 74.0, 34.0));
     // The 4 px line, then the 8 px padding.
     close(rect(&page, 3), (12.0, 12.0, 50.0, 10.0));
-    // A set width is the border box, the lines inside it: 300 wide.
+    // A set width is the border box, the lines inside it: 300 wide, half
+    // of each outer line the table's.
     let page = lay(&el(
         "table",
         "w-[300px] border-4",
@@ -588,7 +592,7 @@ fn collapsing_borders_merge_and_take_room() {
     ));
     close(rect(&page, 0), (0.0, 0.0, 300.0, 18.0));
     let (left, right) = (rect(&page, 2), rect(&page, 4));
-    assert_eq!((left.0, right.0 + right.2), (4.0, 296.0));
+    assert_eq!((left.0, right.0 + right.2), (2.0, 298.0));
     // A row's border: Tailwind's `border-b` on a `tr`.
     let page = lay(&el(
         "table",
@@ -599,7 +603,8 @@ fn collapsing_borders_merge_and_take_room() {
         ]
         .join(","),
     ));
-    close(rect(&page, 4), (0.0, 12.0, 50.0, 10.0));
+    close(rect(&page, 4), (0.0, 11.0, 50.0, 11.0));
+    close(rect(&page, 6), (0.0, 12.0, 50.0, 10.0));
 }
 
 #[test]

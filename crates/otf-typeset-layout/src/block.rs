@@ -118,6 +118,12 @@ pub(crate) struct Ctx<'a, 'b> {
     pub path: NodePath,
     /// Min- and max-content widths by box id.
     pub intrinsic: HashMap<usize, (f32, f32)>,
+    /// The half of the collapsed lines around it that each cell holds, by
+    /// box id: its borders, while it is laid out.
+    pub halves: HashMap<usize, Sides>,
+    /// How many table cells and flex and grid containers are around: in one,
+    /// a table's percentages do not make it ask for more room.
+    pub within: usize,
     /// Positioned boxes found while laying out, one list per box being laid
     /// out, innermost last.
     pub pending: Vec<Vec<Pending<'b>>>,
@@ -231,6 +237,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
             fonts: FontCache::new(fonts),
             path: NodePath::new(),
             intrinsic: HashMap::new(),
+            halves: HashMap::new(),
+            within: 0,
             pending: vec![Vec::new()],
             laid: HashMap::new(),
             next_placeholder: 0,
@@ -301,7 +309,10 @@ impl<'a, 'b> Ctx<'a, 'b> {
             }
         }
         self.pending.push(Vec::new());
+        let holds = self.holds(b);
+        self.within += holds;
         let result = self.layout_inner(b, avail, cb_height, sizing);
+        self.within -= holds;
         let found = self.pending.pop().unwrap_or_default();
         let result = result.and_then(|laid| self.resolve(laid, found));
         self.decorations.truncate(decorations);
@@ -981,8 +992,18 @@ impl<'a, 'b> Ctx<'a, 'b> {
         if matches!(b.kind, BoxKind::Table(_)) {
             (Sides::default(), Sides::default())
         } else {
-            (padding(style, base), Sides::default())
+            // Its half of the lines around it.
+            let halves = self.halves.get(&b.id).copied().unwrap_or_default();
+            (padding(style, base), halves)
         }
+    }
+
+    /// 1 for a box that `within` counts.
+    fn holds(&self, b: &BoxNode) -> usize {
+        usize::from(
+            matches!(b.kind, BoxKind::Flex(_) | BoxKind::Grid(_))
+                || self.style(b.style).display == Display::TableCell,
+        )
     }
 
     pub(crate) fn intrinsic(&mut self, b: &'b BoxNode) -> Result<(f32, f32), Error> {
@@ -1008,6 +1029,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let style = self.style(b.style);
         let (pad, bord) = self.frame(b, 0.0);
         let extra = pad.horizontal() + bord.horizontal();
+        let holds = self.holds(b);
+        self.within += holds;
         let (min, max) = match &b.kind {
             BoxKind::Image { width, height, .. } => {
                 let ratio = if *height > 0.0 { width / height } else { 1.0 };
@@ -1038,6 +1061,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
             BoxKind::Table(parts) => self.table_intrinsic(b, parts)?,
             BoxKind::TableGroup(_) | BoxKind::TableRow(_) => (0.0, 0.0),
         };
+        self.within -= holds;
         let mut sizes = (min + extra, max + extra);
         if let BoxKind::Table(parts) = &b.kind {
             // As wide as its widest caption needs, at least.

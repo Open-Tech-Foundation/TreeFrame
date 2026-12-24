@@ -20,10 +20,10 @@ use otf_2d_engine_scene::{
 use otf_fonts::{FaceId, PositionedRun};
 use otf_typeset_layout::{Content, Face, Fragment, InlineBox, Rect, Sides, TableBorder, Text};
 use otf_typeset_style::{
-    BackgroundImage, BlendMode as CssBlend, BorderStyle, BoxDecorationBreak, Color, ComputedStyle,
-    DecorationStyle, DecorationThickness, Display, GradientDirection, GradientStop, Interpolation,
-    Length, LengthAuto, LinearGradient, MaskBox, MaskComposite, MaskImage, MaskMode, MaskSize,
-    PositionAxis, RadialExtent, RadialGradient, RadialShape, RadialSize, svg_paint,
+    BackgroundImage, BlendMode as CssBlend, BorderCollapse, BorderStyle, BoxDecorationBreak, Color,
+    ComputedStyle, DecorationStyle, DecorationThickness, Display, GradientDirection, GradientStop,
+    Interpolation, Length, LengthAuto, LinearGradient, MaskBox, MaskComposite, MaskImage, MaskMode,
+    MaskSize, PositionAxis, RadialExtent, RadialGradient, RadialShape, RadialSize, svg_paint,
 };
 use otf_typeset_tree::{
     CancelToken, Error, LineCap, LineJoin, Paint as TreePaint, Shape, ShapeKind, Vector,
@@ -798,17 +798,18 @@ impl<'p> Painter<'p, '_> {
             let mut b = PathBuilder::new();
             let mut low = h;
             for a in &frag.areas {
-                let cell = rounded(x + a.x, y + a.y, a.width, a.height, [0.0; 4]);
+                let mut cell = Rect::new(x + a.x, y + a.y, a.width, a.height);
+                if style.border_collapse == BorderCollapse::Collapse {
+                    cell = snapped(cell);
+                }
+                let cell = rounded(cell.x, cell.y, cell.width, cell.height, [0.0; 4]);
                 append(&cell, &mut b);
                 low = low.max(a.y + a.height);
             }
             (b.build(), low)
-        } else if let (Display::TableCell, [a], [0.0, 0.0, 0.0, 0.0]) =
-            (style.display, frag.areas.as_slice(), r)
-        {
-            // A cell with collapsed borders, on to the middle of its lines.
-            let area = rounded(x + a.x, y + a.y, a.width, a.height, r);
-            (area, h)
+        } else if collapsing(style) && r == [0.0; 4] {
+            let cell = snapped(Rect::new(x, y, w, h));
+            (rounded(cell.x, cell.y, cell.width, cell.height, r), h)
         } else {
             (rounded(x, y, w, h, r), h)
         };
@@ -2141,6 +2142,10 @@ impl Visitor for Painter<'_, '_> {
         let style = self.style(at.frag.style);
         let RoundRect { x, y, w, h, r } = at.shape;
         self.background(style, x, y, w, h, r, at.frag, at.space)?;
+        // The table draws the lines a collapsing cell has half of.
+        if collapsing(style) {
+            return Ok(());
+        }
         self.borders(style, x, y, w, h, r, &at.border, at.space)
     }
 
@@ -2200,7 +2205,8 @@ impl Visitor for Painter<'_, '_> {
                 continue;
             }
             let r = border.rect;
-            let (bx, by) = (x + r.x, y + r.y);
+            let r = snapped(Rect::new(x + r.x, y + r.y, r.width, r.height));
+            let (bx, by) = (r.x, r.y);
             let thick = if border.vertical { r.width } else { r.height };
             let mut parts = Vec::with_capacity(2);
             if border.style == BorderStyle::Double && thick >= 3.0 {
@@ -2246,6 +2252,20 @@ impl Visitor for Painter<'_, '_> {
     ) -> Result<(), Error> {
         self.runs(text, group, x, y, space)
     }
+}
+
+/// Whether a box is a cell between collapsed lines.
+fn collapsing(style: &ComputedStyle) -> bool {
+    style.display == Display::TableCell && style.border_collapse == BorderCollapse::Collapse
+}
+
+/// `r` with its edges on whole pixels, as Chrome draws collapsed lines and
+/// the backgrounds that meet under them: columns are seldom whole pixels
+/// wide, and a line between two would be blurred.
+fn snapped(r: Rect) -> Rect {
+    let round = |v: f32| (v + 0.5).floor();
+    let (x, y) = (round(r.x), round(r.y));
+    Rect::new(x, y, round(r.x + r.width) - x, round(r.y + r.height) - y)
 }
 
 /// The least a repeated mask tile is wide and high: smaller ones would only

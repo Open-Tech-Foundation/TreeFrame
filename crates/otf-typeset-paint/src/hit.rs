@@ -39,9 +39,6 @@ pub struct Hit<'t> {
 ///   see-through image takes nothing away.
 /// - The shapes in an `svg` belong to the `svg`.
 ///
-/// One thing differs: the outer borders of a table with collapsed ones are
-/// the table's, where browsers give their inner half to the cells.
-///
 /// A box's left and top edges are in it and its right and bottom ones are
 /// not, so a point between two boxes is in one of them.
 ///
@@ -217,9 +214,8 @@ impl Visitor for Finder<'_> {
             return Ok(());
         };
         // Where layout says: a table's row is where its cells are (a cell
-        // from a row above that spans into it is not its), a cell goes on
-        // to the middle of its collapsed borders, and a bullet has room
-        // around it on its line.
+        // from a row above that spans into it is not its), and a bullet
+        // has room around it on its line.
         let row = matches!(
             self.looks.get(at.frag.style).display,
             Display::TableRow

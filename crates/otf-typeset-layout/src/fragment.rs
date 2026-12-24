@@ -132,10 +132,9 @@ pub struct Fragment {
     /// out.
     pub captions: (f32, f32),
     /// For a table's row or row group: where its background shows, behind
-    /// its cells; for a cell with collapsed borders: its background, on to
-    /// the middle of the lines; for a list item's bullet: its room on the
-    /// line, for pointers. Relative to the border box, which a cell
-    /// spanning rows reaches out of.
+    /// its cells; for a list item's bullet: its room on the line, for
+    /// pointers. Relative to the border box, which a cell spanning rows
+    /// reaches out of.
     pub areas: Vec<Rect>,
     /// A copy of a box another page has: a `thead` or `tfoot` at a page
     /// break, or a `fixed` box after the first page. The structure of a PDF

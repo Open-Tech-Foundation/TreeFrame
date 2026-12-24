@@ -231,7 +231,14 @@ script; neither Tailwind nor Node is needed at build or run time.
   Chrome and Firefox both draw them inside (a table with 1 px collapsed
   borders around two 20 px cells measures 43 px, its left line at its
   edge, checked in both). Templates are written and checked in browsers, so
-  matching them wins over the letter of CSS 2.1.
+  matching them wins over the letter of CSS 2.1. Cells meet in the middle of
+  the lines between them, and lines are drawn on whole pixels, as in Chrome.
+  Column widths are Chromium's algorithm (`table_layout_utils.cc`, CSS Tables
+  3 §3.9.3), also for `colspan`, percentages and columns with a width.
+  `scripts/chrome/tables.mjs` measures tables in Chrome for `tests/tables.rs`;
+  with `--random` it measures random ones for a sweep. One Chrome quirk is
+  left out: a collapsing table with no border at all on the right of a row
+  takes the next row's left one for it.
 
 **Pagination:**
 - **Lines:** a block breaks between lines. Orphans and widows default to 2.
@@ -343,9 +350,7 @@ It also finds the element at a point (`element_at`), for pointers. One walk
 (`walk.rs`) knows the painting order, clips and transforms; painting draws as
 it goes, hit testing keeps the last element the point is in. The answers are
 Chrome's: `tsr chrome:check` asks `document.elementFromPoint` every 4 px of
-every golden document. Two known differences there come from layout: how
-automatic table columns share spare width, and the inner half of a collapsed
-table's outer border, which is the table's here and the cells' in Chrome.
+every golden document, and none may differ.
 
 Style and layout depend on `otf-typeset-tree`. The tree is the input contract
 that ES-Runtime and Rust callers build: it changes rarely and carries its own

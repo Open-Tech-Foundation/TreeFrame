@@ -110,6 +110,24 @@ versioning: [SemVer](https://semver.org/).
   or turned element in a table's repeated `thead` or `tfoot` is read once, as
   the rest of the header is. It was content on every page, so a screen reader
   read it again on each.
+- **otf-typeset-layout, otf-typeset-paint, otf-typeset:** tables are where
+  Chrome puts them (measured on 1,500 random ones):
+  - automatic columns share width as Chromium shares it: a `colSpan` cell's
+    need goes to its columns by what each lacks, not in equal parts, and
+    percentages come before widths, and widths before the rest;
+  - with collapsed borders, a cell reaches the middle of the lines around it
+    and has half of its own widest one on each side, where every line took
+    the room of its widest border along the whole table;
+  - in right-to-left tables, cells' left and right collapsed borders were
+    swapped;
+  - collapsed lines are drawn on whole pixels, not blurred over two, and
+    where two cross, the narrower ends at the wider;
+  - on later pages, the line under a repeated `thead` no longer covers its
+    last pixel, so rows there are half a line lower.
+
+  Goldens changed: `tables` (columns and lines), `report` (sharp column
+  lines), `statement-page-1` (sharp row lines), `statement-page-2` and
+  `statement-pages` (also rows 1 px lower on later pages).
 - **otf-typeset-layout, otf-typeset:** `add_font` takes WOFF and WOFF2, as its
   documentation said; it refused them.
 - Fuzzing: only 4% of the `render` target's inputs were read as a tree and

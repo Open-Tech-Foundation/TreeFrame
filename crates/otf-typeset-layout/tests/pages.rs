@@ -737,6 +737,45 @@ fn a_cell_spanning_more_than_a_page_goes_on_with_its_rows() {
 }
 
 #[test]
+fn collapsed_lines_show_whole_on_both_sides_of_a_break() {
+    // Rows of 40 px with 2 px lines under them: 41 px, then 42 px each.
+    let line = r#""className": "border-b-2","#;
+    let body = el("tbody", "", &vec![el("tr", line, &[cell(40, 1)]); 9]);
+    // The horizontal lines on each page: top and bottom.
+    let lines_on = |pages: &Pages| -> Vec<(f32, f32)> {
+        let tables = pieces(pages, 0).into_iter();
+        let ends = tables.map(|(_, table, f)| {
+            let Content::TableBorders(borders) = &f.content else {
+                panic!("no lines: {:?}", f.content);
+            };
+            let across = borders.iter().filter(|b| !b.vertical);
+            let (mut first, mut last) = (f32::MAX, f32::MIN);
+            for b in across {
+                assert_eq!(b.rect.height, 2.0);
+                first = first.min(table.y + b.rect.y);
+                last = last.max(table.y + b.rect.y + b.rect.height);
+            }
+            (first, last)
+        });
+        ends.collect()
+    };
+    // table 0, tbody 1, then each row, its cell and what is in it.
+    let pages = paginate(&el("table", "", std::slice::from_ref(&body)));
+    let per_row = 3;
+    let row_at = |pages: &Pages, first: usize, i: usize| at(pages, first + per_row * i);
+    assert_eq!(row_at(&pages, 2, 6), (0, 251.0));
+    // The line's other half has room above the row.
+    assert_eq!(row_at(&pages, 2, 7), (1, 1.0));
+    assert_eq!(lines_on(&pages), [(40.0, 294.0), (0.0, 86.0)]);
+    // Below a repeated header, the line starts where the header ends.
+    let head = el("thead", "", &[el("tr", "", &[cell(20, 1)])]);
+    let pages = paginate(&el("table", "", &[head, body]));
+    assert_eq!(row_at(&pages, 6, 5), (0, 229.0));
+    assert_eq!(row_at(&pages, 6, 6), (1, 21.0));
+    assert_eq!(lines_on(&pages), [(60.0, 272.0), (20.0, 148.0)]);
+}
+
+#[test]
 fn captions_stay_with_their_table() {
     let caption = |class: &str| el("caption", &format!(r#""className": "{class} h-10","#), &[]);
     let head = el("thead", "", &[el("tr", "", &[cell(20, 1)])]);

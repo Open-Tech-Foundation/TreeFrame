@@ -108,12 +108,6 @@ fn hit_documents() {
     }
 }
 
-/// Where layout, not pointing, differs from Chrome, and how many points of
-/// the grid that takes: in `tables`, how columns share spare width; in
-/// `pointers`, the inner half of a collapsed table's outer border, which is
-/// the table's here and the cells' there.
-const KNOWN: [(&str, usize); 2] = [("tables", 70), ("pointers", 34)];
-
 /// Compares one document; gives the points where Chrome has another element.
 fn compare(
     dir: &std::path::Path,
@@ -153,10 +147,6 @@ fn compare(
                 say(theirs)
             ));
         }
-    }
-    let known = KNOWN.iter().find(|k| k.0 == name).map_or(0, |k| k.1);
-    if off <= known {
-        wrong.clear();
     }
     println!(
         "{name}: {} points, {} elements, {off} off",

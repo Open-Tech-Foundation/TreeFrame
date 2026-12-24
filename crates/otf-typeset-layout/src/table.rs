@@ -10,10 +10,14 @@
 //! In the collapsing model (Tailwind's preflight default) each grid line
 //! between cells gets one border, chosen as CSS 2 §17.6.2.1 says: the
 //! widest, then by style (double, solid, dashed, dotted), then cell over
-//! row over row group over table, then the one above or to the left. The
-//! lines take room between the tracks, the whole width of the widest
-//! border on each line: the outer ones inside the table's box, where CSS
-//! puts half outside it.
+//! row over row group over table, then the one above or to the left. As in
+//! browsers, cells meet in the middle of the lines between them, each with
+//! its half of the widest line along its side as its border. The outer
+//! lines are inside the table's box, where CSS puts half of them outside:
+//! half is the table's own, the other half its cells'.
+//!
+//! Automatic column widths follow Chromium's `table_layout_utils.cc` (CSS
+//! Tables 3 §3.9.3), which `tests/tables.rs` of otf-typeset measures.
 
 use std::ops::Range;
 
@@ -25,7 +29,7 @@ use otf_typeset_tree::Error;
 
 use crate::block::{Ctx, Sizing, definite, definite_box, len, place};
 use crate::boxtree::{BoxKind, BoxNode};
-use crate::fragment::{Content, Fragment, Rect, TableBorder};
+use crate::fragment::{Content, Fragment, Rect, Sides, TableBorder};
 
 /// What laying out a table gives its block.
 pub(crate) struct TableOut {
@@ -37,10 +41,42 @@ pub(crate) struct TableOut {
     pub borders: Vec<TableBorder>,
 }
 
-/// Each column's min- and max-content width, and whether a cell sets it.
-type Columns = (Vec<f32>, Vec<f32>, Vec<bool>);
+/// What cells ask of a column, or one cell asks of its columns.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Column {
+    /// The least it takes, and what it would like.
+    min: f32,
+    max: f32,
+    /// Its share of the table, in percent.
+    percent: Option<f32>,
+    /// `max` is a width a cell sets.
+    fixed: bool,
+}
 
-/// The room between columns and between rows, and the collapsed lines.
+impl Column {
+    /// Makes room for one more cell.
+    fn hold(&mut self, cell: &Self) {
+        self.min = self.min.max(cell.min);
+        self.max = match (self.fixed, cell.fixed) {
+            (true, false) => self.max.max(cell.min),
+            (false, true) => self.min.max(cell.max),
+            _ => self.max.max(cell.max),
+        };
+        self.fixed |= cell.fixed;
+        self.percent = match (self.percent, cell.percent) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (a, b) => a.or(b),
+        };
+    }
+
+    /// Its share of `space`, or its least width if that is more.
+    fn share_of(&self, space: f32) -> Option<f32> {
+        self.percent.map(|p| (p / 100.0 * space).max(self.min))
+    }
+}
+
+/// The room before, between and after columns and rows, and the collapsed
+/// lines.
 type Between = (Vec<f32>, Vec<f32>, Option<Lines>);
 
 /// A row, in display order.
@@ -58,7 +94,14 @@ struct Cell<'b> {
     /// How many columns and rows it spans, 1 or more, within its row group.
     cols: usize,
     rows: usize,
+    /// It has a `colspan`, whose columns may have come down to one: then
+    /// its width does not make that column's.
+    wide: bool,
 }
+
+/// How wide a table would like to be whose percentages leave its other
+/// columns no room, as in Chromium.
+const MAX_WIDTH: f32 = 1_000_000.0;
 
 /// The most cells (columns times rows) a table's grid may have.
 const MAX_GRID: usize = 1_000_000;
@@ -166,25 +209,45 @@ impl Lines {
         }
     }
 
-    /// The widest border on each vertical and horizontal line.
-    fn widths(&self, ncols: usize, nrows: usize) -> (Vec<f32>, Vec<f32>) {
-        let w = |e: &Option<Edge>| e.as_ref().map_or(0.0, |e| e.width);
-        let v = (0..=ncols)
-            .map(|i| {
-                self.v
-                    .iter()
-                    .map(|row| row.get(i).map_or(0.0, w))
-                    .fold(0.0, f32::max)
-            })
-            .collect();
-        let h = (0..=nrows)
-            .map(|j| {
-                self.h
-                    .get(j)
-                    .map_or(0.0, |line| line.iter().map(w).fold(0.0, f32::max))
-            })
-            .collect();
-        (v, h)
+    fn width(edge: Option<&Option<Edge>>) -> f32 {
+        edge.and_then(Option::as_ref).map_or(0.0, |e| e.width)
+    }
+
+    /// The widest line along each side of the cells of `cols` in `rows`: at
+    /// the start, the end, above and below.
+    fn around(&self, rows: Range<usize>, cols: Range<usize>) -> [f32; 4] {
+        let side = |i: usize| {
+            let rows = self.v.get(rows.clone()).into_iter().flatten();
+            rows.map(|row| Self::width(row.get(i))).fold(0.0, f32::max)
+        };
+        let across = |j: usize| {
+            let line = self.h.get(j).and_then(|line| line.get(cols.clone()));
+            line.into_iter()
+                .flatten()
+                .map(|e| Self::width(Some(e)))
+                .fold(0.0, f32::max)
+        };
+        [
+            side(cols.start),
+            side(cols.end),
+            across(rows.start),
+            across(rows.end),
+        ]
+    }
+
+    /// Where lines cross, above row `j` at the start of column `i`: the
+    /// widest across, and the widest up and down.
+    fn joint(&self, j: usize, i: usize) -> (f32, f32) {
+        let across = |c: Option<usize>| {
+            Self::width(c.and_then(|c| self.h.get(j).and_then(|line| line.get(c))))
+        };
+        let down = |r: Option<usize>| {
+            Self::width(r.and_then(|r| self.v.get(r).and_then(|row| row.get(i))))
+        };
+        (
+            across(i.checked_sub(1)).max(across(Some(i))),
+            down(j.checked_sub(1)).max(down(Some(j))),
+        )
     }
 }
 
@@ -319,6 +382,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                             col,
                             cols,
                             rows: down,
+                            wide: cols > 1,
                         });
                         col = end;
                     }
@@ -381,6 +445,10 @@ impl<'a, 'b> Ctx<'a, 'b> {
         };
         // Lowest rank first: a later equal one wins only by rank.
         let ts = self.style(table.style);
+        let (start, end) = match ts.direction {
+            Direction::Rtl => (Side::Right, Side::Left),
+            Direction::Ltr => (Side::Left, Side::Right),
+        };
         set_h(&mut lines, 0, 0..ncols, edge(ts, table.style, 0, Side::Top));
         set_h(
             &mut lines,
@@ -389,8 +457,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
             edge(ts, table.style, 0, Side::Bottom),
         );
         for r in 0..nrows {
-            set_v(&mut lines, r, 0, edge(ts, table.style, 0, Side::Left));
-            set_v(&mut lines, r, ncols, edge(ts, table.style, 0, Side::Right));
+            set_v(&mut lines, r, 0, edge(ts, table.style, 0, start));
+            set_v(&mut lines, r, ncols, edge(ts, table.style, 0, end));
         }
         for g in groups {
             let s = self.style(g.node.style);
@@ -407,8 +475,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 edge(s, g.node.style, 1, Side::Bottom),
             );
             for r in g.rows.clone() {
-                set_v(&mut lines, r, 0, edge(s, g.node.style, 1, Side::Left));
-                set_v(&mut lines, r, ncols, edge(s, g.node.style, 1, Side::Right));
+                set_v(&mut lines, r, 0, edge(s, g.node.style, 1, start));
+                set_v(&mut lines, r, ncols, edge(s, g.node.style, 1, end));
             }
         }
         for (r, row) in rows.iter().enumerate() {
@@ -425,13 +493,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 0..ncols,
                 edge(s, row.node.style, 2, Side::Bottom),
             );
-            set_v(&mut lines, r, 0, edge(s, row.node.style, 2, Side::Left));
-            set_v(
-                &mut lines,
-                r,
-                ncols,
-                edge(s, row.node.style, 2, Side::Right),
-            );
+            set_v(&mut lines, r, 0, edge(s, row.node.style, 2, start));
+            set_v(&mut lines, r, ncols, edge(s, row.node.style, 2, end));
         }
         // Cells, top left first: of two equal cell borders the earlier (the
         // one above or to the left) stays.
@@ -440,17 +503,17 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 let owner = cell.node.style;
                 let s = self.style(owner);
                 let cols = cell.col..cell.col + cell.cols;
-                let end = r + cell.rows;
+                let last = r + cell.rows;
                 set_h(&mut lines, r, cols.clone(), edge(s, owner, 3, Side::Top));
                 set_h(
                     &mut lines,
-                    end,
+                    last,
                     cols.clone(),
                     edge(s, owner, 3, Side::Bottom),
                 );
-                for row in r..end {
-                    set_v(&mut lines, row, cols.start, edge(s, owner, 3, Side::Left));
-                    set_v(&mut lines, row, cols.end, edge(s, owner, 3, Side::Right));
+                for row in r..last {
+                    set_v(&mut lines, row, cols.start, edge(s, owner, 3, start));
+                    set_v(&mut lines, row, cols.end, edge(s, owner, 3, end));
                 }
             }
         }
@@ -482,72 +545,74 @@ impl<'a, 'b> Ctx<'a, 'b> {
         Ok(lines)
     }
 
-    /// Each column's min- and max-content width (cells' padding and their
-    /// own borders included), and whether a cell gives it a width.
-    fn column_widths(
+    /// What a cell asks of its columns, its padding and borders included.
+    fn cell_needs(&mut self, cell: &'b BoxNode) -> Result<Column, Error> {
+        let style = self.style(cell.style);
+        let (pad, bord) = self.frame(cell, 0.0);
+        let floor = pad.horizontal() + bord.horizontal();
+        let size = |size: Size| definite_box(style, size, None, floor).map(|w| w.max(floor));
+        let (width, low) = (size(style.width), size(style.min_width));
+        let high = size(style.max_width).map(|w| w.max(low.unwrap_or(0.0)));
+        let (content_min, content_max) = self.content_sizes(cell)?;
+        let mut min = content_min.max(low.unwrap_or(0.0));
+        let mut max = width.unwrap_or(content_max);
+        if let Some(high) = high {
+            min = min.min(high);
+            max = max.min(high);
+        }
+        let percent = |size: Size| match size {
+            Size::Length(Length::Percent(p)) => Some(p),
+            _ => None,
+        };
+        let percent = match (percent(style.width), percent(style.max_width)) {
+            (Some(w), Some(high)) => Some(w.min(high)),
+            (w, _) => w,
+        };
+        Ok(Column {
+            min,
+            max: max.max(min),
+            percent: percent.filter(|p| *p > 0.0),
+            fixed: width.is_some(),
+        })
+    }
+
+    /// What its cells ask of each column.
+    fn columns(
         &mut self,
         rows: &[Row<'b>],
         ncols: usize,
-        width: Option<f32>,
         between: &[f32],
-    ) -> Result<Columns, Error> {
-        let (mut min, mut max, mut fixed) =
-            (vec![0.0f32; ncols], vec![0.0f32; ncols], vec![false; ncols]);
+    ) -> Result<Vec<Column>, Error> {
+        let mut columns: Vec<Option<Column>> = vec![None; ncols];
         let mut spanning = Vec::new();
-        for row in rows {
-            for &Cell {
-                node: cell,
-                col,
-                cols: span,
-                ..
-            } in &row.cells
-            {
-                let (mut cmin, mut cmax) = self.intrinsic(cell)?;
-                let specified = self.cell_width(cell, width);
-                if let Some(w) = specified {
-                    cmin = cmin.max(w);
-                    cmax = cmin.max(w);
-                }
-                if span == 1 {
-                    if let (Some(m), Some(x)) = (min.get_mut(col), max.get_mut(col)) {
-                        *m = m.max(cmin);
-                        *x = x.max(cmax);
-                    }
-                    if specified.is_some()
-                        && let Some(f) = fixed.get_mut(col)
-                    {
-                        *f = true;
-                    }
-                } else {
-                    spanning.push((col, span, cmin, cmax));
+        for cell in rows.iter().flat_map(|row| &row.cells) {
+            let needs = self.cell_needs(cell.node)?;
+            if cell.wide {
+                spanning.push((cell.cols, cell.col, needs));
+            } else if let Some(column) = columns.get_mut(cell.col) {
+                match column {
+                    Some(column) => column.hold(&needs),
+                    None => *column = Some(needs),
                 }
             }
         }
-        for v in max.iter_mut().zip(&min) {
-            *v.0 = v.0.max(*v.1);
-        }
-        // Spanning cells: what the columns lack, shared equally.
-        spanning.sort_by_key(|s| s.1);
-        for (col, span, cmin, cmax) in spanning {
-            let end = (col + span).min(ncols);
+        let mut columns: Vec<Column> = columns.into_iter().map(Option::unwrap_or_default).collect();
+        // What spanning cells need beyond that, the shortest first.
+        spanning.sort_by_key(|(cols, col, _)| (*cols, *col));
+        for (cols, col, needs) in spanning {
+            let end = (col + cols).min(ncols);
             let inner: f32 = between.get(col + 1..end).map_or(0.0, |b| b.iter().sum());
-            for (list, want) in [(&mut min, cmin), (&mut max, cmax)] {
-                let have: f32 = list.get(col..end).map_or(0.0, |l| l.iter().sum());
-                let extra = want - have - inner;
-                if extra > 0.0 && end > col {
-                    let share = extra / (end - col) as f32;
-                    for v in list.get_mut(col..end).into_iter().flatten() {
-                        *v += share;
-                    }
-                }
-            }
-            for i in col..end {
-                if let (Some(m), Some(x)) = (min.get(i).copied(), max.get_mut(i)) {
-                    *x = x.max(m);
-                }
+            if let Some(columns) = columns.get_mut(col..end) {
+                spread(&needs, columns, inner);
             }
         }
-        Ok((min, max, fixed))
+        // Not more than all of the table.
+        let mut left = 100.0f32;
+        for percent in columns.iter_mut().filter_map(|c| c.percent.as_mut()) {
+            *percent = percent.min(left);
+            left -= *percent;
+        }
+        Ok(columns)
     }
 
     /// The table's min- and max-content widths: its columns and what is
@@ -560,18 +625,36 @@ impl<'a, 'b> Ctx<'a, 'b> {
     ) -> Result<(f32, f32), Error> {
         let (rows, groups, ncols) = self.rows(parts)?;
         let between = self.between(b, &rows, &groups, ncols)?.0;
-        let (min, max, _) = self.column_widths(&rows, ncols, None, &between)?;
+        let columns = self.columns(&rows, ncols, &between)?;
         let lines: f32 = between.iter().sum();
-        Ok((
-            min.iter().sum::<f32>() + lines,
-            max.iter().sum::<f32>() + lines,
-        ))
+        let min: f32 = columns.iter().map(|c| c.min).sum();
+        let mut max: f32 = columns.iter().map(|c| c.max).sum();
+        // Wide enough that each percentage is what its column would like,
+        // and that the other columns fit in the rest.
+        let (mut percent, mut rest) = (0.0, 0.0);
+        for column in &columns {
+            if let Some(p) = column.percent.filter(|p| *p > 0.0 && self.within == 0) {
+                percent += p;
+                max = max.max(100.0 / p * column.max);
+            } else {
+                rest += column.max;
+            }
+        }
+        if percent > 0.0 && rest > 0.0 {
+            max = max.max(if percent < 100.0 {
+                100.0 / (100.0 - percent) * rest
+            } else {
+                MAX_WIDTH
+            });
+        }
+        Ok((min + lines, max.max(min) + lines))
     }
 
     /// What lies between columns (`ncols + 1` of them, the outer edges
-    /// included) and between rows: collapsed lines or border spacing.
+    /// included) and between rows: border spacing. Collapsed lines are the
+    /// cells' borders, half each, and those of the table on the outside.
     fn between(
-        &self,
+        &mut self,
         b: &BoxNode,
         rows: &[Row<'b>],
         groups: &[Group<'b>],
@@ -580,7 +663,36 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let style = self.style(b.style);
         if style.border_collapse == BorderCollapse::Collapse {
             let lines = self.resolve_lines(b, rows, groups, ncols)?;
-            let (v, h) = lines.widths(ncols, rows.len());
+            let rtl = style.direction == Direction::Rtl;
+            for (r, row) in rows.iter().enumerate() {
+                for cell in &row.cells {
+                    let [start, end, top, bottom] = lines
+                        .around(r..r + cell.rows, cell.col..cell.col + cell.cols)
+                        .map(|w| w / 2.0);
+                    let (left, right) = if rtl { (end, start) } else { (start, end) };
+                    let halves = Sides {
+                        top,
+                        right,
+                        bottom,
+                        left,
+                    };
+                    self.halves.insert(cell.node.id, halves);
+                }
+            }
+            let [start, end, top, bottom] = lines.around(0..rows.len(), 0..ncols).map(|w| w / 2.0);
+            let room = |n: usize, before: f32, after: f32| {
+                let mut room = vec![0.0; n + 1];
+                if n > 0 {
+                    if let Some(first) = room.first_mut() {
+                        *first = before;
+                    }
+                    if let Some(last) = room.last_mut() {
+                        *last = after;
+                    }
+                }
+                room
+            };
+            let (v, h) = (room(ncols, start, end), room(rows.len(), top, bottom));
             Ok((v, h, Some(lines)))
         } else {
             let sx = len(style.border_spacing.x, 0.0);
@@ -617,8 +729,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let cols = if style.table_layout == TableLayout::Fixed && style.width != Size::Auto {
             self.fixed_columns(&rows, ncols, assignable)
         } else {
-            let (min, max, fixed) = self.column_widths(&rows, ncols, Some(assignable), &vlines)?;
-            distribute(&min, &max, &fixed, assignable)
+            distribute(&self.columns(&rows, ncols, &vlines)?, assignable, true)
         };
         let mut col_x = Vec::with_capacity(ncols);
         let mut x = vlines.first().copied().unwrap_or(0.0);
@@ -713,7 +824,6 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     .get(r + 1..end)
                     .map_or(0.0, |l| l.iter().sum::<f32>())
         };
-        let collapse = lines.is_some();
         let mirror = |x: f32, w: f32| if rtl { width - x - w } else { x };
 
         let mut row_frags: Vec<Fragment> = Vec::with_capacity(rows.len());
@@ -763,27 +873,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 }
                 let left = col_x.get(cell.col).copied().unwrap_or(0.0);
                 let cx = mirror(left, w) - rx;
-                // In the collapsing model cells meet in the middle of the
-                // room for a line, which may be wider than their own line.
-                let mut area = Rect::new(cx, 0.0, w, cell_h);
-                if collapse {
-                    let part = |list: &[f32], i: usize, n: usize, after: bool| {
-                        let room = list.get(i).copied().filter(|_| i > 0 && i < n);
-                        let (before, rest) = halves(room.unwrap_or(0.0));
-                        if after { rest } else { before }
-                    };
-                    let end = cell.col + cell.cols;
-                    let mut left = part(&vlines, cell.col, ncols, true);
-                    let mut right = part(&vlines, end, ncols, false);
-                    if rtl {
-                        std::mem::swap(&mut left, &mut right);
-                    }
-                    let up = part(&hlines, r, rows.len(), true);
-                    let down = part(&hlines, r + cell.rows, rows.len(), false);
-                    area = Rect::new(cx - left, -up, w + left + right, cell_h + up + down);
-                    frag.areas = vec![Rect::new(-left, -up, area.width, area.height)];
-                }
-                add_area(&mut row_frag.areas, area);
+                add_area(&mut row_frag.areas, Rect::new(cx, 0.0, w, cell_h));
                 place(&mut frag, cx, 0.0, cs, w, Some(cell_h));
                 row_frag.children.push(frag);
             }
@@ -814,64 +904,34 @@ impl<'a, 'b> Ctx<'a, 'b> {
             children.push(frag);
         }
 
-        // Collapsed lines: verticals within rows, then horizontals across
-        // the joints.
+        // Collapsed lines, about the middle between their cells. Where they
+        // cross, the widest goes on through and the others end at it; of
+        // equal ones, those across do.
         let mut borders = Vec::new();
         if let Some(lines) = lines {
             let line_x = |i: usize| {
-                if i < ncols {
-                    col_x.get(i).copied().unwrap_or(0.0) - vlines.get(i).copied().unwrap_or(0.0)
-                } else {
+                col_x.get(i).copied().unwrap_or_else(|| {
                     col_x.last().copied().unwrap_or(0.0) + cols.last().copied().unwrap_or(0.0)
-                }
+                })
             };
             let line_y = |j: usize| {
-                if j < rows.len() {
-                    row_y.get(j).copied().unwrap_or(0.0) - hlines.get(j).copied().unwrap_or(0.0)
-                } else {
-                    content_h - hlines.last().copied().unwrap_or(0.0)
-                }
+                row_y.get(j).copied().unwrap_or_else(|| {
+                    row_y.last().copied().unwrap_or(0.0) + heights.last().copied().unwrap_or(0.0)
+                })
             };
             for (r, row) in lines.v.iter().enumerate() {
                 for (i, e) in row.iter().enumerate() {
                     let Some(e) = e else { continue };
-                    let room = vlines.get(i).copied().unwrap_or(0.0);
-                    let x = mirror(line_x(i) + around(room - e.width, i, ncols).0, e.width);
-                    // Up and down to the horizontal lines it meets, which may
-                    // be thinner than the room between the rows; past the
-                    // joint where there is none.
-                    let meets = |j: usize| {
-                        let at = |c: Option<usize>| {
-                            c.and_then(|c| lines.h.get(j).and_then(|l| l.get(c)))
-                                .and_then(Option::as_ref)
-                                .map_or(0.0, |e| e.width)
-                        };
-                        let thick = at(i.checked_sub(1)).max(at(Some(i)));
-                        let room = hlines.get(j).copied().unwrap_or(0.0);
-                        (thick, around(room - thick, j, rows.len()), room)
+                    // How far it reaches past the joint's middle.
+                    let past = |j: usize| {
+                        let (across, down) = lines.joint(j, i);
+                        let wins = down > across && e.width >= down;
+                        if wins { across / 2.0 } else { -across / 2.0 }
                     };
-                    let follows = |r: Option<usize>| {
-                        r.and_then(|r| lines.v.get(r).and_then(|l| l.get(i)))
-                            .is_some_and(Option::is_some)
-                    };
-                    let (above, (_, up), _) = meets(r);
-                    let up = if above <= 0.0 && follows(r.checked_sub(1)) {
-                        0.0
-                    } else {
-                        up
-                    };
-                    let (below, (down, _), room) = meets(r + 1);
-                    let down = if below <= 0.0 && follows(Some(r + 1)) {
-                        room
-                    } else {
-                        down
-                    };
-                    let rect = Rect::new(
-                        x,
-                        row_y.get(r).copied().unwrap_or(0.0) - up,
-                        e.width,
-                        heights.get(r).copied().unwrap_or(0.0) + up + down,
-                    );
+                    let (up, down) = (past(r), past(r + 1));
+                    let x = mirror(line_x(i) - e.width / 2.0, e.width);
+                    let y = line_y(r) - up;
+                    let rect = Rect::new(x, y, e.width, line_y(r + 1) + down - y);
                     borders.push(TableBorder::new(
                         rect,
                         e.color.clone(),
@@ -884,13 +944,15 @@ impl<'a, 'b> Ctx<'a, 'b> {
             for (j, line) in lines.h.iter().enumerate() {
                 for (c, e) in line.iter().enumerate() {
                     let Some(e) = e else { continue };
-                    let x0 = line_x(c);
-                    let w = vlines.get(c).copied().unwrap_or(0.0)
-                        + cols.get(c).copied().unwrap_or(0.0)
-                        + vlines.get(c + 1).copied().unwrap_or(0.0);
-                    let room = hlines.get(j).copied().unwrap_or(0.0);
-                    let y = line_y(j) + around(room - e.width, j, rows.len()).0;
-                    let rect = Rect::new(mirror(x0, w), y, w, e.width);
+                    let past = |i: usize| {
+                        let (across, down) = lines.joint(j, i);
+                        let wins = across >= down && e.width >= across;
+                        if wins { down / 2.0 } else { -down / 2.0 }
+                    };
+                    let x = line_x(c) - past(c);
+                    let w = line_x(c + 1) + past(c + 1) - x;
+                    let y = line_y(j) - e.width / 2.0;
+                    let rect = Rect::new(mirror(x, w), y, w, e.width);
                     borders.push(TableBorder::new(
                         rect,
                         e.color.clone(),
@@ -970,22 +1032,6 @@ impl<'a, 'b> Ctx<'a, 'b> {
 
 /// Below this, a size is rounding.
 const EPS: f32 = 0.001;
-
-/// `room` in two, whole pixels before the middle.
-fn halves(room: f32) -> (f32, f32) {
-    let before = (room / 2.0).floor().max(0.0);
-    (before, (room - before).max(0.0))
-}
-
-/// The room left before and after a line thinner than others on grid line
-/// `i` of `n`: it is in the middle, or against the cells on the outside.
-fn around(room: f32, i: usize, n: usize) -> (f32, f32) {
-    match i {
-        0 => (room, 0.0),
-        _ if i == n => (0.0, room),
-        _ => halves(room),
-    }
-}
 
 /// Adds where a row's or group's background shows, joining it to the last
 /// area when they meet in one rectangle: a seam between two would show.
@@ -1112,51 +1158,109 @@ fn shift_content(frag: &mut Fragment, dy: f32) {
     }
 }
 
-/// Automatic column widths (CSS 2 §17.5.2.2, as browsers do it): columns
-/// get their max-content widths when there is room, extra going to those
-/// without a width of their own in proportion; between min- and
-/// max-content, each gets the same share of its range; below that, their
-/// min-content widths.
-fn distribute(min: &[f32], max: &[f32], fixed: &[bool], space: f32) -> Vec<f32> {
-    let sum_min: f32 = min.iter().sum();
-    let sum_max: f32 = max.iter().sum();
-    if space <= sum_min {
-        return min.to_vec();
-    }
-    if space <= sum_max {
-        let t = (space - sum_min) / (sum_max - sum_min).max(f32::EPSILON);
-        return min.iter().zip(max).map(|(a, b)| a + (b - a) * t).collect();
-    }
-    let extra = space - sum_max;
-    let growing: Vec<bool> = if fixed.iter().all(|f| *f) {
-        vec![true; max.len()]
-    } else {
-        fixed.iter().map(|f| !f).collect()
-    };
-    let weight: f32 = max
-        .iter()
-        .zip(&growing)
-        .filter(|(_, g)| **g)
-        .map(|(m, _)| *m)
-        .sum();
-    let count = growing.iter().filter(|g| **g).count();
-    max.iter()
-        .zip(&growing)
-        .map(|(m, g)| {
-            if !g {
-                *m
-            } else if weight > 0.0 {
-                m + extra * m / weight
-            } else {
-                m + extra / count.max(1) as f32
+/// Gives `columns`, with `inner` between them, what a cell over them all
+/// needs: more min- and max-content width, and percent.
+fn spread(needs: &Column, columns: &mut [Column], inner: f32) {
+    if let Some(percent) = needs.percent {
+        // What their own percentages lack goes to those without one.
+        let more = percent - columns.iter().filter_map(|c| c.percent).sum::<f32>();
+        let without = |c: &&Column| c.percent.is_none();
+        let count = columns.iter().filter(without).count();
+        let width: f32 = columns.iter().filter(without).map(|c| c.max).sum();
+        if more > 0.0 {
+            for column in columns.iter_mut().filter(|c| c.percent.is_none()) {
+                column.percent = Some(if width > 0.0 {
+                    more * column.max / width
+                } else {
+                    more / count as f32
+                });
             }
-        })
-        .collect()
+        }
+    }
+    let min = distribute(columns, (needs.min - inner).max(0.0), true);
+    for (column, min) in columns.iter_mut().zip(min) {
+        column.min = column.min.max(min);
+    }
+    let max = distribute(columns, (needs.max - inner).max(0.0), needs.fixed);
+    for (column, max) in columns.iter_mut().zip(max) {
+        column.max = column.max.max(column.min).max(max);
+    }
+}
+
+/// Column widths in `space` (CSS Tables 3 §3.9.3.1, as Chromium does it).
+/// From their least widths, columns grow in turn: those with a percentage
+/// to it, those with a width to that, and the others to what they would
+/// like; each kind together, in proportion to what each lacks. Space past
+/// that goes to the last kind there is, in proportion to their widths; to
+/// columns with a width only if `grow`.
+fn distribute(columns: &[Column], space: f32, grow: bool) -> Vec<f32> {
+    let kind = |c: &Column| match (c.percent, c.fixed) {
+        (Some(_), _) => 0,
+        (None, true) => 1,
+        (None, false) => 2,
+    };
+    let full = |c: &Column| c.share_of(space).unwrap_or(c.max);
+    let mut widths: Vec<f32> = columns.iter().map(|c| c.min).collect();
+    let space = space.max(widths.iter().sum());
+    let mut left = space - widths.iter().sum::<f32>();
+    for k in 0..3 {
+        let lack = |c: &Column| if kind(c) == k { full(c) - c.min } else { 0.0 };
+        let all: f32 = columns.iter().map(lack).sum();
+        if all <= 0.0 {
+            continue;
+        }
+        let part = (left / all).min(1.0);
+        for (width, column) in widths.iter_mut().zip(columns) {
+            // Exactly its width where there is room, so its lines do not
+            // wrap for a rounding.
+            if part >= 1.0 && kind(column) == k {
+                *width = full(column);
+            } else {
+                *width += part * lack(column);
+            }
+        }
+        left -= part * all;
+        if part < 1.0 {
+            return widths;
+        }
+    }
+    if left <= 0.0 {
+        return widths;
+    }
+    let has = |k: usize| columns.iter().any(|c| kind(c) == k);
+    let last = if has(2) {
+        2
+    } else if has(1) && grow {
+        1
+    } else if has(0) {
+        0
+    } else {
+        return widths;
+    };
+    let weight = |c: &Column| {
+        if last == 0 {
+            c.percent.unwrap_or(0.0)
+        } else {
+            c.max
+        }
+    };
+    let count = columns.iter().filter(|c| kind(c) == last).count();
+    let all: f32 = columns.iter().filter(|c| kind(c) == last).map(weight).sum();
+    for (width, column) in widths.iter_mut().zip(columns) {
+        if kind(column) == last {
+            *width += if all > 0.0 {
+                left * weight(column) / all
+            } else {
+                left / count as f32
+            };
+        }
+    }
+    widths
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{distribute, share};
+    use super::{Column, distribute, share};
 
     #[test]
     fn rows_share_height_as_chrome_does() {
@@ -1176,24 +1280,45 @@ mod tests {
 
     #[test]
     fn columns_share_space_as_browsers_do() {
+        let auto = |min: f32, max: f32| Column {
+            min,
+            max,
+            ..Column::default()
+        };
+        let fixed = |min: f32, max: f32| Column {
+            fixed: true,
+            ..auto(min, max)
+        };
+        let percent = |min: f32, max: f32, p: f32| Column {
+            percent: Some(p),
+            ..auto(min, max)
+        };
+        let at = |columns: &[Column], space| distribute(columns, space, true);
         // Room for every max: extra in proportion to max, skipping fixed.
-        assert_eq!(
-            distribute(&[10.0, 10.0], &[100.0, 300.0], &[false, false], 800.0),
-            [200.0, 600.0]
-        );
-        assert_eq!(
-            distribute(&[10.0, 10.0], &[100.0, 300.0], &[true, false], 800.0),
-            [100.0, 700.0]
-        );
+        let two = [auto(10.0, 100.0), auto(10.0, 300.0)];
+        assert_eq!(at(&two, 800.0), [200.0, 600.0]);
+        let one = [fixed(10.0, 100.0), auto(10.0, 300.0)];
+        assert_eq!(at(&one, 800.0), [100.0, 700.0]);
         // Between: each the same share of its range.
-        assert_eq!(
-            distribute(&[0.0, 100.0], &[100.0, 300.0], &[false, false], 250.0),
-            [50.0, 200.0]
-        );
+        let two = [auto(0.0, 100.0), auto(100.0, 300.0)];
+        assert_eq!(at(&two, 250.0), [50.0, 200.0]);
         // Too narrow: min-content, overflowing.
-        assert_eq!(
-            distribute(&[60.0, 60.0], &[100.0, 100.0], &[false, false], 50.0),
-            [60.0, 60.0]
-        );
+        let two = [auto(60.0, 100.0), auto(60.0, 100.0)];
+        assert_eq!(at(&two, 50.0), [60.0, 60.0]);
+        // Percentages first, then widths, then the rest.
+        let three = [
+            percent(10.0, 20.0, 50.0),
+            fixed(10.0, 60.0),
+            auto(10.0, 90.0),
+        ];
+        assert_eq!(at(&three, 100.0), [50.0, 40.0, 10.0]);
+        assert_eq!(at(&three, 200.0), [100.0, 60.0, 40.0]);
+        // Fixed columns grow only when no others can, and if they may.
+        let two = [fixed(10.0, 50.0), fixed(10.0, 150.0)];
+        assert_eq!(at(&two, 400.0), [100.0, 300.0]);
+        assert_eq!(distribute(&two, 400.0, false), [50.0, 150.0]);
+        // No columns, and columns with nothing in them.
+        assert_eq!(at(&[], 100.0), [0.0; 0]);
+        assert_eq!(at(&[auto(0.0, 0.0); 2], 100.0), [50.0, 50.0]);
     }
 }
