@@ -140,13 +140,59 @@ fn every_format_encodes() {
 }
 
 #[test]
-fn a_bad_quality_is_an_error() {
-    let options = ImageOptions::new((20.0, 20.0))
-        .base(Base::Tailwind)
-        .format(ImageFormat::Jpeg { quality: 0 });
-    let e = render_image(&tree(BOXES), &resources(), &options).unwrap_err();
-    assert_eq!(e.code(), ErrorCode::Invalid);
-    assert!(e.to_string().contains("quality"), "{e}");
+fn a_bad_quality_or_level_is_an_error() {
+    let new = || ImageOptions::new((20.0, 20.0)).base(Base::Tailwind);
+    let jpeg = ImageFormat::Jpeg { quality: 0 };
+    let cases = [
+        (new().format(jpeg), "quality"),
+        (new().png_compression(10), "PNG compression level 10"),
+        (new().png_compression(255), "PNG compression level 255"),
+        // Also for a format without one.
+        (
+            new().format(ImageFormat::Rgba).png_compression(10),
+            "PNG compression level 10",
+        ),
+    ];
+    let (t, r) = (tree(BOXES), resources());
+    for (options, message) in cases {
+        let e = render_image(&t, &r, &options).unwrap_err();
+        assert_eq!(e.code(), ErrorCode::Invalid);
+        assert!(e.to_string().contains(message), "{e}");
+        let found = otf_typeset::validate(&t, &r, &options);
+        assert_eq!(found, [otf_typeset::Diagnostic::from(&e)]);
+    }
+}
+
+#[test]
+fn png_levels_change_the_size_and_not_the_pixels() {
+    let t = tree(r#"{"type": "div", "className": "h-full bg-radial from-red-500 to-blue-500"}"#);
+    let r = resources();
+    let new = || ImageOptions::new((400.0, 400.0)).base(Base::Tailwind);
+    let pixels = |bytes: &[u8]| {
+        let image = Image::from_stream(std::io::Cursor::new(bytes.to_vec())).unwrap();
+        image
+            .output(
+                otf_pixels::Format::Raw,
+                otf_pixels::EncodeOptions::default(),
+            )
+            .bytes()
+            .unwrap()
+    };
+    let default = render_image(&t, &r, &new()).unwrap();
+    let expected = pixels(&default);
+    let sizes: Vec<usize> = (0..=9)
+        .map(|level| {
+            let bytes = render_image(&t, &r, &new().png_compression(level)).unwrap();
+            assert!(pixels(&bytes) == expected, "level {level}");
+            bytes.len()
+        })
+        .collect();
+    // Stored: all the pixels are there.
+    assert!(sizes[0] > 400 * 400, "{sizes:?}");
+    assert!(sizes[1] < sizes[0], "{sizes:?}");
+    assert!(sizes[9] < sizes[1], "{sizes:?}");
+    // The default is level 7.
+    assert_eq!(default.len(), sizes[7]);
 }
 
 #[test]

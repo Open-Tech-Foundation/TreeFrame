@@ -28,6 +28,10 @@ versioning: [SemVer](https://semver.org/).
 - **otf-typeset-layout:** for hit testing, `TextSpan::content_area`;
   `Text::boxes` also has inline elements with only padding or around atomic
   inlines, and a bullet's `Fragment::areas` its room on the line.
+- **otf-typeset:** `ImageOptions::png_compression`: the PNG compression
+  level, 0 to 9, passed to Pixels. A lower one is faster and the file
+  larger; the pixels are the same. The default stays at 7. A level out of
+  range is `ERR_TYPESET_INVALID`.
 - **otf-typeset:** tagged PDF. Headings, paragraphs, lists, tables with
   header scopes and spans, figures with their `alt`, links and other
   languages are elements of the document's structure, in the order of the
@@ -163,6 +167,8 @@ versioning: [SemVer](https://semver.org/).
   `fr` and `auto` rows and for alignment. No golden changed.
 - **otf-typeset-layout:** in a right-to-left paragraph, an inline element's
   left and right padding, border and margin were swapped.
+- **otf-typeset:** `validate` finds an image `quality` out of range, and
+  `render_image` stops at it before drawing.
 - `tsr reference` runs again: it set its environment variable in a way the
   task runner does not read.
 

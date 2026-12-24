@@ -23,6 +23,9 @@ pub struct ValidateOptions {
     pub page: PageOptions,
     /// For image output: the scale, and the most pixels the image may have.
     pub raster: Option<(f32, u64)>,
+    /// For image output: what is wrong with the quality or level.
+    #[cfg(feature = "raster")]
+    pub(crate) encoding: Option<Error>,
     /// For PDF: the profiles, and what they ask of the options.
     #[cfg(feature = "pdf")]
     pub(crate) pdf: Option<crate::pdf::Profiles>,
@@ -44,6 +47,8 @@ impl ValidateOptions {
         Self {
             page,
             raster: None,
+            #[cfg(feature = "raster")]
+            encoding: None,
             #[cfg(feature = "pdf")]
             pdf: None,
         }
@@ -67,6 +72,7 @@ impl From<&crate::ImageOptions> for ValidateOptions {
     fn from(options: &crate::ImageOptions) -> Self {
         Self {
             raster: Some((options.scale, options.max_output_pixels)),
+            encoding: options.encoding().err(),
             ..Self::new(options.page.clone())
         }
     }
@@ -235,7 +241,7 @@ pub(crate) fn json_string(out: &mut String, text: &str) {
 
 /// Every problem rendering `tree` would stop at that the tree, its styles,
 /// the images and the fonts decide, in the order rendering meets them: the
-/// options (scale, page size, output pixels, margins), then the tree in
+/// options (quality or compression level, scale, page size, output pixels, margins), then the tree in
 /// document order (within an element: its SVG attributes, its classes as
 /// written, its `style` properties), then its images, then what layout
 /// checks before measuring (table structure and collapsed borders, an
@@ -276,6 +282,10 @@ pub fn validate(
         #[cfg(feature = "pdf")]
         pdf: options.pdf,
     };
+    #[cfg(feature = "raster")]
+    if options.page.go_on().is_ok() {
+        problems.extend(options.encoding);
+    }
     if let Err(e) = before_layout(tree, resources, &options.page, &output, Some(&mut problems)) {
         problems.push(e);
     }
