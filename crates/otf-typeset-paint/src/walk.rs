@@ -30,6 +30,11 @@ pub(crate) trait Visitor {
     fn enter(&mut self, frag: &Fragment) -> Result<(), Error>;
     /// After it.
     fn leave(&mut self, frag: &Fragment);
+    /// Before a box that its stacking context paints out of its turn, from
+    /// inside a box that repeats one of another page (a table's header).
+    fn enter_repeated(&mut self);
+    /// After it.
+    fn leave_repeated(&mut self);
     /// Whether to go into a context or group of this style.
     fn wants(&self, style: &ComputedStyle) -> bool;
     /// Before a stacking context's own box. It mixes with what is around it
@@ -159,6 +164,8 @@ struct Layer<'f> {
     py: f32,
     /// The clips of the boxes between it and its context.
     clips: Vec<RoundRect>,
+    /// A box between it and its context repeats one of another page.
+    repeated: bool,
     z: i32,
     /// It is a stacking context itself.
     context: bool,
@@ -266,7 +273,7 @@ impl Walk<'_> {
         blended: bool,
     ) -> Result<(), Error> {
         let mut layers = Vec::new();
-        self.collect(at.frag, at.x, at.y, &mut Vec::new(), &mut layers);
+        self.collect(at.frag, at.x, at.y, &mut Vec::new(), false, &mut layers);
         // Stable: equal z-index keeps document order.
         layers.sort_by_key(|l| l.z);
         let blends = layers.iter().any(|l| l.blend != BlendMode::Normal);
@@ -313,6 +320,7 @@ impl Walk<'_> {
         x: f32,
         y: f32,
         clips: &mut Vec<RoundRect>,
+        repeated: bool,
         out: &mut Vec<Layer<'f>>,
     ) {
         if let Content::Text(text) = &frag.content {
@@ -323,6 +331,7 @@ impl Walk<'_> {
                         px: x,
                         py: y,
                         clips: clips.clone(),
+                        repeated,
                         z: 0,
                         context: true,
                         group: Some(i),
@@ -343,6 +352,7 @@ impl Walk<'_> {
                     px: x,
                     py: y,
                     clips: clips.clone(),
+                    repeated,
                     z,
                     context,
                     group: None,
@@ -355,7 +365,7 @@ impl Walk<'_> {
             let (cx, cy) = (x + child.rect.x, y + child.rect.y);
             let clip = self.clip_of(&self.place(child, cx, cy, Affine::IDENTITY));
             clips.extend(clip);
-            self.collect(child, cx, cy, clips, out);
+            self.collect(child, cx, cy, clips, repeated || child.repeated, out);
             if clip.is_some() {
                 clips.pop();
             }
@@ -368,6 +378,9 @@ impl Walk<'_> {
         // A blend mixes with what is outside the clips: the outermost takes
         // it, around the rest.
         let mut blend = layer.blend;
+        if layer.repeated {
+            v.enter_repeated();
+        }
         for clip in &layer.clips {
             v.push_clip(
                 clip,
@@ -389,6 +402,9 @@ impl Walk<'_> {
         }
         for _ in &layer.clips {
             v.pop_clip()?;
+        }
+        if layer.repeated {
+            v.leave_repeated();
         }
         Ok(())
     }

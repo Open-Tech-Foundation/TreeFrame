@@ -7,6 +7,8 @@
 #![cfg(feature = "tailwind")]
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+mod structure;
+
 use std::sync::OnceLock;
 
 use otf_2d_engine_cpu::{CpuRenderer, ImageView, PixelFormat, Pixmap, RenderParams};
@@ -19,6 +21,7 @@ use otf_typeset::{
     Resources, Sides, Tree, render_image, render_pdf, render_scenes,
 };
 use otf_typeset::{PageSize, PdfProfile, SvgOptions, Unit, render_svg, validate};
+use structure::{marked, outline};
 
 const FONT: &[u8] = include_bytes!("fonts/Cantarell-VF.otf");
 
@@ -554,6 +557,27 @@ fn every_page_reads_back_in_order() {
     ];
     let at: Vec<usize> = order.iter().map(|s| first.find(s).unwrap()).collect();
     assert!(at.windows(2).all(|w| w[0] < w[1]), "{first:?}");
+}
+
+#[test]
+fn each_header_cell_of_the_statement_is_read_once() {
+    let doc = open(statement_pdf().to_vec());
+    let read = outline(&doc);
+    // One table a month, each with its header and footer once.
+    let tables = read.matches("Table(").count();
+    assert_eq!(tables, MONTHS.len());
+    let head = "THead(TR(TH(Date) TH(Reference) TH(Description) TH(Amount) TH(Balance)))";
+    assert_eq!(read.matches(head).count(), tables);
+    assert_eq!(read.matches("TH(").count(), tables * 5);
+    assert_eq!(read.matches("TFoot(").count(), tables);
+    // Drawn on every page a table is on, and content on its first only.
+    let drawn: usize = page_texts(&doc)
+        .iter()
+        .map(|t| t.matches("Reference").count())
+        .sum();
+    let loose = marked(&doc).loose.matches("Reference").count();
+    assert!(loose > 0);
+    assert_eq!(drawn, tables + loose);
 }
 
 #[test]

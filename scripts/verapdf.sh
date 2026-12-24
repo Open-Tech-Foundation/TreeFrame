@@ -12,7 +12,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 rm -rf "$root/target/tmp/verapdf"
 cargo test -q -p otf-typeset --test accessible --test pdf -- \
-    every_profile_takes the_documents_conform
+    every_profile_takes the_documents_conform a_repeated_header
 dir="$root/target/tmp/verapdf"
 image="docker.io/verapdf/cli:${VERAPDF_VERSION:-v1.30.4}"
 flavours="${*:-ua1 1b 1a 2b 2u 2a 3b 3u 3a}"

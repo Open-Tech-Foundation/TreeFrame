@@ -170,6 +170,10 @@ impl Visitor for Finder<'_> {
         self.go_out();
     }
 
+    fn enter_repeated(&mut self) {}
+
+    fn leave_repeated(&mut self) {}
+
     fn wants(&self, _: &ComputedStyle) -> bool {
         true
     }

@@ -106,6 +106,10 @@ versioning: [SemVer](https://semver.org/).
   element's background and borders, as in browsers. It was painted under
   them. New goldens `span-blocks`, `span-images` and `span-icons`, also
   compared with Chrome.
+- **otf-typeset-paint, otf-typeset:** in tagged PDF, a positioned, translucent
+  or turned element in a table's repeated `thead` or `tfoot` is read once, as
+  the rest of the header is. It was content on every page, so a screen reader
+  read it again on each.
 - **otf-typeset-layout, otf-typeset:** `add_font` takes WOFF and WOFF2, as its
   documentation said; it refused them.
 - Fuzzing: only 4% of the `render` target's inputs were read as a tree and

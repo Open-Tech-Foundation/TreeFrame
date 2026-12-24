@@ -8,13 +8,11 @@
     clippy::indexing_slicing
 )]
 
-use std::collections::HashMap;
+mod structure;
 
-use otf_pdf::content::{Device, FontCache, Glyph, GraphicsState, Image, run_page};
-use otf_pdf::{
-    Dict, Document, Name, ObjId, OpenOptions, StructureElement, StructureNode, TableScope,
-};
+use otf_pdf::{Document, OpenOptions, TableScope};
 use otf_typeset::{ErrorCode, PdfOptions, PdfProfile, Resources, Tree, render_pdf, validate};
+use structure::{marked, outline};
 
 /// A red 4 × 4 PNG without alpha.
 fn dot() -> Vec<u8> {
@@ -49,113 +47,14 @@ fn open(tree: &Tree, options: &PdfOptions) -> Document {
     Document::open(pdf, OpenOptions::default()).unwrap()
 }
 
-/// What each marked-content sequence of a page draws: its text, and `*` for
-/// an image or path.
-#[derive(Default)]
-struct Marked {
-    page: Option<ObjId>,
-    forms: Vec<Option<ObjId>>,
-    open: Vec<Option<(Option<ObjId>, u32)>>,
-    drawn: HashMap<(Option<ObjId>, Option<ObjId>, u32), String>,
-    /// Text drawn in no element.
-    loose: String,
-}
-
-impl Marked {
-    fn put(&mut self, text: &str) {
-        match self.open.last().copied().flatten() {
-            Some((form, mcid)) => {
-                let key = (self.page, form, mcid);
-                self.drawn.entry(key).or_default().push_str(text);
-            }
-            None => self.loose.push_str(text),
-        }
-    }
-}
-
-impl Device for Marked {
-    fn draw_glyph(&mut self, glyph: &Glyph, _: &GraphicsState) {
-        self.put(glyph.unicode.as_deref().unwrap_or("?"));
-    }
-    fn draw_image(&mut self, _: &Image, _: &GraphicsState) {
-        self.put("*");
-    }
-    fn begin_marked_content(&mut self, _: &Name, properties: Option<&Dict>) {
-        let mcid = properties
-            .and_then(|p| p.get(b"MCID"))
-            .and_then(|m| m.as_int());
-        let form = self.forms.last().copied().flatten();
-        self.open
-            .push(mcid.map(|m| (form, u32::try_from(m).unwrap())));
-    }
-    fn end_marked_content(&mut self) {
-        self.open.pop();
-    }
-    fn begin_group(&mut self, form: Option<ObjId>, _: &Dict, _: &GraphicsState) {
-        self.forms.push(form);
-    }
-    fn end_group(&mut self) {
-        self.forms.pop();
-    }
-}
-
-fn marked(doc: &Document) -> Marked {
-    let fonts = FontCache::new();
-    let mut out = Marked::default();
-    for page in doc.pages().unwrap().iter() {
-        out.page = page.id;
-        run_page(doc.store(), page, &fonts, &mut out).unwrap();
-    }
-    out
-}
-
-/// The structure in reading order: `H1(Title) P(Some Link(text))`, with
-/// what the elements draw.
-fn outline(doc: &Document) -> String {
-    fn element(e: &StructureElement, drawn: &Marked) -> String {
-        let mut inside = String::new();
-        for child in &e.children {
-            match child {
-                StructureNode::Element(e) => {
-                    if !inside.is_empty() && !inside.ends_with(' ') {
-                        inside.push(' ');
-                    }
-                    inside.push_str(&element(e, drawn));
-                }
-                StructureNode::Content { page, stream, mcid } => {
-                    let key = (*page, *stream, *mcid);
-                    inside.push_str(drawn.drawn.get(&key).map_or("", String::as_str));
-                }
-                StructureNode::Object { .. } => inside.push('@'),
-                _ => {}
-            }
-        }
-        let mut name = e.role.clone();
-        if let Some(lang) = &e.lang {
-            name = format!("{name}:{lang}");
-        }
-        if let Some(alt) = &e.alt {
-            name = format!("{name}[{alt}]");
-        }
-        format!("{name}({inside})")
-    }
-    assert!(doc.is_tagged());
-    let drawn = marked(doc);
-    let roots = doc.structure().unwrap();
-    assert_eq!(roots.len(), 1);
-    assert_eq!(roots[0].role, "Document");
-    let parts: Vec<String> = roots[0].elements().map(|e| element(e, &drawn)).collect();
-    parts.join(" ")
-}
-
-fn structure(json: &str) -> String {
+fn structure_of(json: &str) -> String {
     outline(&open(&tree(json), &options()))
 }
 
 #[test]
 fn headings_paragraphs_and_sections() {
     assert_eq!(
-        structure(
+        structure_of(
             r##"{"type": "main", "children": [
                 {"type": "h1", "children": [{"type": "#text", "text": "Title"}]},
                 {"type": "section", "children": [
@@ -174,7 +73,7 @@ fn headings_paragraphs_and_sections() {
 #[test]
 fn text_around_links_and_languages_stays_in_order() {
     assert_eq!(
-        structure(
+        structure_of(
             r##"{"type": "p", "lang": "en", "children": [
                 {"type": "#text", "text": "See "},
                 {"type": "a", "href": "https://example.org/", "children": [
@@ -190,7 +89,7 @@ fn text_around_links_and_languages_stays_in_order() {
 #[test]
 fn lists_have_labels_and_bodies() {
     assert_eq!(
-        structure(
+        structure_of(
             r##"{"type": "ol", "children": [
                 {"type": "li", "children": [{"type": "#text", "text": "First"}]},
                 {"type": "li", "children": [{"type": "#text", "text": "Second"},
@@ -269,7 +168,7 @@ fn images_are_figures_unless_decoration() {
 fn reading_order_is_the_trees_whatever_is_painted_first() {
     // The first is painted last, and the third is out of the flow.
     assert_eq!(
-        structure(
+        structure_of(
             r##"{"type": "div", "style": {"position": "relative"}, "children": [
                 {"type": "p", "style": {"position": "relative", "zIndex": 5},
                  "children": [{"type": "#text", "text": "one"}]},
@@ -354,6 +253,83 @@ fn what_repeats_is_read_once() {
     assert_eq!(count("Page"), pages as u32 - 1);
 }
 
+/// A table over several pages whose header cells hold `heads`: what is
+/// painted out of the header's turn, or as a group.
+fn headed(heads: &[&str]) -> String {
+    let cells: Vec<String> = heads
+        .iter()
+        .map(|h| format!(r##"{{"type": "th", "children": [{h}]}}"##))
+        .collect();
+    let rows: Vec<String> = (0..40)
+        .map(|i| {
+            format!(
+                r##"{{"type": "tr", "children": [{{"type": "td", "colSpan": {},
+                    "children": [{{"type": "#text", "text": "r{i}"}}]}}]}}"##,
+                heads.len()
+            )
+        })
+        .collect();
+    format!(
+        r##"{{"type": "table", "lang": "en", "children": [
+            {{"type": "thead", "children": [{{"type": "tr", "children": [{}]}}]}},
+            {{"type": "tbody", "children": [{}]}}]}}"##,
+        cells.join(","),
+        rows.join(",")
+    )
+}
+
+#[test]
+fn a_repeated_header_is_read_once_however_it_is_painted() {
+    let text = |t: &str| format!(r##"{{"type": "#text", "text": "{t}"}}"##);
+    let boxed = |tag: &str, style: &str, inner: &str| {
+        format!(r##"{{"type": "{tag}", "style": {{{style}}}, "children": [{inner}]}}"##)
+    };
+    let heads = [
+        text("Qa"),
+        boxed("div", r##""position": "relative""##, &text("Qb")),
+        boxed("div", r##""opacity": 0.5"##, &text("Qc")),
+        boxed("span", r##""opacity": 0.5"##, &text("Qd")),
+        boxed(
+            "div",
+            r##""position": "relative", "zIndex": -1"##,
+            &text("Qe"),
+        ),
+        boxed("div", r##""rotate": "5deg""##, &text("Qf")),
+        // One out of turn inside another, under a clip.
+        boxed(
+            "div",
+            r##""overflow": "hidden""##,
+            &boxed(
+                "div",
+                r##""position": "relative""##,
+                &boxed("div", r##""opacity": 0.5"##, &text("Qg")),
+            ),
+        ),
+        boxed(
+            "div",
+            r##""position": "relative""##,
+            r##"{"type": "img", "src": "dot", "alt": "Qh"}"##,
+        ),
+    ];
+    let heads: Vec<&str> = heads.iter().map(String::as_str).collect();
+    let json = headed(&heads);
+    let options = options().profile(PdfProfile::Ua1);
+    let pdf = render_pdf(&tree(&json), &resources(), &options).unwrap();
+    for_verapdf("ua1", "pass-repeated-header", &pdf);
+    let doc = Document::open(pdf, OpenOptions::default()).unwrap();
+    let pages = doc.page_count().unwrap();
+    assert!(pages > 2);
+    let read = outline(&doc);
+    let drawn = marked(&doc);
+    for name in ["Qa", "Qb", "Qc", "Qd", "Qe", "Qf", "Qg"] {
+        assert_eq!(read.matches(name).count(), 1, "{name} in {read}");
+        // On the pages after, it is drawn but no content.
+        assert_eq!(drawn.loose.matches(name).count(), pages - 1, "{name}");
+    }
+    assert_eq!(read.matches("Figure[Qh](*)").count(), 1, "{read}");
+    assert_eq!(drawn.loose.matches('*').count(), pages - 1);
+}
+
 #[test]
 fn a_paragraph_over_two_pages_is_one_element() {
     let words: Vec<String> = (0..400).map(|i| format!("w{i}")).collect();
@@ -377,7 +353,7 @@ fn deep_nesting_still_has_a_structure() {
             format!(r##"{{"type": "ul", "children": [{{"type": "li", "children": [{json}]}}]}}"##);
     }
     let json = format!(r##"{{"type": "div", "children": [{json}]}}"##);
-    let text = structure(&json);
+    let text = structure_of(&json);
     assert!(text.contains("deep"), "{text}");
 }
 

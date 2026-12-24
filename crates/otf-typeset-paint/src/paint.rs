@@ -2036,6 +2036,14 @@ impl Visitor for Painter<'_, '_> {
         self.repeated -= usize::from(frag.repeated);
     }
 
+    fn enter_repeated(&mut self) {
+        self.repeated += 1;
+    }
+
+    fn leave_repeated(&mut self) {
+        self.repeated -= 1;
+    }
+
     fn wants(&self, style: &ComputedStyle) -> bool {
         style.opacity > 0.0
     }
