@@ -1,8 +1,8 @@
-//! A document's structure, for tagged PDF: which element each piece of
-//! content belongs to, from the tree's tags.
+//! A document's structure, for tagged output such as PDF: which element each
+//! piece of content belongs to, from the tree's tags.
 //!
-//! It is made before layout, from the tree and its styles alone, so
-//! [`validate`](crate::validate) can check it. Painting then names the
+//! It is made before layout, from the tree and its styles alone, so it can
+//! be checked without either laying out or painting. Painting then names the
 //! element of each run of text and each image; the first page opens every
 //! element once, in the order of the tree, so what is read first does not
 //! depend on what is painted first (`z-index`, `position`).
@@ -10,16 +10,30 @@
 use std::collections::HashMap;
 
 use otf_2d_engine_scene::{ContentTag, EncodeError, SceneBuilder};
-use otf_pdf::write::{TableScope, TagAttributes};
 use otf_typeset_style::{ComputedStyle, Display, ListStyleType, Position};
 use otf_typeset_tree::{HeaderScope, Node, Tag, Text, Tree};
 
-/// How deep elements nest at most: the writer takes 200, its root included.
+/// How deep elements nest at most: otf-pdf takes 200, its root included.
 /// Deeper ones are left out, and what they hold is their parent's.
 const MAX_DEPTH: usize = 190;
 
-/// The most rows or columns the writer lets a cell span.
-const MAX_SPAN: u32 = 1000;
+/// What an element says of itself beyond its type.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Attributes {
+    /// The words for a figure: an image's or drawing's `alt`.
+    pub alt: Option<String>,
+    /// Its language, where it differs from that of the element it is in.
+    pub lang: Option<String>,
+    /// Which cells a header cell heads: its `scope`, or without one what its
+    /// place in the table says.
+    pub scope: Option<HeaderScope>,
+    /// How many rows a cell spans, if more than one: as many as its row
+    /// group has.
+    pub row_span: Option<u32>,
+    /// How many columns a cell spans, if more than one.
+    pub col_span: Option<u32>,
+}
 
 /// An element of the structure.
 #[derive(Debug)]
@@ -31,18 +45,16 @@ pub(crate) struct Element {
     depth: usize,
     /// The tree's node it is for, by its index in document order.
     pub node: usize,
-    /// Its language, where it differs from what it is in.
-    lang: Option<String>,
     /// The language in effect inside it.
     inherited: Option<String>,
-    pub alt: Option<String>,
-    attributes: TagAttributes,
+    attributes: Attributes,
 }
 
-/// The structure of a tree.
+/// The structure of a tree: headings, paragraphs, lists, tables, figures and
+/// links, each with its place and [`Attributes`].
 #[derive(Debug, Default)]
-pub(crate) struct Structure {
-    pub elements: Vec<Element>,
+pub struct Structure {
+    pub(crate) elements: Vec<Element>,
     /// The element of each text node, by its number in document order.
     texts: HashMap<usize, usize>,
     /// The `Figure` of each `img` and `svg`, by node.
@@ -52,17 +64,19 @@ pub(crate) struct Structure {
     /// The `Link` of each `a`, by node.
     links: HashMap<usize, usize>,
     /// The `svg`s without `alt`, by node.
-    pub undescribed: Vec<usize>,
+    undescribed: Vec<usize>,
 }
 
-/// The ID an element's content tags have.
-pub(crate) fn id(element: usize) -> String {
+/// The ID the content tags of an element have, by its number, such as
+/// [`Structure::link`] gives.
+pub fn id(element: usize) -> String {
     format!("e{element}")
 }
 
 impl Structure {
     /// The structure of `tree`. `styles` are its nodes', in document order.
-    /// With `groups` false, row groups get no element: PDF/A-1 has none.
+    /// With `groups` false, row groups (`thead`, `tbody`, `tfoot`) get no
+    /// element and their rows are the table's: PDF/A-1 has none.
     pub fn new(tree: &Tree, styles: &[ComputedStyle], groups: bool) -> Self {
         let nodes = arena(tree);
         let mut out = Self::default();
@@ -77,29 +91,43 @@ impl Structure {
         out
     }
 
-    pub fn text(&self, number: usize) -> Option<usize> {
+    pub(crate) fn text(&self, number: usize) -> Option<usize> {
         self.texts.get(&number).copied()
     }
 
-    pub fn figure(&self, node: usize) -> Option<usize> {
+    pub(crate) fn figure(&self, node: usize) -> Option<usize> {
         self.figures.get(&node).copied()
     }
 
-    pub fn label(&self, node: usize) -> Option<usize> {
+    pub(crate) fn label(&self, node: usize) -> Option<usize> {
         self.labels.get(&node).copied()
     }
 
+    /// The number of the link element of an `a`, by its node's index in
+    /// document order.
     pub fn link(&self, node: usize) -> Option<usize> {
         self.links.get(&node).copied()
     }
 
-    /// The node of the element with this [`id`].
+    /// The `svg`s without `alt`, by their nodes' indexes in document order.
+    /// They are taken for decoration and are no elements.
+    pub fn undescribed(&self) -> &[usize] {
+        &self.undescribed
+    }
+
+    /// The node of the element with this [`id`], by its index in document
+    /// order.
     pub fn node_of(&self, id: &str) -> Option<usize> {
         let index: usize = id.strip_prefix('e')?.parse().ok()?;
         self.elements.get(index).map(|e| e.node)
     }
 
-    /// Opens and closes every element, empty, in document order.
+    /// Opens and closes every element, empty, in document order. Painting
+    /// does so for [`Tags`](crate::Tags) with an outline.
+    ///
+    /// # Errors
+    ///
+    /// What `sb` cannot hold.
     pub fn outline(&self, sb: &mut SceneBuilder<'_>) -> Result<(), EncodeError> {
         let mut open: Vec<usize> = Vec::new();
         for (index, e) in self.elements.iter().enumerate() {
@@ -112,8 +140,8 @@ impl Structure {
             sb.push_tag(&ContentTag {
                 role: Some(e.role),
                 id: Some(&id(index)),
-                alt: e.alt.as_deref(),
-                lang: e.lang.as_deref(),
+                alt: e.attributes.alt.as_deref(),
+                lang: e.attributes.lang.as_deref(),
             })?;
             open.push(index);
         }
@@ -123,13 +151,13 @@ impl Structure {
         Ok(())
     }
 
-    /// Each element's attributes beyond its tag, by [`id`].
-    pub fn attributes(&self) -> impl Iterator<Item = (String, TagAttributes)> + '_ {
+    /// Each element's [`id`] and attributes, in document order. The outline
+    /// carries `alt` and `lang`; the rest is for the writer to be told.
+    pub fn attributes(&self) -> impl Iterator<Item = (String, &Attributes)> {
         self.elements
             .iter()
             .enumerate()
-            .filter(|(_, e)| e.attributes != TagAttributes::default())
-            .map(|(i, e)| (id(i), e.attributes.clone()))
+            .map(|(i, e)| (id(i), &e.attributes))
     }
 }
 
@@ -267,10 +295,11 @@ impl<'t> Walk<'_, 't> {
             parent,
             depth,
             node,
-            lang,
             inherited: self.lang.clone(),
-            alt: None,
-            attributes: TagAttributes::default(),
+            attributes: Attributes {
+                lang,
+                ..Attributes::default()
+            },
         });
         Some(self.out.elements.len() - 1)
     }
@@ -495,7 +524,7 @@ impl<'t> Walk<'_, 't> {
         if let Some(e) = self.out.elements.get_mut(own)
             && e.role == "Figure"
         {
-            e.alt = text.map(str::to_owned);
+            e.attributes.alt = text.map(str::to_owned);
         }
         self.out.figures.insert(item.index, own);
     }
@@ -533,7 +562,10 @@ impl<'t> Walk<'_, 't> {
             "TH" | "TD" => {
                 let attributes = self.cell(i, e);
                 if let Some(e) = self.out.elements.get_mut(own) {
-                    e.attributes = attributes;
+                    e.attributes = Attributes {
+                        lang: e.attributes.lang.take(),
+                        ..attributes
+                    };
                 }
             }
             "LI" => {
@@ -553,10 +585,10 @@ impl<'t> Walk<'_, 't> {
 
     /// A cell's spans, cut to its row group as layout cuts them, and a
     /// header's scope.
-    fn cell(&self, i: usize, e: &otf_typeset_tree::Element) -> TagAttributes {
-        let mut out = TagAttributes::new();
+    fn cell(&self, i: usize, e: &otf_typeset_tree::Element) -> Attributes {
+        let mut out = Attributes::default();
         if let Some(cols) = e.col_span.filter(|n| *n > 1) {
-            out = out.col_span(cols.min(MAX_SPAN));
+            out.col_span = Some(cols);
         }
         // Up the tree: the row, then the group or table with its rows.
         let row = self.parent(i);
@@ -572,22 +604,21 @@ impl<'t> Walk<'_, 't> {
             let after = u32::try_from(after).unwrap_or(u32::MAX).max(1);
             let rows = if rows == 0 { after } else { rows.min(after) };
             if rows > 1 {
-                out = out.row_span(rows.min(MAX_SPAN));
+                out.row_span = Some(rows);
             }
         }
         if e.tag == Tag::Th {
-            out = out.scope(match e.scope {
-                Some(HeaderScope::Row | HeaderScope::RowGroup) => TableScope::Row,
-                Some(_) => TableScope::Column,
+            out.scope = Some(match e.scope {
+                Some(scope) => scope,
                 None => {
                     let in_head = group.is_some_and(|g| self.is(g, Tag::Thead));
                     let data = row
                         .and_then(|r| self.item(r))
                         .is_some_and(|r| r.children.iter().any(|c| self.is(*c, Tag::Td)));
                     if in_head || !data {
-                        TableScope::Column
+                        HeaderScope::Col
                     } else {
-                        TableScope::Row
+                        HeaderScope::Row
                     }
                 }
             });

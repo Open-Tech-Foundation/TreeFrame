@@ -36,22 +36,47 @@ use otf_typeset_style::{
     MaskSize, Overflow, PositionAxis, RadialExtent, RadialGradient, RadialShape, RadialSize,
     Radius, ZIndex, svg_paint,
 };
-use otf_typeset_tree::{Error, LineCap, LineJoin, Paint as TreePaint, Shape, ShapeKind, Vector};
+use otf_typeset_tree::{
+    CancelToken, Error, LineCap, LineJoin, Paint as TreePaint, Shape, ShapeKind, Vector,
+};
+
+use crate::structure::{self, Structure};
 
 fn encode(e: EncodeError) -> Error {
     Error::invalid(format!("painting: {e}"))
 }
 
-/// The font and image handles of one or more scenes: pages of one document
-/// share them, so a face or an image has one handle throughout.
-#[derive(Default)]
-pub(crate) struct Registry {
-    /// The faces: `FontRef::new(i)` is `fonts[i]`.
-    pub fonts: Vec<Face>,
+/// The font and image handles of one or more scenes.
+///
+/// Pages painted with one registry share its handles, so a face or an image
+/// has the same handle on every page of a document. Share it only between
+/// scenes laid out from the same tree with the same
+/// [`Fonts`](otf_typeset_layout::Fonts): images are told apart by their
+/// number in the tree, faces by their number in the fonts.
+#[derive(Debug, Default)]
+pub struct Registry {
+    fonts: Vec<Face>,
     font_refs: HashMap<FaceId, u32>,
-    /// The `img` elements: `ImageRef::new(i)` is `images[i]`.
-    pub images: Vec<usize>,
+    images: Vec<usize>,
     image_refs: HashMap<usize, u32>,
+}
+
+impl Registry {
+    /// No handles yet.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The faces drawn so far: the scenes' `FontRef::new(i)` is `fonts()[i]`.
+    pub fn fonts(&self) -> &[Face] {
+        &self.fonts
+    }
+
+    /// The images drawn so far, each by its key in [`ImageSizes::sizes`]:
+    /// the scenes' `ImageRef::new(i)` is `images()[i]`.
+    pub fn images(&self) -> &[usize] {
+        &self.images
+    }
 }
 
 struct Painter<'p, 's> {
@@ -61,47 +86,34 @@ struct Painter<'p, 's> {
     reg: &'p mut Registry,
     /// The font handles this scene has recorded.
     declared: std::collections::HashSet<u32>,
-    tags: Tags<'p>,
-    options: &'p crate::PageOptions,
-}
-
-/// The structure a scene's content is tagged with, for PDF.
-#[derive(Default)]
-pub(crate) struct Tags<'p> {
-    #[cfg(feature = "pdf")]
-    pub structure: Option<&'p crate::structure::Structure>,
-    /// Whether to open every element at the start: on the first page.
-    #[cfg(feature = "pdf")]
-    pub outline: bool,
+    /// The structure content is tagged with, if it is.
+    structure: Option<&'p Structure>,
     /// How many boxes that repeat another page's are around.
     repeated: usize,
     /// The list item whose marker is being painted.
     marker: Option<usize>,
-    lifetime: std::marker::PhantomData<&'p ()>,
+    cancel: &'p CancelToken,
 }
 
-impl<'p> Tags<'p> {
-    #[cfg(feature = "pdf")]
-    pub fn new(structure: &'p crate::structure::Structure, outline: bool) -> Self {
-        Self {
-            structure: Some(structure),
-            outline,
-            ..Self::default()
-        }
-    }
+/// The structure a page's content is tagged with, for [`paint_tagged`].
+#[derive(Clone, Copy, Debug)]
+pub struct Tags<'a> {
+    structure: &'a Structure,
+    outline: bool,
+}
 
-    /// Whether the scene is tagged.
-    fn on(&self) -> bool {
-        #[cfg(feature = "pdf")]
-        return self.structure.is_some();
-        #[cfg(not(feature = "pdf"))]
-        false
+impl<'a> Tags<'a> {
+    /// Tags content with the elements of `structure`. With `outline` the
+    /// scene opens every element once, empty, before it draws anything: do
+    /// so on a document's first page, and the elements are in the order of
+    /// the tree whatever is painted first.
+    pub const fn new(structure: &'a Structure, outline: bool) -> Self {
+        Self { structure, outline }
     }
 }
 
 /// Content whose element painting asks for.
 #[derive(Clone, Copy)]
-#[cfg_attr(not(feature = "pdf"), allow(dead_code))]
 enum Part {
     /// A text node, by number.
     Text(Option<usize>),
@@ -111,24 +123,71 @@ enum Part {
     Marker,
 }
 
-/// What painting needs of the images: decoded elsewhere.
-#[derive(Default)]
-pub(crate) struct ImageSizes {
-    /// Each image's size in pixels: `img` elements by their index in
-    /// document order, mask images by the numbers after those.
+/// The images a page draws, as far as painting needs them: their sizes.
+/// Decoding them, and giving them to a renderer in the order of
+/// [`Registry::images`], is the caller's.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ImageSizes {
+    /// Each image's size in pixels. An `img` has its element's index in
+    /// document order as its key, the one
+    /// [`Content::Image`](otf_typeset_layout::Content::Image) names; an
+    /// image only a mask uses has any other number.
     pub sizes: HashMap<usize, (f32, f32)>,
-    /// The number of each image a mask names, by key.
+    /// The number in [`sizes`](Self::sizes) of each image a `mask-image`
+    /// names, by the key in its `url()`. One that is missing is an error
+    /// where the mask is painted.
     pub masks: HashMap<String, usize>,
 }
 
-/// Paints the page box `root` into a new scene, its handles from `reg`.
-pub(crate) fn paint_root(
+/// Paints a laid-out page into a new scene, in CSS px with the page's top
+/// left at the origin.
+///
+/// `styles` and `root` are a [`Page`](otf_typeset_layout::Page)'s, or a
+/// [`Pages`](otf_typeset_layout::Pages)' styles and one of its pages. The
+/// scene's font and image handles are `registry`'s, which gains what the
+/// page is the first to draw. The page has no background: what shows behind
+/// it is the renderer's to say.
+///
+/// # Errors
+///
+/// `ERR_TYPESET_INVALID` for SVG path data or colours that do not parse and
+/// a mask whose image is not in `images`; `ERR_TYPESET_CANCELLED` once
+/// `cancel` is cancelled, which is checked between boxes.
+pub fn paint(
+    styles: &[ComputedStyle],
+    root: &Fragment,
+    images: &ImageSizes,
+    registry: &mut Registry,
+    cancel: &CancelToken,
+) -> Result<Scene, Error> {
+    paint_page(styles, root, images, registry, cancel, None)
+}
+
+/// [`paint`], with the content tagged for a structured document such as a
+/// tagged PDF: text and images with their elements, the rest as artifacts,
+/// and glyphs with the text they were shaped from. It draws the same.
+///
+/// # Errors
+///
+/// As [`paint`].
+pub fn paint_tagged(
+    styles: &[ComputedStyle],
+    root: &Fragment,
+    images: &ImageSizes,
+    registry: &mut Registry,
+    cancel: &CancelToken,
+    tags: Tags<'_>,
+) -> Result<Scene, Error> {
+    paint_page(styles, root, images, registry, cancel, Some(tags))
+}
+
+fn paint_page(
     styles: &[ComputedStyle],
     root: &Fragment,
     sizes: &ImageSizes,
     reg: &mut Registry,
-    tags: Tags<'_>,
-    options: &crate::PageOptions,
+    cancel: &CancelToken,
+    tags: Option<Tags<'_>>,
 ) -> Result<Scene, Error> {
     let mut scene = Scene::with_unit(SceneUnit::Pixel);
     {
@@ -138,17 +197,18 @@ pub(crate) fn paint_root(
             sb: SceneBuilder::new(&mut scene),
             reg,
             declared: std::collections::HashSet::new(),
-            tags,
-            options,
+            structure: tags.map(|t| t.structure),
+            repeated: 0,
+            marker: None,
+            cancel,
         };
         // CSS composites in gamma-encoded sRGB (2D-Engine D-100).
         painter
             .sb
             .set_blend_space(BlendSpace::Srgb)
             .map_err(encode)?;
-        #[cfg(feature = "pdf")]
-        if let Some(structure) = painter.tags.structure.filter(|_| painter.tags.outline) {
-            structure.outline(&mut painter.sb).map_err(encode)?;
+        if let Some(tags) = tags.filter(|t| t.outline) {
+            tags.structure.outline(&mut painter.sb).map_err(encode)?;
         }
         painter.context(root, Affine::IDENTITY, 0.0, 0.0, BlendMode::SrcOver)?;
         painter.sb.finish().map_err(encode)?;
@@ -380,8 +440,6 @@ fn transformed(style: &ComputedStyle) -> bool {
         || style.scale.y != 1.0
 }
 
-/// The corner radii of a box `w` × `h`, scaled down together where they
-/// overlap (CSS Backgrounds 3 §5.5).
 /// A box's corner radii and border widths as this piece of it draws them:
 /// none at an edge a page break cut (`box-decoration-break: slice`).
 fn sliced(frag: &Fragment, style: &ComputedStyle, w: f32, h: f32) -> ([f32; 4], Sides) {
@@ -400,6 +458,8 @@ fn sliced(frag: &Fragment, style: &ComputedStyle, w: f32, h: f32) -> ([f32; 4], 
     (r, b)
 }
 
+/// The corner radii of a box `w` × `h`, scaled down together where they
+/// overlap (CSS Backgrounds 3 §5.5).
 fn radii(style: &ComputedStyle, w: f32, h: f32) -> [f32; 4] {
     let r = |radius: Radius| match radius {
         Radius::Full => f32::INFINITY,
@@ -466,57 +526,6 @@ fn ink(color: &Color, current: &Color) -> Option<EngineColor> {
             _ => None,
         },
         _ => None,
-    }
-}
-
-/// Whether a style has what the PDF writer calls `feature`, one of the ways
-/// a page can be transparent.
-#[cfg(feature = "pdf")]
-pub(crate) fn uses(style: &ComputedStyle, feature: &str) -> bool {
-    let shows = |c: &Color| ink(c, &style.color).is_some_and(|c| c.a > 0.0);
-    let partly = |c: &Color| ink(c, &style.color).is_some_and(|c| c.a > 0.0 && c.a < 1.0);
-    let blends = style.mix_blend_mode != CssBlend::Normal;
-    match feature {
-        "an opacity below 1" => {
-            style.opacity < 1.0
-                || [
-                    (&style.border_top_color, style.border_top_width),
-                    (&style.border_right_color, style.border_right_width),
-                    (&style.border_bottom_color, style.border_bottom_width),
-                    (&style.border_left_color, style.border_left_width),
-                ]
-                .iter()
-                .any(|(c, w)| px(*w, 0.0) > 0.0 && partly(c))
-                || partly(&style.color)
-                || partly(&style.background_color)
-                || partly(&style.text_decoration_color)
-                || style.box_shadow.iter().any(|s| partly(&s.color))
-        }
-        "a gradient with varying opacity" => {
-            let stops = match &style.background_image {
-                BackgroundImage::Linear(g) => &g.stops,
-                BackgroundImage::Radial(g) => &g.stops,
-                BackgroundImage::None => return false,
-            };
-            stops
-                .iter()
-                .any(|s| ink(&s.color, &style.color).is_some_and(|c| c.a < 1.0))
-        }
-        "a box shadow" => style.box_shadow.iter().any(|s| shows(&s.color)),
-        "a drop shadow" => {
-            style.filter.iter().any(|s| shows(&s.color))
-                || style.text_shadow.iter().any(|s| shows(&s.color))
-        }
-        "a blend mode" => blends || style.background_blend_mode != CssBlend::Normal,
-        "a soft mask" => !style.mask_image.is_empty(),
-        "an isolated or knockout group" => {
-            style.isolation != Isolation::Auto
-                || blends
-                || style.background_blend_mode != CssBlend::Normal
-                || style.opacity < 1.0
-                || !style.filter.is_empty()
-        }
-        _ => false,
     }
 }
 
@@ -597,19 +606,18 @@ impl Painter<'_, '_> {
         py0: f32,
         blend: BlendMode,
     ) -> Result<(), Error> {
-        self.options.go_on()?;
-        self.tags.repeated += usize::from(frag.repeated);
+        self.cancel.check()?;
+        self.repeated += usize::from(frag.repeated);
         let done = self.context_inner(frag, outer, px0, py0, blend);
-        self.tags.repeated -= usize::from(frag.repeated);
+        self.repeated -= usize::from(frag.repeated);
         done
     }
 
     /// The element `part` belongs to, by index; `None` where it is no
     /// content: in a copy of a box another page has, or with no tags.
-    #[cfg(feature = "pdf")]
     fn element(&self, part: Part) -> Option<usize> {
-        let structure = self.tags.structure.filter(|_| self.tags.repeated == 0)?;
-        match (part, self.tags.marker) {
+        let structure = self.structure.filter(|_| self.repeated == 0)?;
+        match (part, self.marker) {
             (_, Some(item)) => structure.label(item),
             (Part::Text(number), None) => structure.text(number?),
             (Part::Figure(node), None) => structure.figure(node),
@@ -617,45 +625,31 @@ impl Painter<'_, '_> {
         }
     }
 
-    #[cfg(not(feature = "pdf"))]
-    #[allow(clippy::unused_self)]
-    fn element(&self, _: Part) -> Option<usize> {
-        None
-    }
-
     /// Tags what follows as `element`'s. Gives whether there is a tag to
     /// [`close`](Self::close).
-    #[cfg(feature = "pdf")]
     fn open(&mut self, element: Option<usize>) -> Result<bool, Error> {
-        let Some((index, e)) =
-            element.and_then(|i| Some((i, self.tags.structure?.elements.get(i)?)))
+        let Some((index, e)) = element.and_then(|i| Some((i, self.structure?.elements.get(i)?)))
         else {
             return Ok(false);
         };
         self.sb
             .push_tag(&ContentTag {
                 role: Some(e.role),
-                id: Some(&crate::structure::id(index)),
+                id: Some(&structure::id(index)),
                 ..ContentTag::default()
             })
             .map_err(encode)?;
         Ok(true)
     }
 
-    #[cfg(not(feature = "pdf"))]
-    #[allow(clippy::unused_self, clippy::unnecessary_wraps)]
-    fn open(&mut self, _: Option<usize>) -> Result<bool, Error> {
-        Ok(false)
-    }
-
     /// Tags what follows as decoration.
     fn open_artifact(&mut self) -> Result<bool, Error> {
-        if self.tags.on() {
+        if self.structure.is_some() {
             self.sb
                 .push_tag(&ContentTag::role("Artifact"))
                 .map_err(encode)?;
         }
-        Ok(self.tags.on())
+        Ok(self.structure.is_some())
     }
 
     fn close(&mut self, opened: bool) -> Result<(), Error> {
@@ -1151,10 +1145,10 @@ impl Painter<'_, '_> {
     /// Paints a box that is no stacking context: its background, borders
     /// and content, leaving its positioned descendants to its context.
     fn plain(&mut self, frag: &Fragment, outer: Affine, px0: f32, py0: f32) -> Result<(), Error> {
-        self.options.go_on()?;
-        self.tags.repeated += usize::from(frag.repeated);
+        self.cancel.check()?;
+        self.repeated += usize::from(frag.repeated);
         let done = self.plain_inner(frag, outer, px0, py0);
-        self.tags.repeated -= usize::from(frag.repeated);
+        self.repeated -= usize::from(frag.repeated);
         done
     }
 
@@ -1219,14 +1213,14 @@ impl Painter<'_, '_> {
             self.close(tagged)?;
         }
         if let Some(marker) = &frag.marker {
-            let around = std::mem::replace(&mut self.tags.marker, frag.node);
+            let around = std::mem::replace(&mut self.marker, frag.node);
             // A symbol is a box's background; numbers tag themselves.
             let symbol = !matches!(marker.content, Content::Text(_));
             let tag = self.element(Part::Marker).filter(|_| symbol);
             let tagged = self.open(tag)?;
             self.plain(marker, outer, x, y)?;
             self.close(tagged)?;
-            self.tags.marker = around;
+            self.marker = around;
         }
         let in_flex = style.display == Display::Flex;
         for child in &frag.children {
@@ -2276,7 +2270,7 @@ impl Painter<'_, '_> {
         let mut tagged = false;
         for line in lines {
             let mut runs: Vec<&PositionedRun> = line.runs.iter().collect();
-            if self.tags.on() {
+            if self.structure.is_some() {
                 // Read as written, not from left to right.
                 runs.sort_by_key(|r| (r.ellipsis, r.range.start));
             }
@@ -2337,14 +2331,14 @@ impl Painter<'_, '_> {
                     tagged = self.open(own)?;
                     element = own;
                 }
-                let clusters: Vec<u32> = if run.ellipsis || !self.tags.on() {
+                let clusters: Vec<u32> = if run.ellipsis || !self.structure.is_some() {
                     Vec::new()
                 } else {
                     let start = u32::try_from(run.range.start).unwrap_or(0);
                     let clusters = run.glyphs.iter();
                     clusters.map(|g| g.cluster.saturating_sub(start)).collect()
                 };
-                let source = self.tags.on().then(|| SourceText {
+                let source = self.structure.is_some().then(|| SourceText {
                     text: if run.ellipsis {
                         "\u{2026}"
                     } else {

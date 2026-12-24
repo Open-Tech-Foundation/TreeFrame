@@ -53,6 +53,7 @@ jobs:
       - run: tsr clippy
       - run: tsr clippy:minimal
       - run: tsr readmes
+      - run: tsr paint:deps
 
   docs:
     name: docs

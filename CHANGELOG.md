@@ -9,6 +9,16 @@ versioning: [SemVer](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **otf-typeset-paint:** a new crate that paints a laid-out page into a
+  2D-Engine scene, for callers that draw with a renderer of their own, such
+  as a browser's interface. `paint` takes a page of otf-typeset-layout, the
+  images' sizes (`ImageSizes`) and a `CancelToken`; `Registry` names the
+  fonts and images the scene's handles stand for, and pages can share one.
+  `paint_tagged` also marks content with the elements of a `Structure`. It
+  is the code otf-typeset painted with, which now uses this crate: its own
+  API and every byte it renders are as before. No PDF or SVG writer,
+  renderer or image decoder comes with it, which `tsr paint:deps` checks in
+  CI.
 - **otf-typeset:** tagged PDF. Headings, paragraphs, lists, tables with
   header scopes and spans, figures with their `alt`, links and other
   languages are elements of the document's structure, in the order of the

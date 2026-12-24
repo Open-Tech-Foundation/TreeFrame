@@ -388,7 +388,7 @@ pub(crate) fn before_layout(
             &resources.theme,
             options.base,
             media,
-            &options.cancel.clone().unwrap_or_default(),
+            &options.token(),
         )?),
     };
     options.go_on()?;

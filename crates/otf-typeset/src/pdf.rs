@@ -5,19 +5,24 @@
 
 use std::collections::HashMap;
 
+use otf_2d_engine_draw::Ink;
 use otf_pdf::write::geom::{Point, Rect as PdfRect, Size};
 use otf_pdf::write::scene::{FontRef, ImageRef, Scene, SceneBuilder, SceneUnit};
 use otf_pdf::write::{
-    Bookmark, Error as WriteError, PdfA, PdfWriter, Target, UaProfile, ViewerPreferences, Violation,
+    Bookmark, Error as WriteError, PdfA, PdfWriter, TableScope, TagAttributes, Target, UaProfile,
+    ViewerPreferences, Violation,
 };
 use otf_pdf::{Info, SaveOptions};
 use otf_typeset_layout::{Content, Fragment};
-use otf_typeset_style::ComputedStyle;
-use otf_typeset_tree::{Error, Href, Node, Tag, Text, Tree};
+use otf_typeset_paint::structure::{self, Attributes, Structure};
+use otf_typeset_paint::{Registry, Tags, paint_tagged};
+use otf_typeset_style::{
+    BackgroundImage, BlendMode as CssBlend, Color, ComputedStyle, Isolation, Length,
+};
+use otf_typeset_tree::{Error, HeaderScope, Href, Node, Tag, Text, Tree};
 
-use crate::structure::{self, Structure};
 use crate::validate::Output;
-use crate::{PageOptions, Resources, Sides, lay_out, paint};
+use crate::{PageOptions, Resources, Sides, lay_out};
 
 /// A standard a PDF can be written to, for [`PdfOptions::profile`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -135,7 +140,7 @@ impl Profiles {
                 .collect(),
             Err(e) => vec![(None, write_error(e))],
         };
-        found.extend(structure.undescribed.iter().map(|node| {
+        found.extend(structure.undescribed().iter().map(|node| {
             let message = "not PDF/UA-1: has no alternate text (7.3)";
             let error = Error::invalid(message).with_hint(Some(ALT_HINT));
             (Some(*node), error)
@@ -190,9 +195,28 @@ fn describe(
         writer.set_lang(lang)?;
     }
     for (id, attributes) in structure.attributes() {
-        writer.set_tag_attributes(id, attributes);
+        let attributes = tag_attributes(attributes);
+        if attributes != TagAttributes::default() {
+            writer.set_tag_attributes(id, attributes);
+        }
     }
     Ok(())
+}
+
+/// The most rows or columns the writer lets a cell span.
+const MAX_SPAN: u32 = 1000;
+
+/// A cell's attributes as the writer takes them. `alt` and `lang` are in the
+/// scene's own tags.
+fn tag_attributes(of: &Attributes) -> TagAttributes {
+    let mut out = TagAttributes::new();
+    out.scope = of.scope.map(|scope| match scope {
+        HeaderScope::Row | HeaderScope::RowGroup => TableScope::Row,
+        HeaderScope::Col | HeaderScope::ColGroup => TableScope::Column,
+    });
+    out.row_span = of.row_span.map(|n| n.min(MAX_SPAN));
+    out.col_span = of.col_span.map(|n| n.min(MAX_SPAN));
+    out
 }
 
 const ALT_HINT: &str = "Set `alt` to what it shows, or to \"\" if it is decoration.";
@@ -460,16 +484,17 @@ pub fn render_pdf(
     let profiles = options.profiles();
     let groups = profiles.as_ref().is_none_or(Profiles::row_groups);
     let structure = Structure::new(tree, &laid.styles, groups);
-    let mut reg = paint::Registry::default();
+    let mut reg = Registry::new();
+    let cancel = options.page.token();
     let mut scenes = Vec::with_capacity(laid.pages.len());
     for (page, root) in laid.pages.iter().enumerate() {
-        scenes.push(paint::paint_root(
+        scenes.push(paint_tagged(
             &laid.styles,
             root,
             &laid.sizes,
             &mut reg,
-            paint::Tags::new(&structure, page == 0),
-            &options.page,
+            &cancel,
+            Tags::new(&structure, page == 0),
         )?);
     }
 
@@ -478,11 +503,11 @@ pub fn render_pdf(
         profiles.set(&mut writer).map_err(write_error)?;
     }
     writer.set_max_mask_pixels(MAX_SHADOW_PIXELS);
-    for (i, face) in reg.fonts.iter().enumerate() {
+    for (i, face) in reg.fonts().iter().enumerate() {
         writer.add_font(FontRef::new(handle(i)?), face.font.clone());
     }
     #[cfg(feature = "raster")]
-    for (i, node) in reg.images.iter().enumerate() {
+    for (i, node) in reg.images().iter().enumerate() {
         let Some(image) = laid.decoded.get(node) else {
             return Err(Error::invalid("image: not decoded"));
         };
@@ -590,11 +615,7 @@ fn transparent(v: &Violation, laid: &crate::Laid, nodes: usize) -> Option<usize>
     while let Some((f, around)) = stack.pop() {
         let node = f.node.unwrap_or(around);
         let mut seen = |style: usize, node: usize| {
-            if laid
-                .styles
-                .get(style)
-                .is_some_and(|s| paint::uses(s, feature))
-            {
+            if laid.styles.get(style).is_some_and(|s| uses(s, feature)) {
                 found = Some(found.map_or(node, |n| n.min(node)));
             }
         };
@@ -618,6 +639,69 @@ fn transparent(v: &Violation, laid: &crate::Laid, nodes: usize) -> Option<usize>
         stack.extend(f.marker.iter().map(|m| (&**m, node)));
     }
     found
+}
+
+/// Whether a style has what the PDF writer calls `feature`, one of the ways
+/// a page can be transparent.
+fn uses(style: &ComputedStyle, feature: &str) -> bool {
+    let shows = |c: &Color| alpha(c, &style.color).is_some_and(|a| a > 0.0);
+    let partly = |c: &Color| alpha(c, &style.color).is_some_and(|a| a > 0.0 && a < 1.0);
+    let blends = style.mix_blend_mode != CssBlend::Normal;
+    match feature {
+        "an opacity below 1" => {
+            style.opacity < 1.0
+                || [
+                    (&style.border_top_color, style.border_top_width),
+                    (&style.border_right_color, style.border_right_width),
+                    (&style.border_bottom_color, style.border_bottom_width),
+                    (&style.border_left_color, style.border_left_width),
+                ]
+                .iter()
+                .any(|(c, w)| matches!(w, Length::Px(w) if *w > 0.0) && partly(c))
+                || partly(&style.color)
+                || partly(&style.background_color)
+                || partly(&style.text_decoration_color)
+                || style.box_shadow.iter().any(|s| partly(&s.color))
+        }
+        "a gradient with varying opacity" => {
+            let stops = match &style.background_image {
+                BackgroundImage::Linear(g) => &g.stops,
+                BackgroundImage::Radial(g) => &g.stops,
+                BackgroundImage::None => return false,
+            };
+            stops
+                .iter()
+                .any(|s| alpha(&s.color, &style.color).is_some_and(|a| a < 1.0))
+        }
+        "a box shadow" => style.box_shadow.iter().any(|s| shows(&s.color)),
+        "a drop shadow" => {
+            style.filter.iter().any(|s| shows(&s.color))
+                || style.text_shadow.iter().any(|s| shows(&s.color))
+        }
+        "a blend mode" => blends || style.background_blend_mode != CssBlend::Normal,
+        "a soft mask" => !style.mask_image.is_empty(),
+        "an isolated or knockout group" => {
+            style.isolation != Isolation::Auto
+                || blends
+                || style.background_blend_mode != CssBlend::Normal
+                || style.opacity < 1.0
+                || !style.filter.is_empty()
+        }
+        _ => false,
+    }
+}
+
+/// A colour's opacity; `currentcolor` is `current`'s, times its own. `None`
+/// for a colour that is not drawn.
+fn alpha(color: &Color, current: &Color) -> Option<f32> {
+    match color {
+        Color::Ink(Ink::Rgb(c)) => Some(c.a),
+        Color::CurrentColor(own) => match current {
+            Color::Ink(Ink::Rgb(c)) => Some(c.with_alpha_multiplied(*own).a),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// Pixels per inch blurred shadows are sampled at, the writer's default.

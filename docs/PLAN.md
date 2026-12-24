@@ -38,7 +38,7 @@ write UI.
 | D5 | Layout: block, inline, flex, simple grid, tables, absolute/fixed. Fragmentation is designed in from the start, not added later. |
 | D6 | `fixed` boxes repeat on every page and are placed on the whole sheet, margins included, so headers and footers sit in the margins. This departs from CSS, where they are placed inside the page area; it is documented. |
 | D7 | Page numbers are placeholders (`<PageNumber/>`, `<PageCount/>`) filled in after pagination. No callbacks into the caller. |
-| D8 | Typeset paints straight into a 2D-Engine `Scene`; `otf-2d-engine-draw` stays the absolute-position API for images. Shared helpers (colour and SVG path parsing) come from `draw`. |
+| D8 | Typeset paints straight into a 2D-Engine `Scene` (`otf-typeset-paint`); `otf-2d-engine-draw` stays the absolute-position API for images. Shared helpers (colour and SVG path parsing) come from `draw`. |
 | D9 | One scene per page, three kinds of output: PDF via `otf-pdf-write`, SVG via `otf-2d-engine-svg`, raster via `otf-2d-engine-cpu` plus the otf-pixels encoders. SVG text is written as glyph outlines, so it renders the same everywhere without embedded fonts. |
 | D10 | The JSX runtime, TypeScript types and the `runtime:` module live in ES-Runtime, not here. |
 
@@ -328,8 +328,16 @@ otf-typeset-tree    node types, node paths, limits, JSON reader, the shared
                     error and path types
 otf-typeset-style   base styles, CSS properties, theme, computed styles; feature: tailwind (classes)
 otf-typeset-layout  box tree, block/inline/flex/grid/table, fragmentation
-otf-typeset         painting into Scene; features: pdf, svg, raster
+otf-typeset-paint   a laid-out page into a Scene; fonts and images as handles
+otf-typeset         rendering; features: pdf, svg, raster
 ```
+
+**`otf-typeset-paint`** is apart so that a program with its own renderer, such
+as the OTF Web Browser drawing its interface, takes Typeset up to the scene
+and nothing after it. It never depends on `otf-pdf`, `otf-2d-engine-svg`,
+`otf-2d-engine-cpu` or `otf-pixels`, not even in tests (`tsr paint:deps`, part
+of `tsr ci`). Images come in as sizes. A document's structure is its own
+type: `otf-typeset` turns it into what the PDF writer takes.
 
 Style and layout depend on `otf-typeset-tree`. The tree is the input contract
 that ES-Runtime and Rust callers build: it changes rarely and carries its own

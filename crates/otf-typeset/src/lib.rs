@@ -78,20 +78,21 @@
 #[cfg(feature = "raster")]
 mod images;
 mod page;
-mod paint;
 #[cfg(feature = "pdf")]
 mod pdf;
 #[cfg(feature = "raster")]
 mod raster;
 pub mod reference;
-#[cfg(feature = "pdf")]
-mod structure;
 #[cfg(feature = "svg")]
 mod svg;
 mod validate;
 
 use std::collections::HashMap;
 use std::sync::Arc;
+
+use otf_typeset_paint::{ImageSizes, Registry, paint};
+
+use crate::validate::Output;
 
 pub use otf_2d_engine_color::Color;
 pub use otf_2d_engine_scene::Scene;
@@ -108,7 +109,6 @@ pub(crate) const DEFAULT_MAX_IMAGE_PIXELS: u64 = 100_000_000;
 pub(crate) const DEFAULT_MAX_PAGES: usize = 1_000;
 /// `ImageOptions::max_output_pixels`'s default: pixels of a rendered image.
 pub(crate) const DEFAULT_MAX_OUTPUT_PIXELS: u64 = 64_000_000;
-use crate::validate::Output;
 pub use crate::validate::{Diagnostic, ValidateOptions, validate, validate_json};
 
 #[cfg(feature = "pdf")]
@@ -193,6 +193,11 @@ impl PageOptions {
     /// An error once the render was cancelled.
     pub(crate) fn go_on(&self) -> Result<(), Error> {
         self.cancel.as_ref().map_or(Ok(()), CancelToken::check)
+    }
+
+    /// What stops the render: a token nobody has, if none was given.
+    pub(crate) fn token(&self) -> CancelToken {
+        self.cancel.clone().unwrap_or_default()
     }
 
     /// A page of `size`, with no margins: a [`PageSize`], or a
@@ -284,26 +289,20 @@ pub fn render_scenes(
     options: &PageOptions,
 ) -> Result<Vec<Rendered>, Error> {
     let laid = lay_out(tree, resources, options, true, &Output::default())?;
-    let mut reg = paint::Registry::default();
+    let mut reg = Registry::new();
+    let cancel = options.token();
     let mut scenes = Vec::with_capacity(laid.pages.len());
     for root in &laid.pages {
-        scenes.push(paint::paint_root(
-            &laid.styles,
-            root,
-            &laid.sizes,
-            &mut reg,
-            paint::Tags::default(),
-            options,
-        )?);
+        scenes.push(paint(&laid.styles, root, &laid.sizes, &mut reg, &cancel)?);
     }
-    let images = laid.images(&reg.images);
+    let images = laid.images(reg.images());
     Ok(scenes
         .into_iter()
         .map(|scene| Rendered {
             scene,
             width: laid.width,
             height: laid.height,
-            fonts: reg.fonts.clone(),
+            fonts: reg.fonts().to_vec(),
             images: images.clone(),
         })
         .collect())
@@ -354,7 +353,7 @@ pub(crate) struct Laid {
     /// The page boxes.
     pub pages: Vec<otf_typeset_layout::Fragment>,
     /// Each image's pixel size.
-    pub sizes: paint::ImageSizes,
+    pub sizes: ImageSizes,
     #[cfg(feature = "raster")]
     pub decoded: HashMap<usize, DecodedImage>,
 }
@@ -412,7 +411,7 @@ pub(crate) fn lay_out(
     let layout_options = otf_typeset_layout::LayoutOptions::new(width, height)
         .image_size(&sizer)
         .margins(m)
-        .cancel(options.cancel.clone().unwrap_or_default());
+        .cancel(options.token());
     let (page_w, page_h, styles, pages) = if paginate {
         let pages = otf_typeset_layout::layout_pages(
             tree,
@@ -427,7 +426,7 @@ pub(crate) fn lay_out(
         (page.width, page.height, page.styles, vec![page.root])
     };
     #[cfg(feature = "raster")]
-    let sizes = paint::ImageSizes {
+    let sizes = ImageSizes {
         sizes: decoded
             .images
             .iter()
@@ -438,7 +437,7 @@ pub(crate) fn lay_out(
     #[cfg(feature = "raster")]
     let decoded = decoded.images;
     #[cfg(not(feature = "raster"))]
-    let sizes = paint::ImageSizes::default();
+    let sizes = ImageSizes::default();
     Ok(Laid {
         width: page_w,
         height: page_h,
@@ -468,25 +467,19 @@ fn render_page(
             ..Output::default()
         },
     )?;
-    let mut reg = paint::Registry::default();
+    let mut reg = Registry::new();
     let root = laid
         .pages
         .first()
         .ok_or_else(|| Error::invalid("no page"))?;
-    let scene = paint::paint_root(
-        &laid.styles,
-        root,
-        &laid.sizes,
-        &mut reg,
-        paint::Tags::default(),
-        options,
-    )?;
+    let cancel = options.token();
+    let scene = paint(&laid.styles, root, &laid.sizes, &mut reg, &cancel)?;
     Ok(Rendered {
         scene,
         width: laid.width,
         height: laid.height,
-        fonts: reg.fonts.clone(),
-        images: laid.images(&reg.images),
+        fonts: reg.fonts().to_vec(),
+        images: laid.images(reg.images()),
     })
 }
 

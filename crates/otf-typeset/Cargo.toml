@@ -33,6 +33,7 @@ pdf = ["dep:otf-pdf"]
 otf-typeset-tree.workspace = true
 otf-typeset-style.workspace = true
 otf-typeset-layout.workspace = true
+otf-typeset-paint.workspace = true
 otf-fonts.workspace = true
 otf-2d-engine-draw.workspace = true
 otf-2d-engine-geom.workspace = true

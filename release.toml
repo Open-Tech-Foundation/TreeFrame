@@ -21,6 +21,11 @@ otf-typeset-layout = [
     "**/tests/**",
     "**/examples/**",
 ]
+otf-typeset-paint = [
+    "**/*.md",
+    "**/tests/**",
+    "**/examples/**",
+]
 otf-typeset-style = [
     "**/*.md",
     "**/tests/**",
@@ -49,6 +54,15 @@ matrix = false
 command = ""
 artifacts = ""
 manifest = "crates/otf-typeset-layout/Cargo.toml"
+
+[[package]]
+name = "otf-typeset-paint"
+adapter = "crates.io"
+mode = "publish"
+matrix = false
+command = ""
+artifacts = ""
+manifest = "crates/otf-typeset-paint/Cargo.toml"
 
 [[package]]
 name = "otf-typeset-style"

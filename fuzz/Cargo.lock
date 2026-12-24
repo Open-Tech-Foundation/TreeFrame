@@ -808,6 +808,7 @@ dependencies = [
  "otf-pdf",
  "otf-pixels",
  "otf-typeset-layout",
+ "otf-typeset-paint",
  "otf-typeset-style",
  "otf-typeset-tree",
 ]
@@ -831,6 +832,20 @@ dependencies = [
  "otf-2d-engine-draw",
  "otf-fonts",
  "otf-fonts-bundled",
+ "otf-typeset-style",
+ "otf-typeset-tree",
+]
+
+[[package]]
+name = "otf-typeset-paint"
+version = "0.2.0"
+dependencies = [
+ "otf-2d-engine-color",
+ "otf-2d-engine-draw",
+ "otf-2d-engine-geom",
+ "otf-2d-engine-scene",
+ "otf-fonts",
+ "otf-typeset-layout",
  "otf-typeset-style",
  "otf-typeset-tree",
 ]
