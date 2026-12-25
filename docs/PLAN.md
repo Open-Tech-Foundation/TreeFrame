@@ -1,0 +1,104 @@
+# TreeFrame — Plan
+
+What gets built, in what order, and how we know it is done. Behaviour is in
+[SPEC.md](SPEC.md) and is not repeated here.
+
+No time estimates. Work is ordered tasks; a milestone is done when its checks
+pass. Tick a task in the same change that finishes it.
+
+| Milestone | Result | Status |
+|---|---|---|
+| [M0](#m0-foundations) | Repository and checks | — |
+| [M1](#m1-the-move) | The four crates and the front door, moved from Typeset with their history | — |
+| [M2](#m2-accessibility-tree) | The accessibility tree as an output | — |
+| [M3](#m3-document-and-apply) | `Document` and `apply`, same output as `compose` | — |
+| [M4](#m4-first-release) | First release, in the org's release round | — |
+| [Later](#later) | Live use: reusing work across updates, layers, damage | — |
+
+**Typeset switches in M1, in the same release round.** Its own repository makes
+the change; this repository provides the crates. The browser switches its local
+link from Typeset's crates to these after M1.
+
+---
+
+## M0: Foundations
+
+- [x] Licence (Apache-2.0), `README.md`, `AGENTS.md`, `CHANGELOG.md`, `docs/`
+- [ ] Workspace: edition 2024, `rust-version = "1.98.1"`, `unsafe_code = "forbid"`,
+      `missing_docs = "deny"`, the org's clippy and rustfmt settings, as in Typeset
+- [ ] `tasks.toml` with `fmt`, `clippy`, `test`, `doc`, `deny`, `msrv`, `fuzz` and
+      `ci`; CI runs `tsr ci`
+- [ ] `deny.toml` allowing only the dependencies of D11
+- [x] `otf-treeframe-*` in `../scripts/link-local.sh`
+
+**Done when:** `tsr ci` passes on an empty workspace.
+
+## M1: The move
+
+- [ ] Move `otf-typeset-tree`, `-style`, `-layout` and `-paint` to
+      `otf-treeframe-nodes`, `-style`, `-layout` and `-paint` **with their git
+      history**, renamed, with no Typeset names left in their API
+- [ ] The front door `otf-treeframe`: `compose`, `validate` and `validate_json`,
+      image and SVG output, from the generic parts of `otf-typeset`
+- [ ] Error codes become `ERR_TREEFRAME_*` (D10)
+- [ ] Propose answers to [Q1](DECISIONS.md#q1-nodes-that-only-make-sense-on-pages)
+      and [Q2](DECISIONS.md#q2-where-paginaters-divides), and wait for the decision
+      before splitting `paginate.rs`
+- [ ] Move the checks that belong here, with their tasks: the Tailwind reference
+      and fixture checks, the Lucide icon data, the SVG check, the Chrome
+      comparison, `paint:deps`, the fuzz targets with their seeds, the benchmarks
+      that measure layout and painting
+- [ ] Move Typeset's PLAN §3–§5 and §7 and `SUPPORTED.md` into SPEC.md here, and
+      list in Typeset what stays there
+- [ ] Typeset builds on these crates through the local link (its own change, in
+      its repository)
+
+**Done when:**
+- every test that passed in Typeset passes here, or in Typeset if it stays there;
+- Typeset's PNG, SVG and PDF goldens are byte-identical, without regenerating
+  them, and its veraPDF check passes;
+- `otf-treeframe-paint` builds with no PDF, Pixels or renderer crate in its tree;
+- every fuzz target runs with a reach of at least 20%.
+
+## M2: Accessibility tree
+
+- [ ] Propose the API ([Q3](DECISIONS.md#q3-the-accessibility-trees-api)) and wait
+      for the decision
+- [ ] Build it from the same walk as painting and `element_at`: roles, names,
+      states, reading order, bounds
+- [ ] Typeset maps it to PDF tags (its own change); its tagged PDFs stay
+      byte-identical and pass veraPDF
+- [ ] Tests: headings, lists, tables with scopes and spans, figures with and
+      without `alt`, links, other languages, decoration, reading order that
+      differs from painting order
+
+**Done when:** Typeset's PDF tagging reads only the accessibility tree, and the
+tests above pass.
+
+## M3: Document and apply
+
+- [ ] Stable node identity across updates
+- [ ] `Document::new`, `apply(changes)` (text, attributes, styles, children added,
+      removed and moved) and `compose`
+- [ ] A test of random edits: after each edit, the outputs equal a fresh
+      `compose` of the same tree, byte for byte
+- [ ] A frame benchmark: a typical interface screen with one small change, timing
+      update, layout and paint. It reports; it sets no target yet
+
+**Done when:** the random-edit test passes over at least 10,000 edits, and the
+benchmark is committed with its first numbers.
+
+## M4: First release
+
+- [ ] Public API documented, with examples; README with what it does and does not
+- [ ] Changelog complete for 0.1.0
+- [ ] Released in the org's release round, before Typeset
+
+**Done when:** the release round's checks pass.
+
+## Later
+
+- Reusing work across updates: dirty tracking, styles and layout cached per node.
+- Layers and damage areas in the outputs, for the compositor that 2D-Engine will
+  provide.
+- What the browser's interface asks for, as it builds on this project.
