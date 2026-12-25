@@ -1,42 +1,170 @@
+<div align="center">
+
 # TreeFrame
 
-Lay out and paint a tree of elements (from JSX or JSON), styled with a CSS subset
-and optional Tailwind classes, into a 2D scene for any renderer.
+***JSX and a CSS subset to laid-out, painted frames, Tailwind included: pure Rust, for any renderer***
 
-Render JSX with plain styles or Tailwind classes to PNG, SVG or a 2D scene, in
-pure Rust. No browser, no JavaScript, no system fonts.
+[Specification](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/SPEC.md) | [Plan](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/PLAN.md) | [Decisions](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/DECISIONS.md)
+
+</div>
+
+<div align="right">
+
+*An [Open Tech Foundation](https://opentechf.org/) project*
+
+</div>
+
+> You describe what to draw as a tree of HTML tags, styled with CSS properties
+> (`style` objects) or Tailwind classes. TreeFrame lays it out the way a browser
+> would and paints it into a 2D scene: an image, an SVG, a frame of an
+> interface, or the content of a page for Typeset to turn into a PDF. The tree
+> comes as JSON (what a JSX runtime produces) or is built in Rust.
 
 ```
 JSX ──► tree ──► styles ──► layout ──► paint ──► scene ──► PNG · SVG · screen · PDF
-(your    nodes    computed   boxes and  2D-Engine   (any renderer)
+(your    nodes    computed   boxes and  2D-Engine   any renderer
  JS)              per node   positions
 ```
 
-- **Input:** a tree of elements, as JSON or Rust values. A JSX runtime builds it;
-  TreeFrame runs no JavaScript.
-- **Styles:** a CSS subset as style objects, plus Tailwind classes through the
-  optional `tailwind` feature, with a theme.
-- **Layout:** block, inline text (real shaping, bidi and line breaking through
-  [otf-fonts](https://github.com/Open-Tech-Foundation/Fonts)), flexbox, grid,
-  tables and positioning.
-- **Outputs:** a [2D-Engine](https://github.com/Open-Tech-Foundation/2D-Engine)
-  scene, hit-testing (the element at a point) and an accessibility tree. PNG and
-  SVG helpers are included.
+```rust,ignore
+use otf_treeframe::{ComposeOptions, Resources, Tree, compose};
 
-Used by [Typeset](https://github.com/Open-Tech-Foundation/Typeset) for documents
-and PDF, and by the OTF Web Browser for its own interface.
+let mut resources = Resources::new();
+resources.add_font(std::fs::read("Inter.ttf")?)?;
 
-**Status:** being set up. The code moves here from Typeset; see
-[docs/PLAN.md](docs/PLAN.md).
+let card = Tree::from_json(br##"{"type": "div",
+    "className": "flex h-full flex-col justify-between bg-indigo-600 p-16 text-white",
+    "children": [{"type": "h1", "className": "text-7xl font-bold",
+                  "children": [{"type": "#text", "text": "Hello, TreeFrame"}]}]}"##)?;
 
-## Docs
+let frame = compose(&card, &resources, &ComposeOptions::new((1200.0, 630.0)))?;
+std::fs::write("card.png", frame.to_png()?)?;      // or frame.to_svg(), or frame.scene()
+let hit = frame.element_at(600.0, 300.0);          // which element is under the pointer
+```
 
-| | |
-|---|---|
-| [docs/SPEC.md](docs/SPEC.md) | What it does |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Why |
-| [docs/PLAN.md](docs/PLAN.md) | What is built, in what order |
+> [!NOTE]
+> **Being set up.** The code moves here from
+> [Typeset](https://github.com/Open-Tech-Foundation/Typeset), where it already
+> runs, with its history and tests ([M1](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/PLAN.md#m1-the-move)).
+> The example shows the planned API; names can still change before 0.1.0.
 
-## Licence
+## Why TreeFrame
 
-Apache-2.0.
+| Need | How TreeFrame meets it |
+| --- | --- |
+| 🎨 **Write it like the web** | HTML tags with the defaults browsers give them, and CSS properties in `style` objects; layout matches what Chrome draws, and is compared with it. |
+| 🌬️ **Tailwind, if you want it** | Tailwind classes, checked class by class against the CSS Tailwind itself generates; a feature you can leave out. |
+| 🧩 **One tree, every output** | The same tree becomes a PNG, an SVG, a frame on screen or the pages of a PDF; painting stops at a scene, and any renderer draws it. |
+| 🖱️ **Ready for interfaces** | The element at a point, an accessibility tree, and a kept `Document` you update instead of rebuilding. |
+| 🦀 **Pure Rust** | No browser, no Node, no C libraries; fonts, drawing and images come from the Open Tech Foundation's own crates. |
+| 🔒 **Safe on hostile input** | `unsafe` is forbidden; limits on input size, depth, nodes and pixels; every parser is fuzzed; a `CancelToken` stops work from another thread. |
+| 🚫 **Nothing silently dropped** | An unsupported class or property is an error that names it and the node, with a hint. |
+| 🔁 **Deterministic** | The same input gives the same scene and the same bytes. |
+
+## What it is not
+
+| Not | Use instead |
+| --- | --- |
+| A document engine (page sizes, headers and footers, page numbers, PDF) | [Typeset](https://github.com/Open-Tech-Foundation/Typeset), which builds on TreeFrame |
+| A web engine (HTML and CSS parsing, stylesheets, JavaScript) | A browser; the OTF Web Browser has its own engine for web pages |
+| A renderer | [2D-Engine](https://github.com/Open-Tech-Foundation/2D-Engine) draws the scene; [otf-pdf](https://github.com/Open-Tech-Foundation/PDF) writes it into a PDF |
+| A UI framework (components, state, events) | A framework on top; TreeFrame gives it layout, a scene, hit-testing and an accessibility tree |
+
+## Compared with other libraries
+
+| | **TreeFrame** | Satori |
+| --- | --- | --- |
+| **Runs in** | Rust, as a library | [Browser, Node.js and Web Workers](https://github.com/vercel/satori#runtime-support) |
+| **Output** | A 2D scene; PNG, JPEG, WebP, AVIF and SVG helpers; PDF through Typeset | [SVG](https://github.com/vercel/satori#overview) (PNG through Sharp) |
+| **Styling** | `style` objects and Tailwind classes | [`style` objects](https://github.com/vercel/satori#use-without-jsx) and [`<style>` stylesheets](https://github.com/vercel/satori#stylesheets) |
+| **Layout** | Block, inline, flex, grid, tables | [Flexbox, grid and block](https://github.com/vercel/satori#css) |
+| **Tables** | `table`, both border models, `colspan`, `rowspan`, `caption` | [`display: table` throws](https://github.com/vercel/satori#css) |
+| **For interfaces** | Hit-testing, accessibility tree, updatable `Document` | — |
+
+Each Satori entry links to the part of its own documentation it comes from;
+— means that documentation does not cover it. Measured speed comes with the
+benchmarks, which move here from Typeset in M1.
+
+## What it does
+
+| Area | |
+| --- | --- |
+| 📐 **Layout** | Block flow with collapsing margins; inline text with real shaping, bidi and line breaking (through [otf-fonts](https://github.com/Open-Tech-Foundation/Fonts)); flexbox; grid; tables; `relative`, `absolute` and `fixed` positioning and `z-index`; left to right and right to left (`dir`, `rtl:`) |
+| ✂️ **Fragmentation** | Content flowed through areas of given sizes, with `break-*`, orphans and widows, and repeated table headers; Typeset uses it for pages |
+| 🎨 **Style** | `style` objects of CSS properties over base styles: plain HTML's, or Tailwind's preflight; a theme with a colour scheme |
+| 🌬️ **Tailwind** | Utilities with breakpoints, `dark:`, arbitrary values and theme overrides |
+| 🖌️ **Painting** | Borders, rounded corners, box and text shadows, rings, gradients, masks, blend modes, opacity, transforms, text decorations, images with `object-fit`, and inline SVG |
+| 🖱️ **Hit-testing** | The topmost element at a point, in paint order, through clips, transforms and rounded corners |
+| ♿ **Accessibility** | Roles, names, states, reading order and bounds of every element, for PDF tags or a screen reader |
+
+## Used by
+
+| Project | Uses TreeFrame for |
+| --- | --- |
+| [**Typeset**](https://github.com/Open-Tech-Foundation/Typeset) | Documents: it adds pages, headers and footers, numbering and PDF output on top |
+| **OTF Web Browser** | Its own interface: tabs, the address bar and menus. Web pages use the browser's own engine |
+
+## Install
+
+```sh
+cargo add otf-treeframe
+```
+
+Requires Rust 1.98.1+, as the other OTF graphics crates (2D-Engine, Fonts,
+Pixels, PDF, Typeset) do. Planned features:
+
+| Feature | Adds |
+| --- | --- |
+| `tailwind` | Tailwind's classes in `className`, and its default theme; without it a `className` is an error |
+| `raster` | PNG, JPEG, WebP and AVIF output and images in the tree, through [otf-2d-engine-cpu](https://crates.io/crates/otf-2d-engine-cpu) and [otf-pixels](https://crates.io/crates/otf-pixels) |
+| `svg` | SVG output, through [otf-2d-engine-svg](https://crates.io/crates/otf-2d-engine-svg) |
+| `bundled-fonts` | Noto Sans and symbols compiled in, for text your fonts lack |
+
+Without any feature, `compose` still gives the layout, the 2D-Engine scene,
+hit-testing and the accessibility tree.
+
+TreeFrame never reads system fonts or files: fonts and images come from you.
+
+## Crates
+
+| Crate | Role |
+| --- | --- |
+| `otf-treeframe` | **Start here.** `compose`, `Document`, `validate`, image and SVG output |
+| `otf-treeframe-paint` | Laid-out boxes to a 2D-Engine scene, the element at a point, the accessibility tree; no renderer |
+| `otf-treeframe-layout` | The box tree, layout and fragmentation |
+| `otf-treeframe-style` | Base styles, `style` objects and Tailwind classes to computed styles |
+| `otf-treeframe-nodes` | The input tree: node types, the JSON reader, limits and errors |
+
+## Design
+
+| Pillar | In one line |
+| --- | --- |
+| **Tree in, frame out** | Styles, layout and paint, and nothing before or after them: no parsing of HTML, no rasterising. |
+| **One walk** | The scene, hit-testing and the accessibility tree come from one walk of the boxes, so they always agree. |
+| **One engine, two entry points** | `compose` once, or keep a `Document` and `apply` changes; an update gives exactly what a fresh `compose` gives. |
+| **Built for live use** | Stable node identity, layout cacheable per node, paint that can use layers, damage reporting; reuse across frames comes later. |
+| **Own the stack** | Text from otf-fonts, scenes from 2D-Engine, images from otf-pixels; nothing outside the Open Tech Foundation's crates at run time. |
+
+## Documentation
+
+| Doc | Purpose |
+| --- | --- |
+| [SPEC.md](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/SPEC.md) | What it does: input, styles, layout, outputs, entry points, limits |
+| [DECISIONS.md](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/DECISIONS.md) | Each decision, what was rejected, and the open questions |
+| [PLAN.md](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/PLAN.md) | Milestones and their checks |
+| [CHANGELOG.md](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/CHANGELOG.md) | What changed, per release |
+
+## Develop
+
+```sh
+tsr ci        # fmt, clippy, tests, docs
+tsr deny      # licences, advisories, duplicate crates
+tsr fuzz      # a short run of every fuzz target (nightly + cargo-fuzz)
+```
+
+Tasks are defined in `tasks.toml` and run with [tsr](https://tsr.opentechf.org).
+The Tailwind, SVG and Chrome checks and the benchmarks arrive with the code in M1.
+
+## License
+
+Apache-2.0 — see [LICENSE](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/LICENSE).
