@@ -63,7 +63,8 @@ accessibility code here.
 ## D7: Stops at a scene
 2026-12-26. Painting produces a 2D-Engine scene. Rasterising, SVG writing and,
 later, compositing are 2D-Engine's; PDF writing is otf-pdf's, through Typeset.
-The paint crate depends on no renderer, so another renderer can draw the same
+The paint crate depends on no renderer, so every reader of 2D-Engine scenes
+(the CPU renderer, the SVG and PDF writers, a GPU renderer later) draws the same
 scene. Image and SVG output are small helpers in the front door, behind features.
 *Rejected:* a renderer inside this project.
 
