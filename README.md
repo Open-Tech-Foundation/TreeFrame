@@ -2,7 +2,7 @@
 
 # TreeFrame
 
-***JSX and a CSS subset to laid-out, painted frames, Tailwind included: pure Rust, for any renderer***
+***JSX and a CSS subset to laid-out, painted frames, Tailwind included: pure Rust, for screen, image, SVG or PDF***
 
 [Specification](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/SPEC.md) | [Plan](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/PLAN.md) | [Decisions](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/DECISIONS.md)
 
@@ -22,7 +22,7 @@
 
 ```
 JSX ──► tree ──► styles ──► layout ──► paint ──► scene ──► PNG · SVG · screen · PDF
-(your    nodes    computed   boxes and  2D-Engine   any renderer
+(your    nodes    computed   boxes and  2D-Engine   2D-Engine, otf-pdf
  JS)              per node   positions
 ```
 
@@ -54,7 +54,7 @@ let hit = frame.element_at(600.0, 300.0);          // which element is under the
 | --- | --- |
 | 🎨 **Write it like the web** | HTML tags with the defaults browsers give them, and CSS properties in `style` objects; layout matches what Chrome draws, and is compared with it. |
 | 🌬️ **Tailwind, if you want it** | Tailwind classes, checked class by class against the CSS Tailwind itself generates; a feature you can leave out. |
-| 🧩 **One tree, every output** | The same tree becomes a PNG, an SVG, a frame on screen or the pages of a PDF; painting stops at a scene, and any renderer draws it. |
+| 🧩 **One tree, every output** | The same tree becomes a PNG, an SVG, a frame on screen or the pages of a PDF; painting stops at a 2D-Engine scene, which 2D-Engine draws or writes as SVG and otf-pdf writes into a PDF. |
 | 🖱️ **Ready for interfaces** | The element at a point, an accessibility tree, and a kept `Document` you update instead of rebuilding. |
 | 🦀 **Pure Rust** | No browser, no Node, no C libraries; fonts, drawing and images come from the Open Tech Foundation's own crates. |
 | 🔒 **Safe on hostile input** | `unsafe` is forbidden; limits on input size, depth, nodes and pixels; every parser is fuzzed; a `CancelToken` stops work from another thread. |
