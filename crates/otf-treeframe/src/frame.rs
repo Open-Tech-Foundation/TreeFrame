@@ -7,7 +7,7 @@ use otf_treeframe_layout::{Face, Page};
 #[cfg(any(feature = "raster", feature = "svg"))]
 use otf_treeframe_nodes::CancelToken;
 use otf_treeframe_nodes::NodePath;
-use otf_treeframe_paint::{Hit, element_at};
+use otf_treeframe_paint::{AccessTree, Hit, Places, element_at};
 
 /// A tree laid out and painted, with every output.
 #[derive(Debug)]
@@ -17,6 +17,7 @@ pub struct Frame {
     pub(crate) images: Vec<DecodedImage>,
     pub(crate) page: Page,
     pub(crate) paths: Vec<NodePath>,
+    pub(crate) access: AccessTree,
     /// Stops the outputs, as it stopped composing.
     #[cfg(any(feature = "raster", feature = "svg"))]
     pub(crate) cancel: CancelToken,
@@ -67,6 +68,33 @@ impl Frame {
     /// outside the frame. See [`otf_treeframe_paint::element_at`].
     pub fn element_at(&self, x: f32, y: f32) -> Option<Hit<'_>> {
         element_at(&self.page.styles, &self.page.root, &self.paths, x, y)
+    }
+
+    /// What the frame means to assistive technology: roles, names and states,
+    /// in reading order.
+    ///
+    /// ```
+    /// use otf_treeframe::{ComposeOptions, Resources, Role, Tree, compose};
+    ///
+    /// let tree = Tree::from_json(br#"{"type": "div", "role": "checkbox",
+    ///     "aria-label": "Select all", "aria-checked": "mixed",
+    ///     "style": {"width": 16, "height": 16}}"#)?;
+    /// let frame = compose(&tree, &Resources::new(), &ComposeOptions::new((200.0, 100.0)))?;
+    ///
+    /// let (id, node) = frame.access().nodes().nth(1).unwrap();
+    /// assert_eq!((node.role, frame.access().name(id)), (Role::Checkbox, "Select all".into()));
+    /// assert_eq!(frame.places().bounds(id).map(|b| b.width), Some(16.0));
+    /// # Ok::<(), otf_treeframe::Error>(())
+    /// ```
+    pub fn access(&self) -> &AccessTree {
+        &self.access
+    }
+
+    /// Where the nodes of [`access`](Self::access) are in the frame, and the
+    /// text they show. It goes through the boxes: keep it rather than ask
+    /// again.
+    pub fn places(&self) -> Places {
+        Places::new(&self.access, &self.page.styles, &self.page.root)
     }
 }
 

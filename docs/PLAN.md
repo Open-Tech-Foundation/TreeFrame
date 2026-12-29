@@ -67,13 +67,14 @@ Cargo refuses a workspace with no members.
 
 ## M2: Accessibility tree
 
-- [ ] Propose the API ([Q3](DECISIONS.md#q3-the-accessibility-trees-api)) and wait
-      for the decision
-- [ ] Build it from the same walk as painting and `element_at`: roles, names,
-      states, reading order, bounds
-- [ ] Typeset maps it to PDF tags (its own change); its tagged PDFs stay
-      byte-identical and pass veraPDF
-- [ ] Tests: headings, lists, tables with scopes and spans, figures with and
+- [x] The API ([D14](DECISIONS.md#d14-the-accessibility-trees-api))
+- [x] `role` and the `aria-*` attributes D14 lists; any other is an error with a hint
+- [x] Build it: roles, names, states and reading order from the tree and its styles,
+      bounds from the walk that paints
+- [x] An adapter from it to PDF's tags, in `scripts/typeset/`: Typeset's tagged PDFs stay
+      byte-identical
+- [ ] Typeset takes the adapter over (its own change, in its repository)
+- [x] Tests: headings, lists, tables with scopes and spans, figures with and
       without `alt`, links, other languages, decoration, reading order that
       differs from painting order
 
@@ -83,6 +84,7 @@ tests above pass.
 ## M3: Document and apply
 
 - [ ] Stable node identity across updates
+- [ ] Focus, set through `Document` and passed on by the accessibility tree
 - [ ] `Document::new`, `apply(changes)` (text, attributes, styles, children added,
       removed and moved) and `compose`
 - [ ] A test of random edits: after each edit, the outputs equal a fresh

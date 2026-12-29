@@ -29,7 +29,7 @@ use otf_treeframe_style::{
     MaskSize, PositionAxis, RadialExtent, RadialGradient, RadialShape, RadialSize, svg_paint,
 };
 
-use crate::structure::{self, Structure};
+use crate::access::{AccessId, AccessTree};
 use crate::walk::{
     Looks, Place, RoundRect, Visitor, Walk, inset_radii, piece_shape, px, rounded, sliced,
 };
@@ -78,8 +78,8 @@ struct Painter<'p, 's> {
     reg: &'p mut Registry,
     /// The font handles this scene has recorded.
     declared: std::collections::HashSet<u32>,
-    /// The structure content is tagged with, if it is.
-    structure: Option<&'p Structure>,
+    /// What content is tagged with, if it is.
+    tags: Option<Tags<'p>>,
     /// How many boxes that repeat another page's are around.
     repeated: usize,
     /// The list item whose marker is being painted.
@@ -103,24 +103,60 @@ struct Context {
     layered: bool,
 }
 
-/// The structure a page's content is tagged with, for [`paint_tagged`].
-#[derive(Clone, Copy, Debug)]
-pub struct Tags<'a> {
-    structure: &'a Structure,
-    outline: bool,
-}
+/// Names the scene's tags, for [`paint_tagged`]: what a caller's format calls
+/// each part of a page, such as PDF's structure elements.
+pub trait Tagger {
+    /// The tag content is marked with that belongs to `id`: a
+    /// [`Role::Text`](otf_treeframe_nodes::Role::Text), a
+    /// [`Role::Marker`](otf_treeframe_nodes::Role::Marker) or an image.
+    /// `None` marks it with none. Text that follows on with an equal tag
+    /// shares it.
+    fn tag(&self, id: AccessId) -> Option<ContentTag<'_>>;
 
-impl<'a> Tags<'a> {
-    /// Tags content with the elements of `structure`. With `outline` the
-    /// scene opens every element once, empty, before it draws anything: do
-    /// so on a document's first page, and the elements are in the order of
-    /// the tree whatever is painted first.
-    pub const fn new(structure: &'a Structure, outline: bool) -> Self {
-        Self { structure, outline }
+    /// Called before anything is drawn, on the page [`Tags::new`] says: opens
+    /// and closes every tag, empty, in reading order, so the order does not
+    /// hang on what is painted first. By default it does nothing.
+    ///
+    /// # Errors
+    ///
+    /// What the scene cannot hold.
+    fn outline(&self, scene: &mut SceneBuilder<'_>) -> Result<(), EncodeError> {
+        let _ = scene;
+        Ok(())
     }
 }
 
-/// Content whose element painting asks for.
+/// How a page's content is tagged, for [`paint_tagged`].
+#[derive(Clone, Copy)]
+pub struct Tags<'a> {
+    access: &'a AccessTree,
+    tagger: &'a dyn Tagger,
+    outline: bool,
+}
+
+impl std::fmt::Debug for Tags<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Tags")
+            .field("access", self.access)
+            .field("outline", &self.outline)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'a> Tags<'a> {
+    /// Tags what belongs to the nodes of `access` as `tagger` says. With
+    /// `outline` the scene starts with [`Tagger::outline`]: do so on a
+    /// document's first page.
+    pub const fn new(access: &'a AccessTree, tagger: &'a dyn Tagger, outline: bool) -> Self {
+        Self {
+            access,
+            tagger,
+            outline,
+        }
+    }
+}
+
+/// Content whose node painting asks for.
 #[derive(Clone, Copy)]
 enum Part {
     /// A text node, by number.
@@ -172,7 +208,7 @@ pub fn paint(
 }
 
 /// [`paint`], with the content tagged for a structured document such as a
-/// tagged PDF: text and images with their elements, the rest as artifacts,
+/// tagged PDF: text and images with the tags `tags` gives, the rest as artifacts,
 /// and glyphs with the text they were shaped from. It draws the same.
 ///
 /// # Errors
@@ -206,7 +242,7 @@ fn paint_page(
             sb: SceneBuilder::new(&mut scene),
             reg,
             declared: std::collections::HashSet::new(),
-            structure: tags.map(|t| t.structure),
+            tags,
             repeated: 0,
             marker: None,
             markers: Vec::new(),
@@ -220,7 +256,7 @@ fn paint_page(
             .set_blend_space(BlendSpace::Srgb)
             .map_err(encode)?;
         if let Some(tags) = tags.filter(|t| t.outline) {
-            tags.structure.outline(&mut painter.sb).map_err(encode)?;
+            tags.tagger.outline(&mut painter.sb).map_err(encode)?;
         }
         Walk { looks }.page(root, &mut painter)?;
         painter.sb.finish().map_err(encode)?;
@@ -457,43 +493,37 @@ impl<'p> Painter<'p, '_> {
         self.looks.get(index)
     }
 
-    /// The element `part` belongs to, by index; `None` where it is no
-    /// content: in a copy of a box another page has, or with no tags.
-    fn element(&self, part: Part) -> Option<usize> {
-        let structure = self.structure.filter(|_| self.repeated == 0)?;
-        match (part, self.marker) {
-            (_, Some(item)) => structure.label(item),
-            (Part::Text(number), None) => structure.text(number?),
-            (Part::Figure(node), None) => structure.figure(node),
+    /// The tag of what `part` belongs to; `None` where it is no content: in
+    /// a copy of a box another page has, or with no tags.
+    fn element(&self, part: Part) -> Option<ContentTag<'p>> {
+        let Tags { access, tagger, .. } = self.tags.filter(|_| self.repeated == 0)?;
+        let id = match (part, self.marker) {
+            (_, Some(item)) => access.marker(item),
+            (Part::Text(number), None) => access.of_text(number?),
+            (Part::Figure(node), None) => access.of(node),
             (Part::Marker, None) => None,
-        }
+        };
+        tagger.tag(id?)
     }
 
-    /// Tags what follows as `element`'s. Gives whether there is a tag to
+    /// Tags what follows. Gives whether there is a tag to
     /// [`close`](Self::close).
-    fn open(&mut self, element: Option<usize>) -> Result<bool, Error> {
-        let Some((index, e)) = element.and_then(|i| Some((i, self.structure?.elements.get(i)?)))
-        else {
+    fn open(&mut self, tag: Option<ContentTag<'_>>) -> Result<bool, Error> {
+        let Some(tag) = tag else {
             return Ok(false);
         };
-        self.sb
-            .push_tag(&ContentTag {
-                role: Some(e.role),
-                id: Some(&structure::id(index)),
-                ..ContentTag::default()
-            })
-            .map_err(encode)?;
+        self.sb.push_tag(&tag).map_err(encode)?;
         Ok(true)
     }
 
     /// Tags what follows as decoration.
     fn open_artifact(&mut self) -> Result<bool, Error> {
-        if self.structure.is_some() {
+        if self.tags.is_some() {
             self.sb
                 .push_tag(&ContentTag::role("Artifact"))
                 .map_err(encode)?;
         }
-        Ok(self.structure.is_some())
+        Ok(self.tags.is_some())
     }
 
     fn close(&mut self, opened: bool) -> Result<(), Error> {
@@ -1707,7 +1737,7 @@ impl<'p> Painter<'p, '_> {
         let mut tagged = false;
         for line in lines {
             let mut runs: Vec<&PositionedRun> = line.runs.iter().collect();
-            if self.structure.is_some() {
+            if self.tags.is_some() {
                 // Read as written, not from left to right.
                 runs.sort_by_key(|r| (r.ellipsis, r.range.start));
             }
@@ -1768,14 +1798,14 @@ impl<'p> Painter<'p, '_> {
                     tagged = self.open(own)?;
                     element = own;
                 }
-                let clusters: Vec<u32> = if run.ellipsis || !self.structure.is_some() {
+                let clusters: Vec<u32> = if run.ellipsis || !self.tags.is_some() {
                     Vec::new()
                 } else {
                     let start = u32::try_from(run.range.start).unwrap_or(0);
                     let clusters = run.glyphs.iter();
                     clusters.map(|g| g.cluster.saturating_sub(start)).collect()
                 };
-                let source = self.structure.is_some().then(|| SourceText {
+                let source = self.tags.is_some().then(|| SourceText {
                     text: if run.ellipsis {
                         "\u{2026}"
                     } else {

@@ -145,17 +145,24 @@ pub const GAPS: &[Gap] = &[
     },
     Gap {
         kind: GapKind::Attribute,
+        patterns: &["aria-*"],
+        hint: "Remove it, or say it with what is read: `role`, `aria-label`, \
+               `aria-description`, `aria-hidden`, `aria-disabled`, `aria-checked`, \
+               `aria-expanded`, `aria-selected`, `aria-pressed` and `aria-current`.",
+    },
+    Gap {
+        kind: GapKind::Attribute,
         patterns: &["class"],
         hint: "Use `className`.",
     },
     Gap {
         kind: GapKind::Attribute,
         patterns: &[
-            "onClick", "on*", "tabIndex", "tabindex", "role", "aria-*", "data-*", "key", "ref",
-            "title", "alt", "target", "rel",
+            "onClick", "on*", "tabIndex", "tabindex", "data-*", "key", "ref", "title", "alt",
+            "target", "rel",
         ],
         hint: "Remove it: pages are not interactive, and only `className`, `style`, `id`, \
-               `dir`, `lang`, `children` and the element's own attributes (`href` on `a`; \
+               `dir`, `lang`, `role`, `aria-*`, `children` and the element's own attributes (`href` on `a`; \
                `src` and `alt` on `img`; `alt` on `svg`; `colSpan`, `rowSpan` and `scope` on \
                cells) are read.",
     },

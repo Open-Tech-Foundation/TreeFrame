@@ -63,7 +63,7 @@ rm -rf "$work"/target-{before,after}/tmp
 tests before --test golden --test pdf --test accessible &
 before=$!
 tests after --lib --test accessible --test cancel --test golden --test hits --test icons \
-    --test pages --test pdf --test render --test stack --test style_only --test svg --test tables --test validate &
+    --test pages --test pdf --test render --test roles --test stack --test style_only --test svg --test tables --test validate &
 after=$!
 status=0
 wait "$before" || { echo "✗ Typeset on its own crates fails:" >&2; status=1; }

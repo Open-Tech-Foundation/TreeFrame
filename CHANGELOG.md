@@ -30,3 +30,10 @@ All notable changes to this project are documented here. The format follows
   numbers, the page limit) stays in Typeset.
 - `tsr bench:stages`: the time each stage of the social card takes, from the tree to
   the PNG, at three PNG levels.
+- The accessibility tree: `Frame::access` says what a frame means (roles, names, states,
+  languages, reading order) and `Frame::places` where each part is and what it reads. In
+  `otf-treeframe-paint`, `AccessTree` needs no layout and `Places` takes any piece of one.
+- `role` and nine `aria-*` attributes on every element, `img` and `svg`. Other `aria-*`
+  attributes are errors with a hint.
+- `paint_tagged` takes a `Tagger`, which names the tags of the accessibility tree's nodes,
+  in place of a PDF `Structure`.

@@ -1,12 +1,14 @@
 //! Painting for callers that bring their own renderer: what a scene's
-//! handles name, and the structure content is tagged with. What scenes look
+//! handles name, and the tags content is given. What scenes look
 //! like is otf-treeframe's goldens.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use otf_treeframe_layout::{Content, Fonts, Fragment, LayoutOptions, fragment, layout};
-use otf_treeframe_nodes::{CancelToken, Error, ErrorCode, HeaderScope, ImageSource, Tree};
-use otf_treeframe_paint::structure::{Attributes, Structure, id};
-use otf_treeframe_paint::{ImageSizes, Registry, Tags, paint, paint_tagged};
+use otf_treeframe_nodes::{CancelToken, Error, ErrorCode, ImageSource, Tree};
+use otf_treeframe_paint::{
+    AccessId, AccessTree, ContentTag, EncodeError, ImageSizes, Registry, SceneBuilder, Tagger,
+    Tags, paint, paint_tagged,
+};
 use otf_treeframe_style::{Base, ComputedStyle, Media, Styles, Theme, compute};
 
 const FONT: &[u8] = include_bytes!("../../otf-treeframe/tests/fonts/Cantarell-VF.otf");
@@ -145,38 +147,84 @@ const TABLE: &str = r##"{"type": "div", "lang": "en", "children": [
         {"type": "tr", "children": [
             {"type": "td", "children": [{"type": "#text", "text": "2"}]}]}]}]}]}"##;
 
+/// Tags each node by its number, and says which it was asked for.
+#[derive(Default)]
+struct Numbers {
+    ids: Vec<String>,
+    asked: std::cell::RefCell<Vec<usize>>,
+}
+
+impl Numbers {
+    fn new(access: &AccessTree) -> Self {
+        Self {
+            ids: access
+                .nodes()
+                .map(|(id, _)| id.index().to_string())
+                .collect(),
+            asked: Default::default(),
+        }
+    }
+}
+
+impl Tagger for Numbers {
+    fn tag(&self, id: AccessId) -> Option<ContentTag<'_>> {
+        self.asked.borrow_mut().push(id.index());
+        Some(ContentTag {
+            role: Some("Part"),
+            id: Some(&self.ids[id.index()]),
+            ..ContentTag::default()
+        })
+    }
+
+    fn outline(&self, scene: &mut SceneBuilder<'_>) -> Result<(), EncodeError> {
+        scene.push_tag(&ContentTag::role("Outline"))?;
+        scene.pop_tag()
+    }
+}
+
 #[test]
-fn a_structure_says_what_its_elements_are() {
-    let (tree, styles) = read(TABLE);
-    let styles: Vec<_> = styles.iter().cloned().collect();
-    let structure = Structure::new(&tree, &styles, true);
-    let said: Vec<(usize, Attributes)> = structure
-        .attributes()
-        .filter(|(_, a)| **a != Attributes::default())
-        .map(|(e, a)| (structure.node_of(&e).unwrap(), a.clone()))
-        .collect();
-    let find = |node: usize| {
-        let found = said.iter().find(|(n, _)| *n == node);
-        &found.unwrap_or_else(|| panic!("node {node}: {said:?}")).1
-    };
-    assert_eq!(find(1).alt.as_deref(), Some("A star"));
-    assert_eq!(find(2).lang.as_deref(), Some("de"));
-    let both = find(8);
-    assert_eq!(
-        (both.scope, both.col_span),
-        (Some(HeaderScope::Col), Some(2))
+fn a_tagger_is_asked_for_texts_markers_and_images() {
+    let (tree, styles) = read(
+        r##"{"type": "div", "children": [
+            {"type": "ol", "children": [{"type": "li", "children": [
+                {"type": "#text", "text": "One"}, {"type": "b", "children": [
+                    {"type": "#text", "text": "two"}]}]}]},
+            {"type": "img", "src": "a", "alt": "A star"},
+            {"type": "img", "src": "a", "alt": ""},
+            {"type": "p", "aria-hidden": true, "children": [{"type": "#text", "text": "No"}]}]}"##,
     );
-    assert_eq!(both.row_span, None);
-    let side = find(10);
+    let laid = pages(&tree, &styles);
+    let access = AccessTree::new(&tree, &laid.styles);
+    let tagger = Numbers::new(&access);
+    let mut images = ImageSizes::default();
+    sizes(&laid.pages[0], &mut images);
+    let scene = paint_tagged(
+        &laid.styles,
+        &laid.pages[0],
+        &images,
+        &mut Registry::new(),
+        &CancelToken::new(),
+        Tags::new(&access, &tagger, false),
+    )
+    .unwrap();
+    assert!(!scene.is_empty());
+    let mut asked = tagger.asked.into_inner();
+    asked.sort_unstable();
+    asked.dedup();
+    let index = |id: Option<AccessId>| id.unwrap().index();
+    // div 0, ol 1, li 2, b 3, img 4, img 5, p 6.
+    let mut expected = vec![
+        index(access.marker(2)),
+        index(access.of_text(0)),
+        index(access.of_text(1)),
+        index(access.of(4)),
+    ];
+    expected.sort_unstable();
+    assert_eq!(asked, expected);
     assert_eq!(
-        (side.scope, side.row_span),
-        (Some(HeaderScope::RowGroup), Some(2))
+        (access.of(5), access.of(6), access.of_text(2)),
+        (None, None, None)
     );
-    // The link by its node, and the drawing nothing describes.
-    let link = structure.link(3).unwrap();
-    assert_eq!(structure.node_of(&id(link)), Some(3));
-    assert_eq!(structure.link(2), None);
-    assert_eq!(structure.undescribed(), [4]);
 }
 
 #[test]
@@ -185,7 +233,8 @@ fn tags_change_no_drawing() {
     let laid = pages(&tree, &styles);
     let mut images = ImageSizes::default();
     laid.pages.iter().for_each(|p| sizes(p, &mut images));
-    let structure = Structure::new(&tree, &laid.styles, true);
+    let access = AccessTree::new(&tree, &laid.styles);
+    let tagger = Numbers::new(&access);
     let cancel = CancelToken::new();
     for root in &laid.pages {
         let plain = paint(&laid.styles, root, &images, &mut Registry::new(), &cancel).unwrap();
@@ -195,7 +244,7 @@ fn tags_change_no_drawing() {
             &images,
             &mut Registry::new(),
             &cancel,
-            Tags::new(&structure, true),
+            Tags::new(&access, &tagger, true),
         )
         .unwrap();
         assert_eq!(plain.path_data(), tagged.path_data());

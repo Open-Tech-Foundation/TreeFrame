@@ -3,6 +3,8 @@
 //! There are four kinds of node (docs/SPEC.md §3): containers, text, images
 //! and vectors. A container's tag only picks its default styles.
 
+use crate::aria::{Aria, Role};
+
 macro_rules! tags {
     ($($variant:ident => $name:literal, $doc:literal;)*) => {
         /// The tag of a container [`Element`]. It only picks default styles.
@@ -195,6 +197,11 @@ pub struct Props {
     /// or an inline element's own text; the root's is the document's
     /// language ([`Tree::lang`](crate::Tree::lang)).
     pub lang: Option<String>,
+    /// `role`: what it is to assistive technology, in place of what its tag
+    /// says. It changes no drawing.
+    pub role: Option<Role>,
+    /// Its `aria-*` attributes. They change no drawing.
+    pub aria: Aria,
 }
 
 /// HTML's `dir` attribute.
@@ -309,6 +316,20 @@ macro_rules! props_builders {
                 self
             }
 
+            /// Sets `role`.
+            #[must_use]
+            pub fn role(mut self, role: Role) -> Self {
+                self.props.role = Some(role);
+                self
+            }
+
+            /// Sets the `aria-*` attributes.
+            #[must_use]
+            pub fn aria(mut self, aria: Aria) -> Self {
+                self.props.aria = aria;
+                self
+            }
+
             /// Adds an entry to the `style` object.
             #[must_use]
             pub fn style(mut self, key: impl Into<String>, value: impl Into<StyleValue>) -> Self {
@@ -346,7 +367,7 @@ pub struct Element {
     /// its row group, which is what 0 asks for, as in HTML. Only they may
     /// have one.
     pub row_span: Option<u32>,
-    /// Which cells a `th` is the header of, in a PDF's structure. Only `th`
+    /// Which cells a `th` is the header of. Only `th`
     /// may have one. Without it, one in a `thead` or in a row of nothing but
     /// `th` heads its column, and any other heads its row.
     pub scope: Option<HeaderScope>,

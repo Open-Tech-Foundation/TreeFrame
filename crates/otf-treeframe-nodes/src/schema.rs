@@ -139,8 +139,25 @@ const PROPS: &[(&str, &str)] = &[
     ("id", "id"),
     ("dir", "dir"),
     ("lang", "lang"),
+    ("role", "role"),
+    ("aria-label", "words"),
+    ("aria-description", "words"),
+    ("aria-hidden", "flag"),
+    ("aria-disabled", "flag"),
+    ("aria-checked", "toggle"),
+    ("aria-expanded", "flag"),
+    ("aria-selected", "flag"),
+    ("aria-pressed", "toggle"),
+    ("aria-current", "current"),
     ("style", "style"),
 ];
+
+/// These words, where `true` and `false` may be booleans.
+fn states(words: &[&str]) -> J {
+    let words = words.iter().map(|w| s(*w));
+    let flags = [J::Bool(true), J::Bool(false)];
+    obj(vec![("enum", J::Arr(words.chain(flags).collect()))])
+}
 
 fn node_type(name: &str) -> J {
     obj(vec![("const", s(name))])
@@ -299,10 +316,7 @@ pub fn json_schema(fields: &Fields) -> String {
                                 "enum",
                                 J::Arr(crate::HeaderScope::NAMES.into_iter().map(s).collect()),
                             ),
-                            (
-                                "description",
-                                s("Which cells it is the header of, in a PDF's structure."),
-                            ),
+                            ("description", s("Which cells it is the header of.")),
                         ]),
                     ),
                     ("children", r#ref("children")),
@@ -355,6 +369,26 @@ pub fn json_schema(fields: &Fields) -> String {
                 ("pattern", s("^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$")),
             ]),
         ),
+        (
+            "role",
+            obj(vec![
+                ("enum", strings(crate::Role::names())),
+                (
+                    "description",
+                    s("What it is to assistive technology, if not what its tag says."),
+                ),
+            ]),
+        ),
+        (
+            "words",
+            obj(vec![
+                ("type", s("string")),
+                ("description", s("For assistive technology; never drawn.")),
+            ]),
+        ),
+        ("flag", states(&["true", "false"])),
+        ("toggle", states(&["true", "false", "mixed"])),
+        ("current", states(&crate::aria::CURRENT)),
         (
             "style",
             obj(vec![
@@ -538,6 +572,11 @@ mod tests {
             "src" => r#""logo""#,
             "alt" => r#""A chart""#,
             "scope" => r#""row""#,
+            "role" => r#""button""#,
+            "aria-label" | "aria-description" => r#""Close""#,
+            "aria-checked" | "aria-pressed" => r#""mixed""#,
+            "aria-current" => r#""page""#,
+            _ if property.starts_with("aria-") => "true",
             "viewBox" => r#""0 0 24 24""#,
             "xmlns" => r#""http://www.w3.org/2000/svg""#,
             "fill" | "stroke" => r#""none""#,

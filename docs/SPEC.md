@@ -74,6 +74,12 @@ A tree, built directly in Rust or read from JSON by our own reader, with limits.
 - **`alt`:** on `img` and `svg` (HTML's `svg` has none): what it shows, in
   words; `""` says it is decoration. **`scope`:** on `th`, as in HTML. Both
   are for the accessibility tree (§6).
+- **`role`** and **`aria-*`:** on any container, `img` and `svg`, for the accessibility
+  tree; they change no drawing. `role` takes one ARIA role. The attributes read are
+  `aria-label`, `aria-description`, `aria-hidden`, `aria-disabled`, `aria-checked`,
+  `aria-expanded`, `aria-selected`, `aria-pressed` and `aria-current`; `true` and `false`
+  may be booleans or strings. Any other `aria-*`, or a role not listed in
+  [SUPPORTED.md](SUPPORTED.md), is an unsupported error with a hint.
 - **`dir`:** `"ltr"`, `"rtl"` or `"auto"`, inherited, `ltr` when no node
   sets it. It sets the base direction of the paragraphs inside (and CSS
   `direction`: `text-start`, logical classes such as `ps-*` and `space-x-*`,
@@ -254,11 +260,23 @@ is the caller's: Typeset makes them pages.
 | **Layout** | `Frame::layout`: each box with its element, position and size |
 | **Scene** | `Frame::scene`: a 2D-Engine scene, plus the fonts and images its handles name; handles can be shared between scenes |
 | **Hit-testing** | `element_at(x, y)`: the topmost element there, in paint order, respecting clips, transforms and rounded corners |
-| **Accessibility tree** (M2) | Each element's role, name (text, `alt`), states, reading order and bounds. No platform API and no PDF: callers map it (Typeset to PDF tags, the browser to the operating system) |
+| **Accessibility tree** | `access()`: each part's role, name, states and language, in reading order. `places()`: its bounds and the text it shows. No platform API and no PDF: callers map it (Typeset to PDF tags, the browser to the operating system) |
 | **Image and SVG** | `Frame::to_image` and `to_svg`, helpers on the scene: PNG, JPEG, WebP or AVIF through Pixels; SVG through 2D-Engine |
 
-Painting, hit-testing and the accessibility tree are made by one walk of the laid
-out boxes, so they always agree.
+Painting, hit-testing and the accessibility tree's bounds are made by one walk of the
+laid-out boxes, so they always agree.
+
+**What the accessibility tree says** comes from the tree and its styles, before layout:
+- **Roles** are ARIA's: the element's own, or what `role` says. Text, a list item's
+  marker, and text beside boxes (`Run`) are nodes too. `div` and `span` are not, unless
+  they have a label or state, their own language, or are a box in a line of text.
+- **Left out:** `display: none`, `aria-hidden`, an image with `alt=""`, and an `svg` with
+  no `alt` or label. The last are listed, for a caller that checks.
+- **Reading order** is the tree's, whatever paints first.
+- **A name** is the `aria-label`; else the `alt`; else, for headings, links, buttons,
+  cells and the like, the text inside; for a table or figure, its caption.
+- **A box that repeats** on a later piece (`thead`, `fixed`) is one node, and has bounds
+  only where it is first.
 
 ## 7. Entry points
 

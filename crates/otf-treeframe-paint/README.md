@@ -38,8 +38,11 @@ paints with this crate.
 - **Pointers:** `element_at` gives the topmost element at a point of a page
   and its path in the tree, as `document.elementFromPoint` does in browsers.
 - **Images** come in as sizes alone: decoding them is yours.
-- **Tagged content:** `paint_tagged` marks text and figures with the elements
-  of a `Structure` (headings, lists, tables, links), for tagged PDF.
+- **Accessibility:** `AccessTree` says what a tree means (roles, names, states,
+  reading order), before layout; `Places` where its nodes are on a page and
+  what their text reads.
+- **Tagged content:** `paint_tagged` marks text and images with the tags you
+  give the nodes of an `AccessTree`, for tagged PDF.
 - **No output format:** the crate depends on no PDF or SVG writer, renderer
   or image decoder.
 

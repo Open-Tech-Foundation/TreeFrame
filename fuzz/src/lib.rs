@@ -139,7 +139,7 @@ fn class(rng: &mut Rng) -> String {
     }
     let group = rng.below(groups.len());
     let class = *rng.pick(&groups[group]);
-    match rng.below(12) {
+    match rng.below(13) {
         0 => format!("dark:{class}"),
         1 => format!("rtl:{class}"),
         2 => format!("sm:{class}"),
@@ -240,6 +240,11 @@ const TEXTS: &[&str] = &[
     "a\nb\tc",
 ];
 
+const ROLES: &[&str] = &[
+    "button", "heading", "list", "listitem", "table", "row", "cell", "img", "none", "generic",
+    "link", "region",
+];
+
 const LANGS: &[&str] = &["en", "tr", "az", "lt", "el", "nl", "he", "de-CH", "zh-Hant"];
 
 /// A part of a document that uses one feature, whole.
@@ -283,7 +288,11 @@ fn snippet(rng: &mut Rng) -> Value {
             {"type": "circle", "cx": 12, "cy": 12, "r": 8, "stroke": "currentColor"}]}),
         9 => json!({"type": "img", "src": "a", "alt": *rng.pick(&["", "A picture"]),
             "className": "w-10 object-cover"}),
-        10 => json!({"type": "section", "children": [{"type": "h2", "children": [t]},
+        10 => json!({"type": "div", "role": *rng.pick(ROLES), "aria-label": *rng.pick(TEXTS),
+            "aria-checked": *rng.pick(&["true", "false", "mixed"]), "children": [t,
+            {"type": "span", "role": *rng.pick(ROLES), "aria-hidden": rng.below(2) == 0,
+             "children": [u]}, t]}),
+        11 => json!({"type": "section", "children": [{"type": "h2", "children": [t]},
             {"type": "p", "children": [{"type": "a", "href": "https://example.org",
              "children": [u]}, {"type": "PageNumber"}, {"type": "PageCount"}]}]}),
         _ => json!({"type": "div", "className": "flex gap-2 flex-wrap", "children": [
@@ -356,7 +365,9 @@ fn edit(tree: &mut Value, rng: &mut Rng) {
                 node.insert("alt".into(), json!(*rng.pick(TEXTS)));
             }
             _ => {
-                if rng.below(3) == 0 {
+                if rng.below(4) == 0 {
+                    node.insert("role".into(), json!(*rng.pick(ROLES)));
+                } else if rng.below(3) == 0 {
                     node.insert("dir".into(), json!(*rng.pick(&["rtl", "ltr", "auto"])));
                 } else {
                     node.insert("lang".into(), json!(*rng.pick(LANGS)));

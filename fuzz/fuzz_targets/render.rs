@@ -14,8 +14,10 @@ use otf_treeframe_layout::{
     Fragment, LayoutOptions, Rect, fragment, layout, layout_fixed, node_paths,
 };
 use otf_treeframe_nodes::{Error, Fields, NodePath};
-use otf_treeframe_paint::structure::Structure;
-use otf_treeframe_paint::{ImageSizes, Registry, Tags, element_at, paint, paint_tagged};
+use otf_treeframe_paint::{
+    AccessId, AccessTree, ContentTag, ImageSizes, Places, Registry, Step, Tagger, Tags, element_at,
+    paint, paint_tagged,
+};
 use otf_treeframe_style::{ComputedStyle, Media, compute};
 
 static SHARE: Share = Share::new();
@@ -87,6 +89,43 @@ fn hits(styles: &[ComputedStyle], root: &Fragment, paths: &[NodePath]) -> bool {
     any
 }
 
+/// Tags all content alike.
+struct Same;
+
+impl Tagger for Same {
+    fn tag(&self, _: AccessId) -> Option<ContentTag<'_>> {
+        Some(ContentTag::role("P"))
+    }
+}
+
+/// What holds of every accessibility tree and of where its nodes are.
+fn access(access: &AccessTree, styles: &[ComputedStyle], root: &Fragment) {
+    let count = access.nodes().count();
+    let mut entered = 0;
+    let mut open = Vec::new();
+    for step in access.walk() {
+        match step {
+            Step::Enter(id) => {
+                assert_eq!(id.index(), entered, "numbered in reading order");
+                assert_eq!(access.get(id).and_then(|n| n.parent), open.last().copied());
+                entered += 1;
+                open.push(id);
+            }
+            Step::Leave(id) => assert_eq!(open.pop(), Some(id)),
+        }
+    }
+    assert_eq!((entered, open.len()), (count, 0));
+    let places = Places::new(access, styles, root);
+    for (id, node) in access.nodes() {
+        let name = access.name(id);
+        assert!(!name.contains('\n') || node.alt.is_some() || node.aria.label.is_some());
+        if let Some(b) = places.bounds(id) {
+            assert!([b.x, b.y, b.width, b.height].iter().all(|v| v.is_finite()));
+        }
+        assert!(places.text(id).is_none() || node.children.is_empty());
+    }
+}
+
 /// Why `fragments` got no pieces.
 enum Stop {
     Enough,
@@ -143,16 +182,17 @@ fn fragments(tree: &Tree, r: &Resources, options: &ComposeOptions) -> bool {
         masks: [("a".to_owned(), paths.len())].into(),
     };
     let (mut plain, mut tagged) = (Registry::new(), Registry::new());
-    let structure = Structure::new(tree, &page.styles, true);
+    let meaning = AccessTree::new(tree, &page.styles);
     let mut any = false;
     for (i, mut root) in pieces.into_iter().enumerate() {
         let fixed = layout_fixed(tree, &styles, &r.fonts, &layout_options, &page, i);
         root.children.extend(fixed.expect("they were laid out"));
         let one = paint(&page.styles, &root, &sizes, &mut plain, &cancel);
-        let tags = Tags::new(&structure, i == 0);
+        let tags = Tags::new(&meaning, &Same, i == 0);
         let two = paint_tagged(&page.styles, &root, &sizes, &mut tagged, &cancel, tags);
         assert_eq!(one.is_ok(), two.is_ok(), "tags decide what paints");
         any |= hits(&page.styles, &root, &paths);
+        access(&meaning, &page.styles, &root);
     }
     any
 }

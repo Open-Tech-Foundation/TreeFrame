@@ -57,9 +57,13 @@
 //! Paint is `fill`, `stroke`, `strokeWidth`, `strokeLinecap` and
 //! `strokeLinejoin`, each also accepted in its SVG spelling (`stroke-width`).
 //! SVG numbers may be JSON numbers or numeric strings, as JSX writes them.
+//! Every element, `img` and `svg` also takes `dir`, `lang`, one [`Role`] as
+//! `role`, and the `aria-*` attributes of [`Aria`], whose `true` and `false`
+//! may be strings or booleans.
 //! `style` values are numbers or strings. Links are `https://` URLs or `#id`.
 #![forbid(unsafe_code)]
 
+mod aria;
 mod cancel;
 mod convert;
 mod error;
@@ -72,6 +76,7 @@ mod path;
 mod schema;
 mod validate;
 
+pub use aria::{Aria, Current, Role, RowGroup, Toggle};
 pub use cancel::CancelToken;
 pub use error::{Error, ErrorCode};
 pub use fields::Fields;

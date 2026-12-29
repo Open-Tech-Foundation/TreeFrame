@@ -3,9 +3,9 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use otf_treeframe_nodes::{
-    Dir, Element, ErrorCode, Fields, HeaderScope, Href, Image, ImageSource, Limit, Limits, LineCap,
-    LineJoin, MAX_DEPTH_CEILING, Node, Paint, Shape, ShapeKind, StyleValue, Tag, Text, Tree,
-    Vector, ViewBox, is_language_tag,
+    Aria, Current, Dir, Element, ErrorCode, Fields, HeaderScope, Href, Image, ImageSource, Limit,
+    Limits, LineCap, LineJoin, MAX_DEPTH_CEILING, Node, Paint, Role, Shape, ShapeKind, StyleValue,
+    Tag, Text, Toggle, Tree, Vector, ViewBox, is_language_tag,
 };
 
 fn read(json: &str) -> Result<Tree, otf_treeframe_nodes::Error> {
@@ -1041,5 +1041,106 @@ fn a_built_field_needs_a_name_of_its_own() {
         let tree = Element::new(Tag::Div).child(Node::field(name));
         let e = Tree::new(tree.into()).unwrap_err();
         assert_eq!(e.code(), ErrorCode::Invalid, "{name}");
+    }
+}
+
+#[test]
+fn roles_and_aria_attributes_read_as_the_builders_set_them() {
+    let tree = read(
+        r#"{ "type": "div", "role": "checkbox", "aria-label": "All",
+            "aria-description": "Selects every row", "aria-hidden": "false",
+            "aria-disabled": true, "aria-checked": "mixed", "aria-expanded": false,
+            "aria-selected": "true", "aria-pressed": true, "aria-current": "step",
+            "children": [{ "type": "img", "src": "a", "role": "presentation" },
+                { "type": "svg", "aria-current": false, "aria-label": "Star" }] }"#,
+    )
+    .unwrap();
+    let mut aria = Aria::new();
+    aria.label = Some("All".into());
+    aria.description = Some("Selects every row".into());
+    aria.hidden = Some(false);
+    aria.disabled = Some(true);
+    aria.checked = Some(Toggle::Mixed);
+    aria.expanded = Some(false);
+    aria.selected = Some(true);
+    aria.pressed = Some(Toggle::On);
+    aria.current = Some(Current::Step);
+    let mut star = Aria::new();
+    star.set("aria-label", "Star").unwrap();
+    let expected = Element::new(Tag::Div)
+        .role(Role::Checkbox)
+        .aria(aria)
+        .child(Image::new(ImageSource::Key("a".into())).role(Role::Presentation))
+        .child(Vector::new().aria(star));
+    assert_eq!(tree.root(), &Node::from(expected));
+}
+
+#[test]
+fn other_roles_and_aria_attributes_are_errors_with_hints() {
+    for (props, subject) in [
+        (r#""role": "slider""#, "slider"),
+        (r#""role": "button link""#, "button link"),
+        (r#""role": """#, ""),
+        (r#""aria-labelledby": "a""#, "aria-labelledby"),
+        (r#""aria-live": "polite""#, "aria-live"),
+        (r#""aria-level": 2"#, "aria-level"),
+        (r#""aria-focused": true"#, "aria-focused"),
+    ] {
+        let e = read(&format!(r#"{{ "type": "div", {props} }}"#)).unwrap_err();
+        assert_eq!(e.code(), ErrorCode::Unsupported, "{e}");
+        assert_eq!(e.subject(), Some(subject));
+        assert!(e.hint().is_some_and(|h| h.contains("role")), "{e}");
+    }
+    for (props, says) in [
+        (
+            r#""aria-checked": "yes""#,
+            "\"aria-checked\" must be one of true, false, mixed",
+        ),
+        (
+            r#""aria-hidden": "mixed""#,
+            "\"aria-hidden\" must be one of true, false, not",
+        ),
+        (
+            r#""aria-current": """#,
+            "\"aria-current\" must be one of page, step",
+        ),
+        (
+            r#""aria-hidden": 1"#,
+            "\"aria-hidden\" must be a string, not",
+        ),
+        (
+            r#""aria-label": true"#,
+            "\"aria-label\" must be a string, not",
+        ),
+        (r#""role": 1"#, "\"role\" must be a string, not"),
+    ] {
+        let e = read(&format!(r#"{{ "type": "div", {props} }}"#)).unwrap_err();
+        assert_eq!(e.code(), ErrorCode::Invalid, "{e}");
+        assert!(e.message().starts_with(says), "{e}");
+    }
+    // Text has none, and neither do shapes.
+    assert!(error(r##"{ "type": "#text", "text": "a", "role": "note" }"##).contains("role"));
+    assert!(
+        error(r#"{ "type": "svg", "children": [{ "type": "g", "aria-hidden": true }] }"#)
+            .contains("aria-hidden")
+    );
+}
+
+#[test]
+fn a_built_node_takes_only_roles_an_attribute_can_give() {
+    let with = |role| Tree::new(Element::new(Tag::Div).role(role).into());
+    assert!(with(Role::Heading(6)).is_ok());
+    for role in [
+        Role::Heading(0),
+        Role::Heading(7),
+        Role::Text,
+        Role::Run,
+        Role::Marker,
+    ] {
+        assert_eq!(
+            with(role).unwrap_err().code(),
+            ErrorCode::Invalid,
+            "{role:?}"
+        );
     }
 }

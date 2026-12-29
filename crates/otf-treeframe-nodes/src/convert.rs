@@ -79,7 +79,8 @@ pub(crate) fn root(value: Value, fields: &Fields) -> Result<Node, Error> {
     }
 }
 
-/// A converted node or shape.
+/// A converted node or shape, on its way to its parent.
+#[allow(clippy::large_enum_variant)]
 enum Built {
     Node(Node),
     Shape(Shape),
@@ -350,6 +351,24 @@ fn props(fields: &mut Properties) -> Result<Props, Error> {
         props.dir = Some(crate::Dir::parse(&dir)?);
     }
     props.lang = fields.string("lang")?;
+    if let Some(role) = fields.string("role")? {
+        props.role = Some(crate::Role::parse(&role)?);
+    }
+    for name in crate::Aria::NAMES {
+        match fields.take(name) {
+            None => {}
+            Some(Value::String(text)) => props.aria.set(name, &text)?,
+            Some(Value::Bool(b)) if !matches!(name, "aria-label" | "aria-description") => {
+                props.aria.set(name, if b { "true" } else { "false" })?;
+            }
+            Some(other) => {
+                return Err(Error::invalid(format!(
+                    "\"{name}\" must be a string, not {}",
+                    other.kind()
+                )));
+            }
+        }
+    }
     if let Some(style) = fields.take("style") {
         let Value::Object(entries) = style else {
             return Err(Error::invalid(format!(

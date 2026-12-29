@@ -240,13 +240,16 @@ impl Supported {
                 .collect();
             let _ = writeln!(o, "- [{heading}](#{anchor})");
         }
+        let roles: Vec<String> = otf_treeframe_nodes::Role::names()
+            .map(|r| format!("`{r}`"))
+            .collect();
         let _ = writeln!(
             o,
             "\n## Nodes\n\n\
              Every node is an object with a `type`. Containers, `img` and `svg` take \
              `style` (camelCase CSS properties; bare numbers are px), `className` \
-             (Tailwind classes), `id`, `dir` (`ltr`, `rtl`, `auto`) and `lang` (a BCP 47 tag); containers and `svg` \
-             take `children`. Any other property is an error.\n\n\
+             (Tailwind classes), `id`, `dir` (`ltr`, `rtl`, `auto`), `lang` (a BCP 47 tag), `role` and \
+             `aria-*`; containers and `svg` take `children`. Any other property is an error.\n\n\
              | `type` | What | Its own properties |\n|---|---|---|\n\
              | `#text` | Text | `text` (required) |\n\
              | `img` | An image, by the key its bytes were registered under | `src` (required), `alt` (what it shows; `\"\"` for decoration) |\n\
@@ -262,6 +265,16 @@ impl Supported {
                 .map(|s| format!("`{s}`"))
                 .collect::<Vec<_>>()
                 .join(", ")
+        );
+        let _ = writeln!(
+            o,
+            "For assistive technology, and never drawn, any container, `img` or `svg` takes:\n\n\
+             - `role`, one of {}.\n\
+             - `aria-label` and `aria-description`: text.\n\
+             - `aria-hidden`, `aria-disabled`, `aria-expanded`, `aria-selected`: `true` or `false`.\n\
+             - `aria-checked`, `aria-pressed`: `true`, `false` or `mixed`.\n\
+             - `aria-current`: `page`, `step`, `location`, `date`, `time`, `true` or `false`.\n",
+            roles.join(", ")
         );
         let _ = writeln!(
             o,

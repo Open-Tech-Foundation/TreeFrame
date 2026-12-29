@@ -24,7 +24,7 @@ The tree and its `style` objects are a complete styling system: tags start from 
 
 ## Nodes
 
-Every node is an object with a `type`. Containers, `img` and `svg` take `style` (camelCase CSS properties; bare numbers are px), `className` (Tailwind classes), `id`, `dir` (`ltr`, `rtl`, `auto`) and `lang` (a BCP 47 tag); containers and `svg` take `children`. Any other property is an error.
+Every node is an object with a `type`. Containers, `img` and `svg` take `style` (camelCase CSS properties; bare numbers are px), `className` (Tailwind classes), `id`, `dir` (`ltr`, `rtl`, `auto`), `lang` (a BCP 47 tag), `role` and `aria-*`; containers and `svg` take `children`. Any other property is an error.
 
 | `type` | What | Its own properties |
 |---|---|---|
@@ -36,6 +36,14 @@ Every node is an object with a `type`. Containers, `img` and `svg` take `style` 
 | any other container tag | A box | none |
 
 SVG children: `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, and `g` (a group). Paint: `fill`, `stroke`, `strokeWidth`, `strokeLinecap`, `strokeLinejoin` (SVG's `stroke-width` spellings too).
+
+For assistive technology, and never drawn, any container, `img` or `svg` takes:
+
+- `role`, one of `alert`, `alertdialog`, `article`, `banner`, `blockquote`, `button`, `caption`, `cell`, `checkbox`, `code`, `columnheader`, `combobox`, `complementary`, `contentinfo`, `dialog`, `document`, `figure`, `form`, `generic`, `group`, `heading`, `img`, `link`, `list`, `listbox`, `listitem`, `log`, `main`, `menu`, `menubar`, `menuitem`, `menuitemcheckbox`, `menuitemradio`, `navigation`, `none`, `note`, `option`, `paragraph`, `radio`, `radiogroup`, `region`, `row`, `rowgroup`, `rowheader`, `search`, `searchbox`, `separator`, `status`, `switch`, `tab`, `table`, `tablist`, `tabpanel`, `textbox`, `toolbar`, `tooltip`, `tree`, `treeitem`, `image`, `presentation`.
+- `aria-label` and `aria-description`: text.
+- `aria-hidden`, `aria-disabled`, `aria-expanded`, `aria-selected`: `true` or `false`.
+- `aria-checked`, `aria-pressed`: `true`, `false` or `mixed`.
+- `aria-current`: `page`, `step`, `location`, `date`, `time`, `true` or `false`.
 
 ## Container tags
 
@@ -451,8 +459,9 @@ Each refusal carries the hint below. `*` stands for any text.
 
 | Refused | Instead |
 |---|---|
+| `aria-*` | Remove it, or say it with what is read: `role`, `aria-label`, `aria-description`, `aria-hidden`, `aria-disabled`, `aria-checked`, `aria-expanded`, `aria-selected`, `aria-pressed` and `aria-current`. |
 | `class` | Use `className`. |
-| `onClick`, `on*`, `tabIndex`, `tabindex`, `role`, `aria-*`, `data-*`, `key`, `ref`, `title`, `alt`, `target`, `rel` | Remove it: pages are not interactive, and only `className`, `style`, `id`, `dir`, `lang`, `children` and the element's own attributes (`href` on `a`; `src` and `alt` on `img`; `alt` on `svg`; `colSpan`, `rowSpan` and `scope` on cells) are read. |
+| `onClick`, `on*`, `tabIndex`, `tabindex`, `data-*`, `key`, `ref`, `title`, `alt`, `target`, `rel` | Remove it: pages are not interactive, and only `className`, `style`, `id`, `dir`, `lang`, `role`, `aria-*`, `children` and the element's own attributes (`href` on `a`; `src` and `alt` on `img`; `alt` on `svg`; `colSpan`, `rowSpan` and `scope` on cells) are read. |
 
 ### Classes
 

@@ -23,10 +23,10 @@ index fa077ae..b51fec7 100644
      let root = tree.root();
      let mut path = NodePath::new();
 diff --git a/crates/otf-typeset/src/lib.rs b/crates/otf-typeset/src/lib.rs
-index 9af64ee..55a614e 100644
+index 9af64ee..e0d60b6 100644
 --- a/crates/otf-typeset/src/lib.rs
 +++ b/crates/otf-typeset/src/lib.rs
-@@ -77,7 +77,9 @@
+@@ -77,14 +77,19 @@
  
  #[cfg(feature = "raster")]
  mod images;
@@ -36,15 +36,17 @@ index 9af64ee..55a614e 100644
  #[cfg(feature = "pdf")]
  mod pdf;
  #[cfg(feature = "raster")]
-@@ -85,6 +87,7 @@ mod raster;
+ mod raster;
  pub mod reference;
++#[cfg(feature = "pdf")]
++mod structure;
  #[cfg(feature = "svg")]
  mod svg;
 +mod tree;
  mod validate;
  
  use std::collections::HashMap;
-@@ -98,9 +101,12 @@ pub use otf_2d_engine_color::Color;
+@@ -98,9 +103,12 @@ pub use otf_2d_engine_color::Color;
  pub use otf_2d_engine_scene::Scene;
  pub use otf_treeframe_layout::{Face, Fonts, Page, Sides};
  pub use otf_treeframe_style::{Base, ColorScheme, Theme};
@@ -58,7 +60,7 @@ index 9af64ee..55a614e 100644
  
  /// [`PageOptions::max_image_pixels`]'s default: pixels of all images,
  /// decoded.
-@@ -147,7 +153,7 @@ impl Resources {
+@@ -147,7 +155,7 @@ impl Resources {
      ///
      /// `ERR_TREEFRAME_INVALID` if it is not a font.
      pub fn add_font(&mut self, data: impl Into<Arc<[u8]>>) -> Result<usize, Error> {
@@ -67,7 +69,7 @@ index 9af64ee..55a614e 100644
      }
  
      /// Adds an encoded image (PNG, JPEG, WebP or AVIF) for `img` elements
-@@ -192,7 +198,7 @@ pub struct PageOptions {
+@@ -192,7 +200,7 @@ pub struct PageOptions {
  impl PageOptions {
      /// An error once the render was cancelled.
      pub(crate) fn go_on(&self) -> Result<(), Error> {
@@ -76,7 +78,7 @@ index 9af64ee..55a614e 100644
      }
  
      /// What stops the render: a token nobody has, if none was given.
-@@ -379,8 +385,8 @@ impl Laid {
+@@ -379,8 +387,8 @@ impl Laid {
  pub(crate) fn no_raster_sizer(
      _: usize,
      _: &otf_treeframe_nodes::ImageSource,
@@ -87,7 +89,7 @@ index 9af64ee..55a614e 100644
  }
  
  /// Styles and lays `tree` out: on one page, or broken into pages.
-@@ -401,28 +407,28 @@ pub(crate) fn lay_out(
+@@ -401,28 +409,28 @@ pub(crate) fn lay_out(
      let decoded = ready.decoded;
      #[cfg(feature = "raster")]
      let sizer =
@@ -140,20 +142,65 @@ index a333b90..16e08b0 100644
          )))
      }
 diff --git a/crates/otf-typeset/src/pdf.rs b/crates/otf-typeset/src/pdf.rs
-index a3fcdc4..61fe4aa 100644
+index a3fcdc4..013e5b5 100644
 --- a/crates/otf-typeset/src/pdf.rs
 +++ b/crates/otf-typeset/src/pdf.rs
-@@ -19,7 +19,9 @@ use otf_treeframe_paint::{Registry, Tags, paint_tagged};
+@@ -14,12 +14,14 @@ use otf_pdf::write::{
+ };
+ use otf_pdf::{Info, SaveOptions};
+ use otf_treeframe_layout::{Content, Fragment};
+-use otf_treeframe_paint::structure::{self, Attributes, Structure};
+-use otf_treeframe_paint::{Registry, Tags, paint_tagged};
++use otf_treeframe_paint::{AccessTree, Registry, Tagger, Tags, paint_tagged};
  use otf_treeframe_style::{
      BackgroundImage, BlendMode as CssBlend, Color, ComputedStyle, Isolation, Length,
  };
 -use otf_treeframe_nodes::{Error, HeaderScope, Href, Node, Tag, Text, Tree};
 +use otf_treeframe_nodes::{HeaderScope, Href, Node, Tag, Text};
 +
++use crate::structure::{self, Attributes, Structure};
 +use crate::{Error, Tree};
  
  use crate::validate::Output;
  use crate::{PageOptions, Resources, Sides, lay_out};
+@@ -128,7 +130,8 @@ impl Profiles {
+         if !self.ua {
+             return out;
+         }
+-        let structure = Structure::new(tree, styles, self.row_groups());
++        let access = AccessTree::new(tree, styles);
++        let structure = Structure::new(&access, self.row_groups());
+         let paths = otf_treeframe_layout::node_paths(tree);
+         let mut found = match self.audit(tree, &structure) {
+             Ok(()) => Vec::new(),
+@@ -140,7 +143,7 @@ impl Profiles {
+                 .collect(),
+             Err(e) => vec![(None, write_error(e))],
+         };
+-        found.extend(structure.undescribed().iter().map(|node| {
++        found.extend(access.undescribed().iter().map(|node| {
+             let message = "not PDF/UA-1: has no alternate text (7.3)";
+             let error = Error::invalid(message).with_hint(Some(ALT_HINT));
+             (Some(*node), error)
+@@ -483,7 +486,8 @@ pub fn render_pdf(
+     )?;
+     let profiles = options.profiles();
+     let groups = profiles.as_ref().is_none_or(Profiles::row_groups);
+-    let structure = Structure::new(tree, &laid.styles, groups);
++    let access = AccessTree::new(tree, &laid.styles);
++    let structure = Structure::new(&access, groups);
+     let mut reg = Registry::new();
+     let cancel = options.page.token();
+     let mut scenes = Vec::with_capacity(laid.pages.len());
+@@ -494,7 +498,7 @@ pub fn render_pdf(
+             &laid.sizes,
+             &mut reg,
+             &cancel,
+-            Tags::new(&structure, page == 0),
++            Tags::new(&access, &structure, page == 0),
+         )?);
+     }
+ 
 diff --git a/crates/otf-typeset/src/raster.rs b/crates/otf-typeset/src/raster.rs
 index 386f1bf..d896d8c 100644
 --- a/crates/otf-typeset/src/raster.rs

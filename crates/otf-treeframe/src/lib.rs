@@ -91,8 +91,10 @@ use otf_treeframe_paint::{ImageSizes, Registry, paint};
 pub use otf_2d_engine_color::Color;
 pub use otf_2d_engine_scene::Scene;
 pub use otf_treeframe_layout::{Face, Fonts, Page, Sides};
-pub use otf_treeframe_nodes::{CancelToken, Error, ErrorCode, Limit, Limits, Tree};
-pub use otf_treeframe_paint::Hit;
+pub use otf_treeframe_nodes::{
+    Aria, CancelToken, Current, Error, ErrorCode, Limit, Limits, Role, Toggle, Tree,
+};
+pub use otf_treeframe_paint::{AccessId, AccessNode, AccessTree, Hit, Places};
 pub use otf_treeframe_style::{Base, ColorScheme, Theme};
 
 pub use crate::frame::{DecodedImage, Frame};
@@ -268,6 +270,7 @@ pub fn compose(
     };
     #[cfg(not(feature = "raster"))]
     let sizes = ImageSizes::default();
+    let access = AccessTree::new(tree, ready.styles.as_slice());
     let mut registry = Registry::new();
     let scene = paint(&page.styles, &page.root, &sizes, &mut registry, &cancel)?;
     #[cfg(feature = "raster")]
@@ -284,6 +287,7 @@ pub fn compose(
         images,
         page,
         paths: node_paths(tree),
+        access,
         #[cfg(any(feature = "raster", feature = "svg"))]
         cancel,
     })

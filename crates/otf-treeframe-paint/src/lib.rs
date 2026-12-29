@@ -39,21 +39,29 @@
 //! [`element_at`] gives the topmost element under a point of the same page,
 //! for pointers. It goes through the page as painting does.
 //!
-//! # Tagged content
+//! # What a page means
 //!
-//! [`paint_tagged`] draws the same and marks each piece of content with the
-//! element it belongs to in a [`structure::Structure`], for tagged PDF.
+//! [`AccessTree`] says what a tree means to assistive technology: roles, names
+//! and states, in reading order, before layout. [`Places`] says where its
+//! nodes are on a page, from the same walk.
+//!
+//! [`paint_tagged`] draws as [`paint`] does and marks each piece of content
+//! with the tag a [`Tagger`] gives its node, for tagged PDF.
 #![forbid(unsafe_code)]
 
+mod access;
 mod hit;
 mod paint;
-pub mod structure;
+mod places;
 mod walk;
 
-pub use otf_2d_engine_scene::Scene;
+pub use otf_2d_engine_scene::{ContentTag, EncodeError, Scene, SceneBuilder};
+pub use otf_treeframe_nodes::Role;
 
+pub use crate::access::{AccessId, AccessNode, AccessTree, Step};
 pub use crate::hit::{Hit, element_at};
-pub use crate::paint::{ImageSizes, Registry, Tags, paint, paint_tagged};
+pub use crate::paint::{ImageSizes, Registry, Tagger, Tags, paint, paint_tagged};
+pub use crate::places::Places;
 
 // The README's example runs as a doctest.
 #[cfg(doctest)]

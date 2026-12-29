@@ -1,7 +1,9 @@
 //! `compose` and the outputs of its `Frame`, which agree with one another.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use otf_treeframe::{ComposeOptions, ErrorCode, Frame, Limits, Resources, Tree, compose, validate};
+use otf_treeframe::{
+    ComposeOptions, ErrorCode, Frame, Limits, Resources, Role, Tree, compose, validate,
+};
 use otf_treeframe_layout::{Content, Fragment};
 
 const FONT: &[u8] = include_bytes!("fonts/Cantarell-VF.otf");
@@ -144,4 +146,56 @@ fn an_image_needs_raster() {
     let e = compose(&tree, &r, &ComposeOptions::new((10.0, 10.0))).unwrap_err();
     assert_eq!(e.code(), ErrorCode::Unsupported);
     assert!(e.to_string().contains("`raster`"), "{e}");
+}
+
+#[test]
+fn a_frame_says_what_it_means_and_where_it_is() {
+    let json = r##"{"type": "main", "style": {"padding": 10}, "children": [
+        {"type": "h1", "style": {"margin": 0, "height": 20},
+         "children": [{"type": "#text", "text": "Orders"}]},
+        {"type": "svg", "viewBox": "0 0 1 1", "style": {"display": "block", "width": 5, "height": 5}},
+        {"type": "div", "role": "button", "aria-disabled": "true", "aria-label": "Delete",
+         "style": {"position": "absolute", "left": 50, "top": 40, "width": 30, "height": 12},
+         "children": [{"type": "svg", "viewBox": "0 0 1 1", "aria-hidden": true,
+          "style": {"display": "block", "width": 5, "height": 5}}]}]}"##;
+    let frame = frame(json, (200.0, 100.0));
+    let (access, places) = (frame.access(), frame.places());
+    let said: Vec<_> = access
+        .nodes()
+        .map(|(id, n)| (n.role, access.name(id).into_owned()))
+        .collect();
+    let role = |role, name: &str| (role, name.to_owned());
+    assert_eq!(
+        said[..5],
+        [
+            role(Role::Document, ""),
+            role(Role::Main, ""),
+            role(Role::Heading(1), "Orders"),
+            role(Role::Text, "Orders"),
+            role(Role::Button, "Delete"),
+        ]
+    );
+    // The element under the pointer and the accessible one are the same.
+    let hit = frame.element_at(75.0, 45.0).unwrap();
+    let button = access.of(hit.node).unwrap();
+    assert_eq!(access.get(button).unwrap().aria.disabled, Some(true));
+    let b = places.bounds(button).unwrap();
+    assert_eq!([b.x, b.y, b.width, b.height], [50.0, 40.0, 30.0, 12.0]);
+    let page = places.bounds(access.root()).unwrap();
+    assert_eq!((page.width, page.height), (200.0, 100.0));
+    assert_eq!(access.undescribed(), [2]);
+}
+
+#[test]
+fn roles_and_states_change_no_drawing() {
+    let plain = frame(TREE, (200.0, 100.0));
+    let said = TREE.replacen(
+        r#""type": "p","#,
+        r#""type": "p", "role": "status", "aria-label": "x", "aria-hidden": true,"#,
+        1,
+    );
+    let said = frame(&said, (200.0, 100.0));
+    assert_eq!(plain.scene().path_data(), said.scene().path_data());
+    assert_eq!(plain.fonts().len(), said.fonts().len());
+    assert_eq!(said.access().nodes().count(), 1, "nothing but the document");
 }

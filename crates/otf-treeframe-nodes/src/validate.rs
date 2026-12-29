@@ -184,6 +184,9 @@ fn check_props<'a>(props: &'a Props, state: &mut State<'a>) -> Result<(), Error>
             lang.escape_debug()
         )));
     }
+    if let Some(role) = props.role {
+        role.check()?;
+    }
     let mut keys = HashSet::new();
     for (key, value) in &props.style {
         if key.is_empty() {
