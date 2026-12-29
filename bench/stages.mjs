@@ -39,7 +39,7 @@ const stages = [
   ["Layout", "TreeFrame, Fonts", same(t.layout)],
   ["Paint", "TreeFrame", same(t.paint)],
   ["Rasterise", "2D-Engine", same(t.rasterise)],
-  ["Straight alpha, copy", "TreeFrame", same(t.pixels - t.rasterise)],
+  ["Straight alpha", "TreeFrame", same(t.pixels - t.rasterise)],
   ["PNG: filter and write", "Pixels", same(t.encode0)],
   ["PNG: compress", "Compress", LEVELS.map((l) => t[`encode${l}`] - t.encode0)],
 ];

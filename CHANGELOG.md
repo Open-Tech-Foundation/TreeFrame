@@ -37,3 +37,5 @@ All notable changes to this project are documented here. The format follows
   attributes are errors with a hint.
 - `paint_tagged` takes a `Tagger`, which names the tags of the accessibility tree's nodes,
   in place of a PDF `Structure`.
+- Image output converts only rows that are not opaque to straight alpha, and hands the
+  renderer's pixels to the encoder without copying them.

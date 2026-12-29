@@ -90,7 +90,7 @@ fn file(image: &DecodedImage) -> Result<Cow<'_, [u8]>, Error> {
 #[cfg(feature = "raster")]
 fn png(image: &DecodedImage) -> Result<Vec<u8>, Error> {
     use otf_pixels::{EncodeOptions, Format};
-    crate::images::from_premultiplied(image.width, image.height, &image.pixels)
+    crate::images::from_premultiplied(image.width, image.height, image.pixels.to_vec())
         .and_then(|i| i.output(Format::Png, EncodeOptions::default()).bytes())
         .map_err(|e| Error::invalid(format!("encoding an image for SVG: {e}")))
 }

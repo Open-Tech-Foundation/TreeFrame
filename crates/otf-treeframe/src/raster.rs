@@ -185,7 +185,13 @@ impl Frame {
         let (format, encode) = options.encoding()?;
         let (pixmap, width, height) = self.pixels(options)?;
         self.cancel.check()?;
-        let image = crate::images::from_premultiplied(width, height, pixmap.data())
+        // The renderer's own buffer, all the way to the encoder.
+        let mut pixels = pixmap.into_data();
+        if options.format == ImageFormat::Rgba {
+            crate::images::unpremultiply(&mut pixels, width as usize);
+            return Ok(pixels);
+        }
+        let image = crate::images::from_premultiplied(width, height, pixels)
             .map_err(|e| Error::invalid(format!("encoding: {e}")))?;
         image
             .output(format, encode)
