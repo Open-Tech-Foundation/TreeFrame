@@ -5,13 +5,13 @@
 use std::sync::Arc;
 
 use otf_2d_engine_draw::parse_path;
-use otf_typeset_style::{
-    BorderStyle, ComputedStyle, Direction, Display, Length, ListStyleType, MaskImage, Position,
-    Radius, Styles, TextAlign, TextTransform, VerticalAlign, WhiteSpace, svg_paint,
-};
-use otf_typeset_tree::{
+use otf_treeframe_nodes::{
     CancelToken, Error, ImageSource, Node, NodePath, Paint, Segment, Shape, ShapeKind, Tag, Text,
     Tree, Vector,
+};
+use otf_treeframe_style::{
+    BorderStyle, ComputedStyle, Direction, Display, Length, ListStyleType, MaskImage, Position,
+    Radius, Styles, TextAlign, TextTransform, VerticalAlign, WhiteSpace, svg_paint,
 };
 
 /// A box.
@@ -114,7 +114,7 @@ pub(crate) enum Slot {
 /// An `svg`'s intrinsic size (its ratio, when only that is known): its
 /// `width` and `height`, the `viewBox`'s ratio for a missing one, and
 /// 300 × 150 without either, as in browsers. (With only a `viewBox`, its
-/// style is `width: 100%`, from otf-typeset-style.)
+/// style is `width: 100%`, from otf-treeframe-style.)
 fn vector_size(vector: &Vector) -> (f32, f32) {
     let ratio = vector
         .view_box
@@ -372,11 +372,11 @@ impl<'a> Builder<'a> {
         {
             self.report(
                 Error::unsupported(format!(
-                    "<{}> with display {display:?} outside a table (Typeset makes no anonymous \
+                    "<{}> with display {display:?} outside a table (TreeFrame makes no anonymous \
                      table boxes)",
                     node.name()
                 ))
-                .with_hint(otf_typeset_style::gaps::layout_hint(
+                .with_hint(otf_treeframe_style::gaps::layout_hint(
                     "misplaced table content",
                 )),
             )?;
@@ -456,7 +456,7 @@ impl<'a> Builder<'a> {
                             Error::unsupported(
                                 "vertical-align: top or bottom (align-top, align-bottom)",
                             )
-                            .with_hint(otf_typeset_style::gaps::layout_hint("align-top")),
+                            .with_hint(otf_treeframe_style::gaps::layout_hint("align-top")),
                         )?;
                     }
                     if blocks {
@@ -498,7 +498,7 @@ impl<'a> Builder<'a> {
             // the atom's place on the baseline is fixed.
             self.report(
                 Error::unsupported("vertical-align: top or bottom (align-top, align-bottom)")
-                    .with_hint(otf_typeset_style::gaps::layout_hint("align-top")),
+                    .with_hint(otf_treeframe_style::gaps::layout_hint("align-top")),
             )?;
         }
         Ok(match (display, &b.kind) {
@@ -592,10 +592,10 @@ impl<'a> Builder<'a> {
                 let mut path = path.clone();
                 path.push(segment.clone());
                 Error::unsupported(format!(
-                    "{what} directly in {holder} (Typeset makes no anonymous table boxes)"
+                    "{what} directly in {holder} (TreeFrame makes no anonymous table boxes)"
                 ))
                 .at(&path)
-                .with_hint(otf_typeset_style::gaps::layout_hint(
+                .with_hint(otf_treeframe_style::gaps::layout_hint(
                     "misplaced table content",
                 ))
             };
@@ -783,7 +783,7 @@ impl<'a> Builder<'a> {
                 }
                 _ => {
                     let is_br =
-                        matches!(child, Node::Element(e) if e.tag == otf_typeset_tree::Tag::Br);
+                        matches!(child, Node::Element(e) if e.tag == otf_treeframe_nodes::Tag::Br);
                     let segment = Segment::child(child.name(), *count).with_id(child.id());
                     if is_br {
                         let index = self.next_style;

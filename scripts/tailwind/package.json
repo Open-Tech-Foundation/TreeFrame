@@ -1,7 +1,7 @@
 {
-  "name": "otf-typeset-tailwind-fixture",
+  "name": "otf-treeframe-tailwind-fixture",
   "private": true,
-  "description": "Dev-only: generates the default theme and the Tailwind v4 fixture for otf-typeset-style.",
+  "description": "Dev-only: generates the default theme and the Tailwind v4 fixture for otf-treeframe-style.",
   "type": "module",
   "scripts": {
     "generate": "node generate.mjs"

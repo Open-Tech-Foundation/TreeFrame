@@ -189,7 +189,7 @@ fn unsupported_classes_fail_loudly() {
             Err(e) => {
                 assert_eq!(
                     e.code(),
-                    otf_typeset_tree::ErrorCode::Unsupported,
+                    otf_treeframe_nodes::ErrorCode::Unsupported,
                     "{class}: {e}"
                 );
                 assert!(
@@ -208,7 +208,7 @@ fn unsupported_classes_fail_loudly() {
 /// refused. Checked against every class the fixture compares.
 #[test]
 fn gaps_cover_no_supported_class() {
-    use otf_typeset_tree::gaps::GapKind;
+    use otf_treeframe_nodes::gaps::GapKind;
     let fixture = fixture();
     let mut wrong = Vec::new();
     for entry in fixture["entries"].as_array().unwrap() {

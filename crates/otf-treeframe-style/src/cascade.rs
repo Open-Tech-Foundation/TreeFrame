@@ -19,7 +19,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use otf_typeset_tree::{
+use otf_treeframe_nodes::{
     CancelToken, Dir, Element, Error, Node, NodePath, Segment, StyleValue, Tag, Text, Tree, Vector,
 };
 
@@ -121,20 +121,20 @@ impl Styles {
 /// Computes the style of every node of `tree`.
 ///
 /// ```
-/// use otf_typeset_style::{Base, Length, Media, Theme, compute};
-/// use otf_typeset_tree::Tree;
+/// use otf_treeframe_style::{Base, Length, Media, Theme, compute};
+/// use otf_treeframe_nodes::Tree;
 ///
 /// let tree = Tree::from_json(br##"{"type": "p", "style": {"fontSize": 14},
 ///     "children": [{"type": "#text", "text": "Hi"}]}"##)?;
 /// let styles = compute(&tree, &Theme::new(), Base::Browser, Media::new(794.0, 1123.0))?;
 /// let p = styles.get(0).unwrap();
 /// assert_eq!(p.font_size, Length::Px(14.0));
-/// # Ok::<(), otf_typeset_tree::Error>(())
+/// # Ok::<(), otf_treeframe_nodes::Error>(())
 /// ```
 ///
 /// # Errors
 ///
-/// `ERR_TYPESET_UNSUPPORTED` for a class, variant or `style` property Typeset
+/// `ERR_TYPESET_UNSUPPORTED` for a class, variant or `style` property TreeFrame
 /// does not have, and `ERR_TYPESET_INVALID` for a value it cannot read, each
 /// with the node's path.
 pub fn compute(tree: &Tree, theme: &Theme, base: Base, media: Media) -> Result<Styles, Error> {
@@ -158,8 +158,8 @@ pub fn compute_cancellable(
 /// one, is the first. Empty when `compute` succeeds.
 ///
 /// ```
-/// use otf_typeset_style::{Base, Media, Theme, check};
-/// use otf_typeset_tree::Tree;
+/// use otf_treeframe_style::{Base, Media, Theme, check};
+/// use otf_treeframe_nodes::Tree;
 ///
 /// let tree = Tree::from_json(br##"{"type": "div", "style": {"float": "left"},
 ///     "children": [{"type": "p", "style": {"cursor": "pointer"}}]}"##)?;
@@ -167,7 +167,7 @@ pub fn compute_cancellable(
 /// let subjects: Vec<_> = problems.iter().filter_map(|e| e.subject()).collect();
 /// assert_eq!(subjects, ["float", "cursor"]);
 /// assert!(problems.iter().all(|e| e.hint().is_some()));
-/// # Ok::<(), otf_typeset_tree::Error>(())
+/// # Ok::<(), otf_treeframe_nodes::Error>(())
 /// ```
 pub fn check(tree: &Tree, theme: &Theme, base: Base, media: Media) -> Vec<Error> {
     compute_checked(tree, theme, base, media).1
@@ -1572,9 +1572,9 @@ mod tests {
     #[test]
     fn unknown_style_property_is_unsupported() {
         let e = style_declarations("float", &StyleValue::String("left".into())).unwrap_err();
-        assert_eq!(e.code(), otf_typeset_tree::ErrorCode::Unsupported);
+        assert_eq!(e.code(), otf_treeframe_nodes::ErrorCode::Unsupported);
         let e = style_declarations("width", &StyleValue::String("wide".into())).unwrap_err();
-        assert_eq!(e.code(), otf_typeset_tree::ErrorCode::Invalid);
+        assert_eq!(e.code(), otf_treeframe_nodes::ErrorCode::Invalid);
         assert_eq!(
             style_declarations("opacity", &StyleValue::Number(0.5)).unwrap(),
             [Declaration::Opacity(0.5)]

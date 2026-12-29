@@ -1,8 +1,8 @@
-//! The classes, variants and `style` properties Typeset refuses, each with
+//! The classes, variants and `style` properties TreeFrame refuses, each with
 //! a hint. Class and property errors carry the hint of the first gap that
 //! covers them; `docs/SUPPORTED.md` lists them all.
 
-use otf_typeset_tree::gaps::{Gap, GapKind};
+use otf_treeframe_nodes::gaps::{Gap, GapKind};
 
 const fn class(patterns: &'static [&'static str], hint: &'static str) -> Gap {
     Gap {
@@ -61,7 +61,7 @@ const MASK_INHERIT: &str = "Only the mask's opacity counts: use `black`, `transp
 const BACKGROUND_IMAGES: &str = "Background images are not supported: put an `img` behind the \
                                  content (`absolute inset-0 h-full w-full object-cover`).";
 
-/// The classes, variants and `style` properties Typeset refuses.
+/// The classes, variants and `style` properties TreeFrame refuses.
 pub const GAPS: &[Gap] = &[
     // Classes.
     class(&["float-*", "clear-*"], FLOATS),
@@ -605,7 +605,7 @@ pub const GAPS: &[Gap] = &[
     ),
     layout(
         &["misplaced table content"],
-        "Put cells in rows (`tr`/`table-row`) and rows in the table or a row group: Typeset \
+        "Put cells in rows (`tr`/`table-row`) and rows in the table or a row group: TreeFrame \
          makes no anonymous table boxes, except a `tbody` for rows directly in a `table`.",
     ),
     layout(
@@ -626,7 +626,7 @@ pub const GAPS: &[Gap] = &[
 /// variant's, or its utility's.
 #[cfg(feature = "tailwind")]
 pub(crate) fn class_hint(raw: &str, variants: &[&str], utility: &str) -> Option<&'static str> {
-    use otf_typeset_tree::gaps::hint;
+    use otf_treeframe_nodes::gaps::hint;
     if raw.starts_with('!') || raw.ends_with('!') {
         return Some(IMPORTANT);
     }
@@ -646,14 +646,14 @@ pub(crate) const NO_TAILWIND: &str = "Use the `style` object, or build with the 
 /// The hint for an `!important` class.
 #[cfg(feature = "tailwind")]
 pub(crate) const IMPORTANT: &str =
-    "Remove the `!`: Typeset applies classes in Tailwind's order, with nothing to override.";
+    "Remove the `!`: TreeFrame applies classes in Tailwind's order, with nothing to override.";
 
 /// The hint for something layout or drawing refuses, by its gap name.
 pub fn layout_hint(name: &str) -> Option<&'static str> {
-    otf_typeset_tree::gaps::hint(GAPS, GapKind::Layout, name)
+    otf_treeframe_nodes::gaps::hint(GAPS, GapKind::Layout, name)
 }
 
 /// The hint for a refused `style` property, by its CSS name.
 pub(crate) fn property_hint(name: &str) -> Option<&'static str> {
-    otf_typeset_tree::gaps::hint(GAPS, GapKind::Property, name)
+    otf_treeframe_nodes::gaps::hint(GAPS, GapKind::Property, name)
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The T3b check (docs/PLAN.md): every golden document written as SVG must
-# validate against the SVG 1.1 DTD, and Chrome's rendering of it must match
-# the PNG golden within tolerance (svg_rasters_match_the_goldens).
+# Every golden document written as SVG must validate against the SVG 1.1
+# DTD, and Chrome's rendering of it must match the PNG golden within tolerance
+# (svg_rasters_match_the_goldens).
 #
 # Needs xmllint and the W3C DTD (Debian/Ubuntu: libxml2-utils, sgml-data),
 # and Chrome or Chromium. SVG11_DTD and CHROME override where they are.
@@ -14,7 +14,7 @@ chrome=${CHROME:-$(command -v google-chrome || command -v chromium || command -v
 command -v xmllint >/dev/null || { echo "no xmllint (install libxml2-utils)" >&2; exit 1; }
 [ -n "$chrome" ] || { echo "no Chrome or Chromium (or set CHROME)" >&2; exit 1; }
 
-cargo test -q -p otf-typeset --test golden svg_goldens
+cargo test -q -p otf-treeframe --test golden svg_goldens
 
 svgs=target/tmp/svg-goldens
 rasters=$PWD/target/tmp/svg-rasters
@@ -34,4 +34,4 @@ for svg in "$svgs"/*.svg; do
     echo "$name: valid SVG 1.1, rendered at ${size/,/ × }"
 done
 
-OTF_SVG_RASTERS=$rasters cargo test -q -p otf-typeset --test golden svg_rasters_match_the_goldens
+OTF_SVG_RASTERS=$rasters cargo test -q -p otf-treeframe --test golden svg_rasters_match_the_goldens

@@ -5,7 +5,7 @@ use std::io::Cursor;
 use std::sync::Arc;
 
 use otf_pixels::{EncodeOptions, Format, Image, ImageDescriptor, Orientation, PixelFormat};
-use otf_typeset_tree::{Error, ImageSource, Limit, Node, NodePath, Segment, Tree};
+use otf_treeframe_nodes::{Error, ImageSource, Limit, Node, NodePath, Segment, Tree};
 
 use crate::{DecodedImage, Resources};
 
@@ -35,7 +35,7 @@ impl Decoded {
 /// until the pixel limit stops it.
 pub(crate) fn decode(
     tree: &Tree,
-    styles: &[otf_typeset_style::ComputedStyle],
+    styles: &[otf_treeframe_style::ComputedStyle],
     resources: &Resources,
     options: &crate::PageOptions,
     mut problems: Option<&mut Vec<Error>>,
@@ -63,7 +63,7 @@ pub(crate) fn decode(
             if !matches!(current, Node::Text(_)) {
                 let images = styles.get(index).map_or(&[][..], |s| &s.mask_image);
                 for image in images {
-                    let otf_typeset_style::MaskImage::Url(key) = image else {
+                    let otf_treeframe_style::MaskImage::Url(key) = image else {
                         continue;
                     };
                     if masks.iter().any(|(k, _)| k == key) {
@@ -73,7 +73,7 @@ pub(crate) fn decode(
                         Ok(decoded) => masks.push((key.clone(), decoded)),
                         Err(e) => {
                             let e = e.at(&path);
-                            let stop = e.code() == otf_typeset_tree::ErrorCode::Limit;
+                            let stop = e.code() == otf_treeframe_nodes::ErrorCode::Limit;
                             match problems.as_deref_mut() {
                                 Some(problems) => problems.push(e),
                                 None => return Err(e),
@@ -110,7 +110,7 @@ pub(crate) fn decode(
                         }
                         Err(e) => {
                             let e = e.at(&path);
-                            let stop = e.code() == otf_typeset_tree::ErrorCode::Limit;
+                            let stop = e.code() == otf_treeframe_nodes::ErrorCode::Limit;
                             match problems.as_deref_mut() {
                                 Some(problems) => {
                                     problems.push(e);
@@ -173,7 +173,7 @@ fn keyed(
 }
 
 fn prefix(e: Error, what: &str) -> Error {
-    if e.code() == otf_typeset_tree::ErrorCode::Limit {
+    if e.code() == otf_treeframe_nodes::ErrorCode::Limit {
         e
     } else {
         Error::new(e.code(), format!("{what}: {}", e.message()))

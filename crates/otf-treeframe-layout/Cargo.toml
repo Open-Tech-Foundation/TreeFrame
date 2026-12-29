@@ -1,10 +1,10 @@
 [package]
-name = "otf-typeset-layout"
-description = "Typeset layout: the box tree, and block, inline, flex, grid and table layout of styled trees with real text shaping, and pagination."
+name = "otf-treeframe-layout"
+description = "TreeFrame layout: the box tree, and block, inline, flex, grid and table layout of styled trees with real text shaping, and pagination."
 readme = "README.md"
 # Only what a dependent builds against: no tests, goldens, fixtures or fonts.
 include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/LICENSE", "/NOTICE"]
-keywords = ["typesetting", "layout", "tailwind", "flexbox", "svg"]
+keywords = ["layout", "tailwind", "flexbox", "svg"]
 categories = ["text-processing", "rendering"]
 version.workspace = true
 edition.workspace = true
@@ -14,8 +14,8 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
-otf-typeset-tree.workspace = true
-otf-typeset-style.workspace = true
+otf-treeframe-nodes.workspace = true
+otf-treeframe-style.workspace = true
 otf-fonts.workspace = true
 otf-2d-engine-draw.workspace = true
 otf-fonts-bundled = { version = "0.9.1", optional = true }
@@ -26,8 +26,8 @@ icu_locale_core = { version = "2.4.0", default-features = false }
 
 [features]
 default = ["tailwind"]
-## Tailwind's classes and default theme, in otf-typeset-style.
-tailwind = ["otf-typeset-style/tailwind"]
+## Tailwind's classes and default theme, in otf-treeframe-style.
+tailwind = ["otf-treeframe-style/tailwind"]
 ## Noto Sans and symbol fonts compiled in, after the caller's fonts.
 bundled-fonts = ["dep:otf-fonts-bundled"]
 

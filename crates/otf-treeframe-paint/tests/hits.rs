@@ -1,15 +1,15 @@
 //! The element at a point, one rule at a time. Whole documents are compared
-//! with Chrome's `elementFromPoint` in otf-typeset's tests/hits.rs.
+//! with Chrome's `elementFromPoint` in otf-treeframe's tests/hits.rs.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use otf_typeset_layout::{
+use otf_treeframe_layout::{
     Fonts, Fragment, LayoutOptions, Page, Pages, layout, layout_pages, node_paths,
 };
-use otf_typeset_paint::element_at;
-use otf_typeset_style::{Base, ComputedStyle, Media, Theme, compute};
-use otf_typeset_tree::{NodePath, Tree};
+use otf_treeframe_nodes::{NodePath, Tree};
+use otf_treeframe_paint::element_at;
+use otf_treeframe_style::{Base, ComputedStyle, Media, Theme, compute};
 
-const FONT: &[u8] = include_bytes!("../../otf-typeset/tests/fonts/Cantarell-VF.otf");
+const FONT: &[u8] = include_bytes!("../../otf-treeframe/tests/fonts/Cantarell-VF.otf");
 const SIZE: (f32, f32) = (400.0, 300.0);
 
 /// A laid-out document to ask about points of.

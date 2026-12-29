@@ -1,4 +1,4 @@
-// Where Chrome puts a table's cells, for crates/otf-typeset/tests/
+// Where Chrome puts a table's cells, for crates/otf-treeframe/tests/
 // tables.rs: the cases below, or with --random N as many random ones (a
 // wider net to run by hand).
 //

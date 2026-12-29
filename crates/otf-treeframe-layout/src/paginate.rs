@@ -1,4 +1,4 @@
-//! Pagination (docs/PLAN.md §5): one layout, cut into pages.
+//! Pagination (docs/SPEC.md §5): one layout, cut into pages.
 //!
 //! The root element is laid out once in the page area, however far down it
 //! runs, and the pages are slices of that layout. A slice ends at a break
@@ -27,19 +27,19 @@
 //! row on the page, and its `tfoot`, repeated. Its `thead` repeats at the
 //! top of each page it goes on to.
 //!
-//! `fixed` boxes repeat on every page, placed on the whole sheet (D6).
+//! `fixed` boxes repeat on every page, placed on the whole sheet.
 //! `<PageNumber/>` and `<PageCount/>` are filled in after the pages are
-//! known (D7): the tree is laid out again with the numbers until they stop
+//! known: the tree is laid out again with the numbers until they stop
 //! changing (at most three times), and `fixed` boxes holding them are laid
 //! out once per page.
 
 use std::collections::HashMap;
 
-use otf_typeset_style::{
+use otf_treeframe_nodes::{Error, Limit, Tree};
+use otf_treeframe_style::{
     BoxDecorationBreak, BreakBetween, BreakInside, ComputedStyle, Direction, Display,
     FlexDirection, LengthAuto, Overflow, Position, Styles,
 };
-use otf_typeset_tree::{Error, Limit, Tree};
 
 use crate::fragment::{Content, Fragment, Rect, TableBorder};
 use crate::{Fonts, LayoutOptions, PageNumbers, run};
@@ -259,9 +259,9 @@ fn out_of_flow(style: &ComputedStyle) -> bool {
 }
 
 fn transformed(style: &ComputedStyle) -> bool {
-    let moved = |l: otf_typeset_style::Length| {
-        !matches!(l, otf_typeset_style::Length::Px(v) if v == 0.0)
-            && !matches!(l, otf_typeset_style::Length::Percent(v) if v == 0.0)
+    let moved = |l: otf_treeframe_style::Length| {
+        !matches!(l, otf_treeframe_style::Length::Px(v) if v == 0.0)
+            && !matches!(l, otf_treeframe_style::Length::Percent(v) if v == 0.0)
     };
     moved(style.translate.x)
         || moved(style.translate.y)

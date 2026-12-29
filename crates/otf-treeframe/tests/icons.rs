@@ -4,7 +4,7 @@
 #![cfg(feature = "tailwind")]
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use otf_typeset::{Base, ImageFormat, ImageOptions, Resources, Tree, render_image};
+use otf_treeframe::{Base, ImageFormat, ImageOptions, Resources, Tree, render_image};
 
 const LUCIDE: &str = include_str!("fixtures/lucide.json");
 
@@ -142,7 +142,7 @@ fn shapes_fill_and_stroke_as_svg_says() {
             &ImageOptions::new((10.0, 10.0)).base(Base::Tailwind),
         )
         .unwrap_err();
-        assert_eq!(e.code(), otf_typeset::ErrorCode::Invalid, "{json}: {e}");
+        assert_eq!(e.code(), otf_treeframe::ErrorCode::Invalid, "{json}: {e}");
         assert!(e.to_string().contains(at), "{e}");
         assert!(e.path().is_some(), "{e}");
     }

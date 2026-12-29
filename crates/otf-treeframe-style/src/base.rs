@@ -2,7 +2,7 @@
 //! `style` or class applies. Either the HTML spec's own (its §15.3, which
 //! browsers build in), or Tailwind's preflight on top of that.
 
-use otf_typeset_tree::{Element, Node, Tag};
+use otf_treeframe_nodes::{Element, Node, Tag};
 
 use crate::cascade::Op;
 use crate::effects::Effect;
@@ -13,15 +13,15 @@ use crate::values::{self, *};
 /// The styles tags start from.
 ///
 /// ```
-/// use otf_typeset_style::{Base, Length, Media, Theme, compute};
-/// use otf_typeset_tree::Tree;
+/// use otf_treeframe_style::{Base, Length, Media, Theme, compute};
+/// use otf_treeframe_nodes::Tree;
 ///
 /// let tree = Tree::from_json(br#"{"type": "h1"}"#)?;
 /// let (theme, page) = (Theme::new(), Media::new(794.0, 1123.0));
 /// let h1 = |base| compute(&tree, &theme, base, page).map(|s| s.get(0).unwrap().font_size);
 /// assert_eq!(h1(Base::Browser)?, Length::Px(32.0));
 /// assert_eq!(h1(Base::Tailwind)?, Length::Px(16.0));
-/// # Ok::<(), otf_typeset_tree::Error>(())
+/// # Ok::<(), otf_treeframe_nodes::Error>(())
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Base {

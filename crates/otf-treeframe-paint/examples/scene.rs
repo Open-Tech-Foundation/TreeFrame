@@ -1,12 +1,12 @@
 //! A scene from a tree with only the tree, style, layout and paint crates:
 //! no output format and no renderer.
 //!
-//! `cargo run -p otf-typeset-paint --example scene`
+//! `cargo run -p otf-treeframe-paint --example scene`
 
-use otf_typeset_layout::{Fonts, LayoutOptions, layout};
-use otf_typeset_paint::{ImageSizes, Registry, paint};
-use otf_typeset_style::{Base, Media, Theme, compute};
-use otf_typeset_tree::{CancelToken, Error, Tree};
+use otf_treeframe_layout::{Fonts, LayoutOptions, layout};
+use otf_treeframe_nodes::{CancelToken, Error, Tree};
+use otf_treeframe_paint::{ImageSizes, Registry, paint};
+use otf_treeframe_style::{Base, Media, Theme, compute};
 
 const TOOLBAR: &[u8] = br##"{"type": "nav", "style": {"display": "flex", "gap": 8, "padding": 8,
     "backgroundColor": "#e2e8f0"}, "children": [
@@ -18,7 +18,7 @@ const TOOLBAR: &[u8] = br##"{"type": "nav", "style": {"display": "flex", "gap": 
 
 fn main() -> Result<(), Error> {
     let (width, height) = (640.0, 48.0);
-    // The fonts compiled into otf-typeset-layout (`bundled-fonts`).
+    // The fonts compiled into otf-treeframe-layout (`bundled-fonts`).
     let fonts = Fonts::new();
     let tree = Tree::from_json(TOOLBAR)?;
     let styles = compute(

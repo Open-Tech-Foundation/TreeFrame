@@ -4,11 +4,11 @@
 #![cfg(feature = "tailwind")]
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use otf_typeset_layout::{Content, Fonts, Fragment, LayoutOptions, Page, Rect, layout};
-use otf_typeset_style::{Base, Media, Theme, compute};
-use otf_typeset_tree::{Error, ErrorCode, ImageSource, Tree};
+use otf_treeframe_layout::{Content, Fonts, Fragment, LayoutOptions, Page, Rect, layout};
+use otf_treeframe_nodes::{Error, ErrorCode, ImageSource, Tree};
+use otf_treeframe_style::{Base, Media, Theme, compute};
 
-const FONT: &[u8] = include_bytes!("../../otf-typeset/tests/fonts/Cantarell-VF.otf");
+const FONT: &[u8] = include_bytes!("../../otf-treeframe/tests/fonts/Cantarell-VF.otf");
 
 fn fonts() -> Fonts {
     let mut fonts = Fonts::new();
@@ -1213,7 +1213,7 @@ fn rows_straight_in_a_table_get_an_implied_tbody() {
     let group = &table.children[1];
     assert_eq!(
         page.styles[group.style].vertical_align,
-        otf_typeset_style::VerticalAlign::Middle
+        otf_treeframe_style::VerticalAlign::Middle
     );
     close(rect(&page, 5), (0.0, 4.0, 10.0, 8.0));
     close(rect(&page, 8), (0.0, 12.0, 10.0, 8.0));
@@ -1472,8 +1472,8 @@ fn captions_go_above_and_below_as_in_chrome() {
 fn a_cancelled_layout_stops_at_the_next_node() {
     use std::cell::Cell;
 
-    use otf_typeset_layout::layout_pages;
-    use otf_typeset_tree::CancelToken;
+    use otf_treeframe_layout::layout_pages;
+    use otf_treeframe_nodes::CancelToken;
 
     let img = r#"{"type": "img", "src": "a"}"#;
     let json = format!(

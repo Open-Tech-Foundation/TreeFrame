@@ -1,11 +1,11 @@
 [package]
-name = "otf-typeset-style"
-description = "Typeset styling: base styles, CSS style objects and computed styles, with Tailwind v4 classes as an optional layer."
+name = "otf-treeframe-style"
+description = "TreeFrame styling: base styles, CSS style objects and computed styles, with Tailwind v4 classes as an optional layer."
 readme = "README.md"
 # Only what a dependent builds against: no tests, goldens, fixtures or fonts
 # (src/fixture.rs is a test module over the excluded Tailwind fixture).
 include = ["/src/**/*.rs", "!/src/fixture.rs", "/Cargo.toml", "/README.md", "/LICENSE", "/NOTICE"]
-keywords = ["typesetting", "layout", "tailwind", "css", "svg"]
+keywords = ["layout", "tailwind", "css", "svg"]
 categories = ["text-processing", "rendering"]
 version.workspace = true
 edition.workspace = true
@@ -20,8 +20,8 @@ default = ["tailwind"]
 tailwind = []
 
 [dependencies]
-otf-typeset-tree.workspace = true
-# Colour parsing, shared with painting (docs/PLAN.md D8).
+otf-treeframe-nodes.workspace = true
+# Colour parsing, shared with painting.
 otf-2d-engine-draw.workspace = true
 
 [dev-dependencies]

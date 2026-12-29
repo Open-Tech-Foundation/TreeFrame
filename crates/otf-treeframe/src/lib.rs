@@ -10,7 +10,7 @@
 //! themselves.
 //!
 //! ```no_run
-//! use otf_typeset::{ImageFormat, ImageOptions, Resources, Tree, render_image};
+//! use otf_treeframe::{ImageFormat, ImageOptions, Resources, Tree, render_image};
 //!
 //! let mut resources = Resources::new();
 //! resources.add_font(std::fs::read("Inter.ttf")?)?;
@@ -40,7 +40,7 @@
 //!
 //! ```
 //! # #[cfg(all(feature = "tailwind", feature = "raster"))] {
-//! use otf_typeset::{Base, ImageOptions, Resources, Tree, render_image};
+//! use otf_treeframe::{Base, ImageOptions, Resources, Tree, render_image};
 //!
 //! let tree = Tree::from_json(br##"{"type": "div",
 //!     "className": "h-full bg-indigo-600 p-16"}"##)?;
@@ -90,15 +90,15 @@ mod validate;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use otf_typeset_paint::{ImageSizes, Registry, paint};
+use otf_treeframe_paint::{ImageSizes, Registry, paint};
 
 use crate::validate::Output;
 
 pub use otf_2d_engine_color::Color;
 pub use otf_2d_engine_scene::Scene;
-pub use otf_typeset_layout::{Face, Fonts, Page, Sides};
-pub use otf_typeset_style::{Base, ColorScheme, Theme};
-pub use otf_typeset_tree::{CancelToken, Error, ErrorCode, Limit, Limits, Tree};
+pub use otf_treeframe_layout::{Face, Fonts, Page, Sides};
+pub use otf_treeframe_nodes::{CancelToken, Error, ErrorCode, Limit, Limits, Tree};
+pub use otf_treeframe_style::{Base, ColorScheme, Theme};
 
 pub use crate::page::{PageSize, Unit};
 
@@ -172,7 +172,7 @@ pub struct PageOptions {
     pub height: f32,
     /// Space around the page area, in CSS px. The root element is laid out
     /// in the area; `fixed` boxes are placed on the whole page, so headers
-    /// and footers can sit in the margins (docs/PLAN.md D6). Default none.
+    /// and footers can sit in the margins (docs/SPEC.md §5). Default none.
     pub margins: Sides,
     /// The most pixels all of a tree's images may decode to. Default
     /// 100 million.
@@ -272,14 +272,14 @@ impl PageOptions {
     }
 }
 
-/// Lays `tree` out and breaks it into pages (docs/PLAN.md §5), painting
+/// Lays `tree` out and breaks it into pages (docs/SPEC.md §5), painting
 /// each: the pages as scenes, with the fonts and images their handles name.
 /// Handles are shared: a face or image has the same handle on every page.
 ///
 /// # Errors
 ///
-/// As [`otf_typeset_style::compute`] and [`otf_typeset_layout::layout`]:
-/// `ERR_TYPESET_UNSUPPORTED` for classes and layout Typeset does not do,
+/// As [`otf_treeframe_style::compute`] and [`otf_treeframe_layout::layout`]:
+/// `ERR_TYPESET_UNSUPPORTED` for classes and layout TreeFrame does not do,
 /// `ERR_TYPESET_INVALID` for bad values, margins that leave no page area,
 /// images that do not decode, text with no fonts; `ERR_TYPESET_LIMIT` past
 /// [`PageOptions::max_image_pixels`] or [`PageOptions::max_pages`].
@@ -334,7 +334,7 @@ pub struct DecodedImage {
     pub height: u32,
     /// RGBA, 8 bits a channel, each encoded sRGB value multiplied by alpha:
     /// the form 2D-Engine's `Rgba8Premul` images take in an sRGB scene, as
-    /// Typeset's are.
+    /// TreeFrame's are.
     pub pixels: Arc<[u8]>,
     /// The file it came from, when that is a PNG or JPEG that displays as
     /// stored (no EXIF turn): vector output can embed it unchanged.
@@ -349,9 +349,9 @@ pub(crate) struct Laid {
     /// The page size, margins included.
     pub width: f32,
     pub height: f32,
-    pub styles: Vec<otf_typeset_style::ComputedStyle>,
+    pub styles: Vec<otf_treeframe_style::ComputedStyle>,
     /// The page boxes.
-    pub pages: Vec<otf_typeset_layout::Fragment>,
+    pub pages: Vec<otf_treeframe_layout::Fragment>,
     /// Each image's pixel size.
     pub sizes: ImageSizes,
     #[cfg(feature = "raster")]
@@ -378,7 +378,7 @@ impl Laid {
 #[cfg(not(feature = "raster"))]
 pub(crate) fn no_raster_sizer(
     _: usize,
-    _: &otf_typeset_tree::ImageSource,
+    _: &otf_treeframe_nodes::ImageSource,
 ) -> Result<(f32, f32), Error> {
     Err(Error::unsupported("images need the `raster` feature"))
 }
@@ -401,19 +401,19 @@ pub(crate) fn lay_out(
     let decoded = ready.decoded;
     #[cfg(feature = "raster")]
     let sizer =
-        |node: usize, source: &otf_typeset_tree::ImageSource| -> Result<(f32, f32), Error> {
+        |node: usize, source: &otf_treeframe_nodes::ImageSource| -> Result<(f32, f32), Error> {
             decoded
                 .size(node, source)
                 .ok_or_else(|| Error::invalid("image: not decoded"))
         };
     #[cfg(not(feature = "raster"))]
     let sizer = no_raster_sizer;
-    let layout_options = otf_typeset_layout::LayoutOptions::new(width, height)
+    let layout_options = otf_treeframe_layout::LayoutOptions::new(width, height)
         .image_size(&sizer)
         .margins(m)
         .cancel(options.token());
     let (page_w, page_h, styles, pages) = if paginate {
-        let pages = otf_typeset_layout::layout_pages(
+        let pages = otf_treeframe_layout::layout_pages(
             tree,
             &styles,
             &resources.fonts,
@@ -422,7 +422,7 @@ pub(crate) fn lay_out(
         )?;
         (pages.width, pages.height, pages.styles, pages.pages)
     } else {
-        let page = otf_typeset_layout::layout(tree, &styles, &resources.fonts, &layout_options)?;
+        let page = otf_treeframe_layout::layout(tree, &styles, &resources.fonts, &layout_options)?;
         (page.width, page.height, page.styles, vec![page.root])
     };
     #[cfg(feature = "raster")]

@@ -1,7 +1,7 @@
-//! Known gaps: what Typeset refuses, and what to write instead.
+//! Known gaps: what TreeFrame refuses, and what to write instead.
 //!
 //! Each crate keeps the gaps its own errors come from: this one the tags and
-//! attributes of the input tree, `otf-typeset-style` the classes, variants
+//! attributes of the input tree, `otf-treeframe-style` the classes, variants
 //! and `style` properties. Errors carry the matching hint, and
 //! `docs/SUPPORTED.md` lists every gap.
 
@@ -38,7 +38,7 @@ impl GapKind {
     }
 }
 
-/// Something Typeset does not do, and a hint: a supported alternative where
+/// Something TreeFrame does not do, and a hint: a supported alternative where
 /// there is one, or that there is none yet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Gap {

@@ -4,16 +4,20 @@
 #![cfg(feature = "tailwind")]
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use otf_typeset_style::{
+use otf_treeframe_nodes::{Element, ErrorCode, Limits, Node, Tag, Tree};
+use otf_treeframe_style::{
     Base, BorderCollapse, BorderSpacing, BorderStyle, BreakBetween, CaptionSide, Color,
     ColorScheme, ComputedStyle, Direction, Display, FontWeight, Length, LengthAuto, LineHeight,
     Media, Size, Styles, TableLayout, TextAlign, Theme, VerticalAlign, ZIndex, compute,
 };
-use otf_typeset_tree::{Element, ErrorCode, Limits, Node, Tag, Tree};
 
 const A4: Media = Media::new(794.0, 1123.0);
 
-fn styles_with(json: &str, theme: &Theme, media: Media) -> Result<Styles, otf_typeset_tree::Error> {
+fn styles_with(
+    json: &str,
+    theme: &Theme,
+    media: Media,
+) -> Result<Styles, otf_treeframe_nodes::Error> {
     compute(
         &Tree::from_json(json.as_bytes())?,
         theme,
@@ -90,7 +94,7 @@ fn page_and_tag_defaults() {
         "{:?}",
         root.font_family
     );
-    // Preflight: headings inherit size and weight; Typeset avoids a break after them.
+    // Preflight: headings inherit size and weight; TreeFrame avoids a break after them.
     let h1 = s.get(1).unwrap();
     assert_eq!(
         (h1.font_size, h1.font_weight),
@@ -305,9 +309,9 @@ fn transforms_and_gradients_combine_their_classes() {
     assert_eq!(d.rotate, 45.0);
     assert_eq!(
         one("bg-linear-to-r").background_image,
-        otf_typeset_style::BackgroundImage::None
+        otf_treeframe_style::BackgroundImage::None
     );
-    let otf_typeset_style::BackgroundImage::Linear(g) =
+    let otf_treeframe_style::BackgroundImage::Linear(g) =
         one("bg-linear-to-r from-current to-red-500/50").background_image
     else {
         panic!()
@@ -595,7 +599,7 @@ fn orphans_and_widows_are_whole_line_counts() {
 
 #[test]
 fn box_decoration_slices_or_clones() {
-    use otf_typeset_style::{BoxDecorationBreak, BreakBetween};
+    use otf_treeframe_style::{BoxDecorationBreak, BreakBetween};
     assert_eq!(one("").box_decoration_break, BoxDecorationBreak::Slice);
     assert_eq!(
         one("box-decoration-slice").box_decoration_break,
@@ -688,7 +692,7 @@ fn semantic_tags_take_the_html_defaults_after_preflight() {
             "{tag}"
         );
     }
-    use otf_typeset_style::FontStyle;
+    use otf_treeframe_style::FontStyle;
     assert_eq!(at("address").font_style, FontStyle::Italic);
     assert_eq!(at("section").font_style, FontStyle::Normal);
     // `mark`: yellow behind black, whatever the parent's colour.
@@ -742,7 +746,7 @@ fn table_displays_in_style_objects_and_classes() {
 
 #[test]
 fn radial_gradient_classes() {
-    use otf_typeset_style::{
+    use otf_treeframe_style::{
         BackgroundImage, GradientCenter, Interpolation, RadialExtent, RadialShape, RadialSize,
     };
     let radial = |class: &str| match one(class).background_image {
@@ -865,8 +869,8 @@ fn dark_follows_the_colour_scheme() {
 
 #[test]
 fn a_cancelled_cascade_stops() {
-    use otf_typeset_style::compute_cancellable;
-    use otf_typeset_tree::CancelToken;
+    use otf_treeframe_nodes::CancelToken;
+    use otf_treeframe_style::compute_cancellable;
 
     let json = r#"{"type": "div", "children": [{"type": "p"}]}"#;
     let tree = Tree::from_json(json.as_bytes()).unwrap();

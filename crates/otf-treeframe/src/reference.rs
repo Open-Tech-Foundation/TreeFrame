@@ -1,18 +1,18 @@
-//! What Typeset supports, as data: the nodes and tags of the input tree,
+//! What TreeFrame supports, as data: the nodes and tags of the input tree,
 //! the `style` properties, the page sizes, the Tailwind classes and variants,
 //! the limits, and the gaps with their hints.
 //!
 //! It is built from the tables the engine runs on (the class list by asking
-//! the class parser itself), so it cannot claim what Typeset does not do.
+//! the class parser itself), so it cannot claim what TreeFrame does not do.
 //! [`Supported::to_markdown`] writes `docs/SUPPORTED.md`, the reference for
 //! people and AI agents writing templates; [`Supported::to_json`] writes
 //! `docs/supported.json`, for tools that check templates at build time; and
-//! [`otf_typeset_tree::json_schema`] gives `docs/tree.schema.json`. A test
+//! [`otf_treeframe_nodes::json_schema`] gives `docs/tree.schema.json`. A test
 //! keeps the committed files current.
 //!
 //! ```
 //! # #[cfg(feature = "tailwind")] {
-//! let supported = otf_typeset::reference::supported();
+//! let supported = otf_treeframe::reference::supported();
 //! assert!(supported.variants.contains(&"md"));
 //! assert!(supported.class_is_supported("p-4"));
 //! assert!(!supported.class_is_supported("float-left"));
@@ -23,12 +23,12 @@
 
 use std::fmt::Write as _;
 
+use otf_treeframe_nodes::gaps::{Gap, GapKind};
+use otf_treeframe_nodes::{Limit, Limits, Tag};
 #[cfg(feature = "tailwind")]
-use otf_typeset_style::Theme;
-use otf_typeset_style::reference as style;
-use otf_typeset_style::reference::{Group, StyleProperty};
-use otf_typeset_tree::gaps::{Gap, GapKind};
-use otf_typeset_tree::{Limit, Limits, Tag};
+use otf_treeframe_style::Theme;
+use otf_treeframe_style::reference as style;
+use otf_treeframe_style::reference::{Group, StyleProperty};
 
 use crate::validate::json_string;
 use crate::{PageSize, Unit};
@@ -47,7 +47,7 @@ pub struct LimitInfo {
     pub what: &'static str,
 }
 
-/// Everything Typeset supports, and what it refuses with hints.
+/// Everything TreeFrame supports, and what it refuses with hints.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct Supported {
@@ -67,7 +67,7 @@ pub struct Supported {
     /// The limits and their defaults.
     pub limits: Vec<LimitInfo>,
     /// The gaps: tags, attributes, classes, variants and properties
-    /// Typeset refuses, and what is refused at layout, each with a hint.
+    /// TreeFrame refuses, and what is refused at layout, each with a hint.
     pub gaps: Vec<Gap>,
     #[cfg(feature = "tailwind")]
     theme: Theme,
@@ -128,7 +128,7 @@ pub fn supported() -> Supported {
             what: "pixels of a rendered image, after scaling",
         },
     ];
-    let mut gaps: Vec<Gap> = otf_typeset_tree::gaps::GAPS.to_vec();
+    let mut gaps: Vec<Gap> = otf_treeframe_nodes::gaps::GAPS.to_vec();
     gaps.extend_from_slice(style::gaps());
     // Without classes, their gaps say nothing.
     if cfg!(not(feature = "tailwind")) {
@@ -235,15 +235,15 @@ PDF/A-1 needs a page without transparency.
 
 impl Supported {
     #[cfg(feature = "tailwind")]
-    /// Whether `class` (variants included) is one Typeset applies.
+    /// Whether `class` (variants included) is one TreeFrame applies.
     pub fn class_is_supported(&self, class: &str) -> bool {
-        otf_typeset_style::reference::check_class(class, &self.theme).is_ok()
+        otf_treeframe_style::reference::check_class(class, &self.theme).is_ok()
     }
 
     #[cfg(feature = "tailwind")]
     /// The hint for a refused class, if a gap covers it.
     pub fn class_hint(&self, class: &str) -> Option<String> {
-        otf_typeset_style::reference::check_class(class, &self.theme)
+        otf_treeframe_style::reference::check_class(class, &self.theme)
             .err()
             .and_then(|e| e.hint().map(str::to_owned))
     }
@@ -254,10 +254,10 @@ impl Supported {
         let o = &mut out;
         let _ = writeln!(
             o,
-            "# What Typeset supports\n\n\
+            "# What TreeFrame supports\n\n\
              <!-- Generated from the engine's own tables by `tsr reference`. Do not edit: \
              a test fails when this file is out of date. -->\n\n\
-             The reference for writing Typeset templates, by hand or as an AI agent. \
+             The reference for writing TreeFrame templates, by hand or as an AI agent. \
              Anything not listed here is refused with `ERR_TYPESET_UNSUPPORTED`, never \
              dropped, and the error names the node and, where there is one, a supported \
              alternative. `validate` (Rust) lists every problem in a tree at once, as \
@@ -310,7 +310,7 @@ impl Supported {
              | any other container tag | A box | none |\n\n\
              SVG children: {}, and `g` (a group). Paint: `fill`, `stroke`, `strokeWidth`, \
              `strokeLinecap`, `strokeLinejoin` (SVG's `stroke-width` spellings too).\n",
-            otf_typeset_tree::SHAPE_NAMES
+            otf_treeframe_nodes::SHAPE_NAMES
                 .iter()
                 .filter(|s| **s != "g")
                 .map(|s| format!("`{s}`"))
@@ -663,7 +663,7 @@ mod tests {
 
     #[test]
     fn the_depth_ceiling_is_the_one_described() {
-        assert_eq!(otf_typeset_tree::MAX_DEPTH_CEILING, 1024);
+        assert_eq!(otf_treeframe_nodes::MAX_DEPTH_CEILING, 1024);
         let s = supported();
         let depth = s.limits.iter().find(|l| l.name == "max_depth");
         assert!(depth.is_some_and(|l| l.what.contains("1024")));

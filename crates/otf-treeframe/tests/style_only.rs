@@ -4,7 +4,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use otf_pdf::{Document, OpenOptions, TextExtractor};
-use otf_typeset::{
+use otf_treeframe::{
     Base, ColorScheme, PageOptions, PdfOptions, Resources, Tree, render_pdf, validate,
 };
 
@@ -65,7 +65,7 @@ fn a_class_name_is_an_error_with_a_hint() {
     assert!(found[0].hint.as_deref().unwrap().contains("`style`"));
     let e = render_pdf(&t, &resources(), &PdfOptions::a4()).unwrap_err();
     assert_eq!(e.to_string(), found[0].to_string());
-    let s = otf_typeset::reference::supported();
+    let s = otf_treeframe::reference::supported();
     assert_eq!(s.tailwind, None);
     assert!(!s.to_markdown().contains("## Classes"));
     assert!(s.to_json().contains("\"tailwind\": null"));

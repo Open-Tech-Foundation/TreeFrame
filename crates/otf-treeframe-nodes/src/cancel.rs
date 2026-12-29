@@ -13,7 +13,7 @@ use crate::{Error, ErrorCode};
 /// render that is to be stopped alone needs its own.
 ///
 /// ```
-/// use otf_typeset_tree::{CancelToken, ErrorCode};
+/// use otf_treeframe_nodes::{CancelToken, ErrorCode};
 ///
 /// let token = CancelToken::new();
 /// let given = token.clone();

@@ -3,7 +3,7 @@
 #![cfg(all(feature = "pdf", feature = "raster", feature = "svg"))]
 #![allow(clippy::unwrap_used, clippy::panic)]
 
-use otf_typeset::{
+use otf_treeframe::{
     ImageOptions, Limits, PdfOptions, Resources, SvgOptions, Tree, render_image, render_pdf,
     render_svg,
 };

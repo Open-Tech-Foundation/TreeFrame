@@ -1,11 +1,11 @@
-# otf-typeset-layout
+# otf-treeframe-layout
 
-Typeset layout: the box tree, and block, inline, flex, grid and table layout of styled trees with real text shaping.
+TreeFrame layout: the box tree, and block, inline, flex, grid and table layout of styled trees with real text shaping.
 
 ```rust,no_run
-use otf_typeset_layout::{Fonts, LayoutOptions, layout};
-use otf_typeset_style::{Base, Media, Theme, compute};
-use otf_typeset_tree::Tree;
+use otf_treeframe_layout::{Fonts, LayoutOptions, layout};
+use otf_treeframe_style::{Base, Media, Theme, compute};
+use otf_treeframe_nodes::Tree;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut fonts = Fonts::new();
@@ -30,4 +30,4 @@ markers and either `box-sizing`, in either direction (`dir`).
 widows), table rows and blocks, with `break-*`, repeated `thead`, `tfoot`
 and `fixed` boxes, and page numbers filled in.
 
-Part of [Typeset](https://github.com/Open-Tech-Foundation/Typeset), an [Open Tech Foundation](https://opentechf.org/) project. Licensed under Apache-2.0.
+Part of [TreeFrame](https://github.com/Open-Tech-Foundation/TreeFrame), an [Open Tech Foundation](https://opentechf.org/) project. Licensed under Apache-2.0.

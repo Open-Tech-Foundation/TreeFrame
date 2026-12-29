@@ -1,6 +1,6 @@
 //! The generated reference in `docs/` matches the engine's tables:
 //! `docs/SUPPORTED.md`, `docs/supported.json` and `docs/tree.schema.json`.
-//! `OTF_BLESS=1 cargo test -p otf-typeset --test reference` (`tsr
+//! `OTF_BLESS=1 cargo test -p otf-treeframe --test reference` (`tsr
 //! reference`) writes them anew.
 // Written with Tailwind classes; `style`-only trees are tested in every build.
 #![cfg(feature = "tailwind")]
@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use otf_typeset::reference::supported;
+use otf_treeframe::reference::supported;
 
 fn docs() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs")
@@ -19,7 +19,7 @@ fn files() -> Vec<(&'static str, String)> {
     vec![
         ("SUPPORTED.md", s.to_markdown()),
         ("supported.json", s.to_json()),
-        ("tree.schema.json", otf_typeset_tree::json_schema()),
+        ("tree.schema.json", otf_treeframe_nodes::json_schema()),
     ]
 }
 
@@ -112,7 +112,8 @@ fn the_json_reads_back() {
     );
     let gaps = value["gaps"].as_array().unwrap();
     assert!(gaps.iter().all(|g| !g["hint"].as_str().unwrap().is_empty()));
-    let schema: serde_json::Value = serde_json::from_str(&otf_typeset_tree::json_schema()).unwrap();
+    let schema: serde_json::Value =
+        serde_json::from_str(&otf_treeframe_nodes::json_schema()).unwrap();
     assert_eq!(schema["$ref"], "#/$defs/node");
 }
 
@@ -137,7 +138,7 @@ fn listed_classes_work_and_gaps_are_refused() {
         }
     }
     for gap in &s.gaps {
-        if gap.kind != otf_typeset_tree::gaps::GapKind::Class {
+        if gap.kind != otf_treeframe_nodes::gaps::GapKind::Class {
             continue;
         }
         for pattern in gap.patterns.iter().filter(|p| !p.contains('*')) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates otf-typeset's Lucide fixture from the release pinned in
+# Regenerates otf-treeframe's Lucide fixture from the release pinned in
 # scripts/lucide/package.json. Needs Node and npm.
 set -euo pipefail
 cd "$(dirname "$0")/lucide"

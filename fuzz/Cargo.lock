@@ -795,7 +795,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "otf-typeset"
+name = "otf-treeframe"
 version = "0.2.0"
 dependencies = [
  "otf-2d-engine-color",
@@ -807,27 +807,27 @@ dependencies = [
  "otf-fonts",
  "otf-pdf",
  "otf-pixels",
- "otf-typeset-layout",
- "otf-typeset-paint",
- "otf-typeset-style",
- "otf-typeset-tree",
+ "otf-treeframe-layout",
+ "otf-treeframe-paint",
+ "otf-treeframe-style",
+ "otf-treeframe-nodes",
 ]
 
 [[package]]
-name = "otf-typeset-fuzz"
+name = "otf-treeframe-fuzz"
 version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
- "otf-typeset",
- "otf-typeset-layout",
- "otf-typeset-paint",
- "otf-typeset-style",
- "otf-typeset-tree",
+ "otf-treeframe",
+ "otf-treeframe-layout",
+ "otf-treeframe-paint",
+ "otf-treeframe-style",
+ "otf-treeframe-nodes",
  "serde_json",
 ]
 
 [[package]]
-name = "otf-typeset-layout"
+name = "otf-treeframe-layout"
 version = "0.2.0"
 dependencies = [
  "icu_casemap",
@@ -835,12 +835,12 @@ dependencies = [
  "otf-2d-engine-draw",
  "otf-fonts",
  "otf-fonts-bundled",
- "otf-typeset-style",
- "otf-typeset-tree",
+ "otf-treeframe-style",
+ "otf-treeframe-nodes",
 ]
 
 [[package]]
-name = "otf-typeset-paint"
+name = "otf-treeframe-paint"
 version = "0.2.0"
 dependencies = [
  "otf-2d-engine-color",
@@ -848,21 +848,21 @@ dependencies = [
  "otf-2d-engine-geom",
  "otf-2d-engine-scene",
  "otf-fonts",
- "otf-typeset-layout",
- "otf-typeset-style",
- "otf-typeset-tree",
+ "otf-treeframe-layout",
+ "otf-treeframe-style",
+ "otf-treeframe-nodes",
 ]
 
 [[package]]
-name = "otf-typeset-style"
+name = "otf-treeframe-style"
 version = "0.2.0"
 dependencies = [
  "otf-2d-engine-draw",
- "otf-typeset-tree",
+ "otf-treeframe-nodes",
 ]
 
 [[package]]
-name = "otf-typeset-tree"
+name = "otf-treeframe-nodes"
 version = "0.2.0"
 
 [[package]]

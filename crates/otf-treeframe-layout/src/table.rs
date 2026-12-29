@@ -1,4 +1,4 @@
-//! Table layout (docs/PLAN.md §5): row groups, rows and cells; `colspan` and
+//! Table layout (docs/SPEC.md §5): row groups, rows and cells; `colspan` and
 //! `rowspan`; captions; automatic and fixed column widths; the separate and
 //! collapsing border models; vertical alignment in cells. Column elements
 //! come later.
@@ -17,15 +17,15 @@
 //! half is the table's own, the other half its cells'.
 //!
 //! Automatic column widths follow Chromium's `table_layout_utils.cc` (CSS
-//! Tables 3 §3.9.3), which `tests/tables.rs` of otf-typeset measures.
+//! Tables 3 §3.9.3), which `tests/tables.rs` of otf-treeframe measures.
 
 use std::ops::Range;
 
-use otf_typeset_style::{
+use otf_treeframe_nodes::Error;
+use otf_treeframe_style::{
     BorderCollapse, BorderStyle, CaptionSide, Color, ComputedStyle, Direction, Display, Length,
     Size, TableLayout, VerticalAlign,
 };
-use otf_typeset_tree::Error;
 
 use crate::block::{Ctx, Sizing, definite, definite_box, len, place};
 use crate::boxtree::{BoxKind, BoxNode};
@@ -335,7 +335,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
             Error::unsupported(format!(
                 "a table of more than {MAX_GRID} cells, columns times rows"
             ))
-            .with_hint(otf_typeset_style::gaps::layout_hint("a table too large"))
+            .with_hint(otf_treeframe_style::gaps::layout_hint("a table too large"))
         };
         let (mut rows, mut groups) = (Vec::new(), Vec::new());
         // Whether a cell starts in each column.
@@ -538,7 +538,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
             return Err(Error::unsupported(
                 "dashed or dotted borders in a collapsing table (border-collapse: collapse)",
             )
-            .with_hint(otf_typeset_style::gaps::layout_hint(
+            .with_hint(otf_treeframe_style::gaps::layout_hint(
                 "dashed or dotted collapsed borders",
             )));
         }

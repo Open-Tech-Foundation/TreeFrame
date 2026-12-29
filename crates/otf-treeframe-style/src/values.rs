@@ -7,7 +7,7 @@
 
 use otf_2d_engine_draw::{Ink, parse_color};
 
-/// px per CSS unit. `rem` is fixed at 16 px (docs/PLAN.md §4).
+/// px per CSS unit. `rem` is fixed at 16 px (docs/SPEC.md §4).
 const PX_PER_REM: f32 = 16.0;
 const PX_PER_IN: f32 = 96.0;
 
@@ -221,7 +221,7 @@ pub enum Position {
     Relative,
     /// `absolute`.
     Absolute,
-    /// `fixed`: repeated on every page, placed on the whole sheet (D6).
+    /// `fixed`: repeated on every page, placed on the whole sheet.
     Fixed,
 }
 
@@ -354,7 +354,7 @@ pub enum Tracks {
     List(Vec<Track>),
 }
 
-/// `grid-column` and `grid-row`, as far as Typeset places items: in order,
+/// `grid-column` and `grid-row`, as far as TreeFrame places items: in order,
 /// spanning.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GridSpan {
@@ -807,7 +807,7 @@ pub enum MaskComposite {
 /// `mask-mode`: what of a mask layer lets the box through.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MaskMode {
-    /// `match-source`: the alpha, for every image Typeset takes.
+    /// `match-source`: the alpha, for every image TreeFrame takes.
     MatchSource,
     /// `alpha`.
     Alpha,
@@ -1385,17 +1385,17 @@ pub(crate) fn color(text: &str) -> Result<Color, String> {
     {
         let parts = commas(args);
         let [space, mixed, other] = parts.as_slice() else {
-            return Err(format!("\"{text}\" is not a colour Typeset mixes"));
+            return Err(format!("\"{text}\" is not a colour TreeFrame mixes"));
         };
         if !space.eq_ignore_ascii_case("in oklab") || !other.eq_ignore_ascii_case("transparent") {
-            return Err(format!("\"{text}\" is not a colour Typeset mixes"));
+            return Err(format!("\"{text}\" is not a colour TreeFrame mixes"));
         }
         let mixed_words = words(mixed);
         let (base, share) = match mixed_words.split_last() {
             Some((last, rest)) if last.ends_with('%') && !rest.is_empty() => {
                 (rest.join(" "), number_or_percent(last)?)
             }
-            _ => return Err(format!("\"{text}\" is not a colour Typeset mixes")),
+            _ => return Err(format!("\"{text}\" is not a colour TreeFrame mixes")),
         };
         return color(&base)?.with_alpha(share.clamp(0.0, 1.0));
     }
@@ -1405,7 +1405,7 @@ pub(crate) fn color(text: &str) -> Result<Color, String> {
         && let Some(relative) = args.trim().strip_prefix("from ")
     {
         let Some((base, alpha)) = relative.rsplit_once(" l a b / ") else {
-            return Err(format!("\"{text}\" is not a colour Typeset derives"));
+            return Err(format!("\"{text}\" is not a colour TreeFrame derives"));
         };
         return color(base)?.at_alpha(number_or_percent(alpha)?.clamp(0.0, 1.0));
     }
@@ -1552,7 +1552,7 @@ pub(crate) fn filter(text: &str) -> Result<Vec<DropShadow>, String> {
             Some((name, args)) if name == "drop-shadow" => list.push(drop_shadow(args)?),
             _ => {
                 return Err(format!(
-                    "filter \"{word}\" (Typeset has only drop-shadow())"
+                    "filter \"{word}\" (TreeFrame has only drop-shadow())"
                 ));
             }
         }
@@ -1627,7 +1627,7 @@ pub(crate) fn mask_repeat(text: &str) -> Result<MaskRepeat, String> {
         "repeat" => Ok(true),
         "no-repeat" => Ok(false),
         _ => Err(format!(
-            "mask-repeat \"{word}\" (Typeset has repeat and no-repeat)"
+            "mask-repeat \"{word}\" (TreeFrame has repeat and no-repeat)"
         )),
     };
     let (x, y) = match words(text).as_slice() {
@@ -1775,7 +1775,7 @@ pub(crate) fn grid_span(text: &str) -> Result<GridSpan, String> {
         [a, b] if a == b => span_of(a).map(GridSpan::Span),
         [a] => span_of(a).map(GridSpan::Span),
         _ => Err(format!(
-            "grid-column \"{text}\" (Typeset places items in order: \"span N\" or \"1 / -1\")"
+            "grid-column \"{text}\" (TreeFrame places items in order: \"span N\" or \"1 / -1\")"
         )),
     }
 }
@@ -2061,7 +2061,7 @@ pub(crate) fn background_image(text: &str) -> Result<BackgroundImage, String> {
     }
     if name != "linear-gradient" {
         return Err(format!(
-            "background-image \"{name}()\" (Typeset draws linear and radial gradients)"
+            "background-image \"{name}()\" (TreeFrame draws linear and radial gradients)"
         ));
     }
     let mut parts = commas(args).into_iter().peekable();

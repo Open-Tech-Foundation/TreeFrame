@@ -1,6 +1,6 @@
 //! The node types: the input contract that ES-Runtime and Rust callers build.
 //!
-//! There are four kinds of node (docs/PLAN.md D1): containers, text, images
+//! There are four kinds of node (docs/SPEC.md §3): containers, text, images
 //! and vectors. A container's tag only picks its default styles.
 
 macro_rules! tags {
@@ -13,7 +13,7 @@ macro_rules! tags {
         }
 
         impl Tag {
-            /// Every tag, in the order docs/PLAN.md §3 lists them.
+            /// Every tag.
             pub const ALL: &[Tag] = &[$(Tag::$variant,)*];
 
             /// The tag's name, as written in JSX.
@@ -23,7 +23,7 @@ macro_rules! tags {
                 }
             }
 
-            /// The tag with this name, if Typeset has it.
+            /// The tag with this name, if TreeFrame has it.
             pub fn from_name(name: &str) -> Option<Self> {
                 match name {
                     $($name => Some(Self::$variant),)*
@@ -178,7 +178,7 @@ impl From<Vector> for Node {
 
 /// What every non-text node carries: its classes, its one-off styles, its
 /// `id`, and its `dir` and `lang`. The tree keeps them as given;
-/// `otf-typeset-style` reads them.
+/// `otf-treeframe-style` reads them.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
 pub struct Props {
@@ -327,7 +327,7 @@ macro_rules! props_builders {
 /// A container: a [`Tag`] with children.
 ///
 /// ```
-/// use otf_typeset_tree::{Element, Node, Tag};
+/// use otf_treeframe_nodes::{Element, Node, Tag};
 ///
 /// let card = Element::new(Tag::Div)
 ///     .class_name("flex gap-4 p-6")
@@ -665,7 +665,7 @@ impl Image {
 
 props_builders!(Image);
 
-/// Where an image's bytes come from. Typeset never fetches.
+/// Where an image's bytes come from. TreeFrame never fetches.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ImageSource {
     /// A key into the render options' images. This is what JSON gives.
@@ -900,7 +900,7 @@ impl LineJoin {
 /// A shape inside an `svg`.
 ///
 /// ```
-/// use otf_typeset_tree::{Paint, Shape, Vector, ViewBox};
+/// use otf_treeframe_nodes::{Paint, Shape, Vector, ViewBox};
 ///
 /// // Lucide's "minus" icon.
 /// let icon = Vector::new()
@@ -978,7 +978,7 @@ impl Shape {
     }
 }
 
-/// The SVG shapes Typeset draws. Sizes and radii are at least 0; every
+/// The SVG shapes TreeFrame draws. Sizes and radii are at least 0; every
 /// number is finite.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]

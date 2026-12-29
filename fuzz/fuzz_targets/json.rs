@@ -5,9 +5,9 @@
 #![no_main]
 
 use libfuzzer_sys::{fuzz_mutator, fuzz_target};
-use otf_typeset::{PageOptions, Resources, render_scenes};
-use otf_typeset_fuzz::{Share, Stage, mutate};
-use otf_typeset_tree::{Limits, Tree};
+use otf_treeframe::{PageOptions, Resources, render_scenes};
+use otf_treeframe_fuzz::{Share, Stage, mutate};
+use otf_treeframe_nodes::{Limits, Tree};
 
 static SHARE: Share = Share::new();
 
@@ -57,7 +57,7 @@ fuzz_target!(|data: &[u8]| {
                 SHARE.reached(Stage::Rendered);
             }
             // Only the layout knows how many pages there are.
-            Err(e) if e.limit() == Some(otf_typeset::Limit::Pages) => {
+            Err(e) if e.limit() == Some(otf_treeframe::Limit::Pages) => {
                 SHARE.reached(Stage::LaidOut);
             }
             Err(_) => {}

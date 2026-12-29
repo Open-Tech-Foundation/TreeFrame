@@ -1,4 +1,4 @@
-//! Typeset's side of `tsr bench` (bench/run.mjs): renders one tree over and
+//! TreeFrame's side of `tsr bench` (bench/run.mjs): renders one tree over and
 //! over, and prints the times and the output's size as JSON.
 //!
 //! `bench <tree.json> <png|pdf> <seconds> <out> <font>...`
@@ -6,7 +6,7 @@
 use std::error::Error;
 use std::time::{Duration, Instant};
 
-use otf_typeset::{ImageOptions, PdfOptions, Resources, Tree, render_image, render_pdf};
+use otf_treeframe::{ImageOptions, PdfOptions, Resources, Tree, render_image, render_pdf};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
@@ -19,7 +19,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         resources.add_font(std::fs::read(font)?)?;
     }
     // Reading the JSON counts: the JavaScript libraries are given objects.
-    let render = || -> Result<Vec<u8>, otf_typeset::Error> {
+    let render = || -> Result<Vec<u8>, otf_treeframe::Error> {
         let tree = Tree::from_json(&json)?;
         if format == "png" {
             render_image(&tree, &resources, &ImageOptions::new((1200.0, 630.0)))

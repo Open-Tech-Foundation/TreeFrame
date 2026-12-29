@@ -15,12 +15,12 @@ use std::sync::Arc;
 
 use otf_fonts::Font;
 use otf_fonts_layout::{Layout, Line, PositionedRun};
-use otf_typeset_layout::{Content, Fonts, Fragment, LayoutOptions, Page, Rect, Text, layout};
-use otf_typeset_style::{Base, ComputedStyle, LineHeight, Media, Styles, Theme, compute};
-use otf_typeset_tree::{Error, ErrorCode, ImageSource, Node, Tag, Tree};
+use otf_treeframe_layout::{Content, Fonts, Fragment, LayoutOptions, Page, Rect, Text, layout};
+use otf_treeframe_nodes::{Error, ErrorCode, ImageSource, Node, Tag, Tree};
+use otf_treeframe_style::{Base, ComputedStyle, LineHeight, Media, Styles, Theme, compute};
 
-const LATIN: &[u8] = include_bytes!("../../otf-typeset/tests/fonts/Cantarell-VF.otf");
-const HEBREW: &[u8] = include_bytes!("../../otf-typeset/tests/fonts/NotoSansHebrew-Regular.ttf");
+const LATIN: &[u8] = include_bytes!("../../otf-treeframe/tests/fonts/Cantarell-VF.otf");
+const HEBREW: &[u8] = include_bytes!("../../otf-treeframe/tests/fonts/NotoSansHebrew-Regular.ttf");
 
 fn fonts() -> Fonts {
     let mut fonts = Fonts::new();
@@ -545,7 +545,7 @@ fn relative_offsets_move_inline_text_when_painted() {
 
 // ---- Inline edges: padding, border and margin on a <span> ---------------
 
-fn boxes(laid: &Laid) -> &[otf_typeset_layout::InlineBox] {
+fn boxes(laid: &Laid) -> &[otf_treeframe_layout::InlineBox] {
     &text(&laid.page).2.boxes
 }
 

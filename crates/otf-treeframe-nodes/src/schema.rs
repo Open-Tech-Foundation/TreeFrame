@@ -5,7 +5,7 @@
 //!
 //! The schema checks shape: node types, property names and value types.
 //! The reader also checks what a schema cannot say well, such as whether a
-//! `lang` is a BCP 47 tag or an `href` a URL Typeset links to, and the
+//! `lang` is a BCP 47 tag or an `href` a URL TreeFrame links to, and the
 //! [`Limits`](crate::Limits).
 //!
 //! [`Tree::from_json`]: crate::Tree::from_json
@@ -482,13 +482,13 @@ pub fn json_schema() -> String {
         ("$schema", s("https://json-schema.org/draft/2020-12/schema")),
         (
             "$id",
-            s("https://github.com/Open-Tech-Foundation/Typeset/blob/main/docs/tree.schema.json"),
+            s("https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/tree.schema.json"),
         ),
-        ("title", s("Typeset input tree")),
+        ("title", s("TreeFrame input tree")),
         (
             "description",
             s(
-                "The tree otf-typeset renders: what JSX compiles to, as JSON. Generated from otf-typeset-tree's tables.",
+                "The tree otf-treeframe renders: what JSX compiles to, as JSON. Generated from otf-treeframe-nodes's tables.",
             ),
         ),
         ("$ref", s("#/$defs/node")),

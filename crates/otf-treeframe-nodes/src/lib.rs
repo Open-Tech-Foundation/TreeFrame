@@ -1,17 +1,17 @@
-//! The input tree for Typeset: the contract that ES-Runtime and Rust callers
+//! The input tree for TreeFrame: the contract that ES-Runtime and Rust callers
 //! build.
 //!
 //! A tree has four kinds of [`Node`]: containers ([`Element`]), [`Text`],
 //! images ([`Image`]) and inline SVG ([`Vector`]). A container's [`Tag`] only
 //! picks its default styles; Tailwind classes and a `style` object, kept
-//! here as written, do the rest in `otf-typeset-style`.
+//! here as written, do the rest in `otf-treeframe-style`.
 //!
-//! Build a tree in Rust, or read it from JSON with Typeset's own small reader.
+//! Build a tree in Rust, or read it from JSON with TreeFrame's own small reader.
 //! Either way, [`Tree`] checks it against the rules and the [`Limits`] and
 //! names the node at fault:
 //!
 //! ```
-//! use otf_typeset_tree::{Element, Node, Tag, Tree};
+//! use otf_treeframe_nodes::{Element, Node, Tag, Tree};
 //!
 //! let tree = Tree::from_json(br##"{
 //!     "type": "div", "className": "flex gap-4 p-6", "id": "totals",
@@ -37,7 +37,7 @@
 //!     .starts_with(r#"ERR_TYPESET_UNSUPPORTED: tag "form" at div > form[1]. Hint: "#));
 //! assert_eq!(error.subject(), Some("form"));
 //! assert!(error.hint().is_some_and(|h| h.contains("not interactive")));
-//! # Ok::<(), otf_typeset_tree::Error>(())
+//! # Ok::<(), otf_treeframe_nodes::Error>(())
 //! ```
 //!
 //! # JSON

@@ -9,12 +9,12 @@ use otf_fonts::{
     LayoutOptions, LineHeight as FontLineHeight, Span, SpanStyle, WordBreak as FontWordBreak,
     layout_spans,
 };
-use otf_typeset_style::{
+use otf_treeframe_nodes::Error;
+use otf_treeframe_style::{
     BoxDecorationBreak, ComputedStyle, Direction as CssDirection, Length, LineClamp, LineHeight,
     Overflow, OverflowWrap, TextAlign, TextOverflow, TextTransform, VerticalAlign, WhiteSpace,
     WordBreak,
 };
-use otf_typeset_tree::Error;
 
 use crate::block::{Ctx, Sizing, border, len, padding};
 use crate::boxtree::{BoxKind, InlineItem, Slot};
@@ -77,7 +77,9 @@ impl Shift {
             Self::Middle => Err(Error::unsupported(
                 "vertical-align inside an align-middle inline box",
             )
-            .with_hint(otf_typeset_style::gaps::layout_hint("nested align-middle"))),
+            .with_hint(otf_treeframe_style::gaps::layout_hint(
+                "nested align-middle",
+            ))),
         }
     }
 
@@ -111,8 +113,8 @@ struct SpanSpec {
 /// context and an inline element can have.
 pub(crate) fn grouped(style: &ComputedStyle) -> bool {
     style.opacity < 1.0
-        || style.mix_blend_mode != otf_typeset_style::BlendMode::Normal
-        || style.isolation != otf_typeset_style::Isolation::Auto
+        || style.mix_blend_mode != otf_treeframe_style::BlendMode::Normal
+        || style.isolation != otf_treeframe_style::Isolation::Auto
         || !style.filter.is_empty()
 }
 
@@ -830,7 +832,10 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let bord = border(s);
         !s.background_color.is_transparent()
             || !s.box_shadow.is_empty()
-            || !matches!(s.background_image, otf_typeset_style::BackgroundImage::None)
+            || !matches!(
+                s.background_image,
+                otf_treeframe_style::BackgroundImage::None
+            )
             || bord.horizontal() + bord.vertical() > 0.0
     }
 
@@ -858,8 +863,9 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 return match parent.shift {
                     Shift::Px(0.0) => Ok(Shift::Middle),
                     _ => Err(
-                        Error::unsupported("align-middle inside a shifted inline box")
-                            .with_hint(otf_typeset_style::gaps::layout_hint("nested align-middle")),
+                        Error::unsupported("align-middle inside a shifted inline box").with_hint(
+                            otf_treeframe_style::gaps::layout_hint("nested align-middle"),
+                        ),
                     ),
                 };
             }
@@ -885,7 +891,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         "align-text-top and align-text-bottom on inline text \
                          (images and inline blocks can take them)",
                     )
-                    .with_hint(otf_typeset_style::gaps::layout_hint("align-text-top")));
+                    .with_hint(otf_treeframe_style::gaps::layout_hint("align-text-top")));
                 };
                 let stack = self
                     .fonts
@@ -968,16 +974,16 @@ fn pieces(
 }
 
 /// A margin as a length; `auto` is 0 on inline boxes.
-fn margin_px(margin: otf_typeset_style::LengthAuto) -> otf_typeset_style::Length {
+fn margin_px(margin: otf_treeframe_style::LengthAuto) -> otf_treeframe_style::Length {
     match margin {
-        otf_typeset_style::LengthAuto::Length(l) => l,
-        otf_typeset_style::LengthAuto::Auto => otf_typeset_style::Length::ZERO,
+        otf_treeframe_style::LengthAuto::Length(l) => l,
+        otf_treeframe_style::LengthAuto::Auto => otf_treeframe_style::Length::ZERO,
     }
 }
 
 pub(crate) fn font_px(style: &ComputedStyle) -> f32 {
     match style.font_size {
-        otf_typeset_style::Length::Px(px) if px > 0.0 && px.is_finite() => px,
+        otf_treeframe_style::Length::Px(px) if px > 0.0 && px.is_finite() => px,
         _ => 16.0,
     }
 }

@@ -1,8 +1,8 @@
-//! Typeset layout: from a styled tree to boxes, text and images placed on
+//! TreeFrame layout: from a styled tree to boxes, text and images placed on
 //! pages.
 //!
-//! [`layout`] builds CSS's box tree from an [`otf_typeset_tree::Tree`] and
-//! its [`otf_typeset_style::Styles`], then lays it out on one page: block
+//! [`layout`] builds CSS's box tree from an [`otf_treeframe_nodes::Tree`] and
+//! its [`otf_treeframe_style::Styles`], then lays it out on one page: block
 //! flow with collapsing margins, inline text through Fonts' rich-text
 //! layout (inline boxes, inline blocks and images on the line), flexbox,
 //! grid, tables, inline SVG, and `relative`, `absolute` and `fixed`
@@ -26,9 +26,9 @@
 //! nested flex containers cost polynomial time in their depth.
 //!
 //! ```no_run
-//! use otf_typeset_layout::{Fonts, LayoutOptions, layout};
-//! use otf_typeset_style::{Base, Media, Theme, compute};
-//! use otf_typeset_tree::Tree;
+//! use otf_treeframe_layout::{Fonts, LayoutOptions, layout};
+//! use otf_treeframe_style::{Base, Media, Theme, compute};
+//! use otf_treeframe_nodes::Tree;
 //!
 //! let mut fonts = Fonts::new();
 //! fonts.add(std::fs::read("Inter.ttf")?)?;
@@ -53,8 +53,8 @@ mod inline;
 mod paginate;
 mod table;
 
-use otf_typeset_style::{ComputedStyle, Position, Styles};
-use otf_typeset_tree::{CancelToken, Error, ImageSource, Tree};
+use otf_treeframe_nodes::{CancelToken, Error, ImageSource, Tree};
+use otf_treeframe_style::{ComputedStyle, Position, Styles};
 
 use crate::block::{Ctx, Pending, Sizing, place};
 use crate::boxtree::{BoxKind, BoxNode, Builder, InlineItem};
@@ -83,7 +83,7 @@ pub struct LayoutOptions<'a> {
     pub image_size: ImageSizer<'a>,
     /// Space around the page area, in CSS px: the page is the area and its
     /// margins. The root element is laid out in the area; `fixed` boxes are
-    /// placed on the whole page, margins included (docs/PLAN.md D6).
+    /// placed on the whole page, margins included (docs/SPEC.md §5).
     /// Default none.
     pub margins: Sides,
     /// Stops the layout between boxes and pages.
@@ -160,14 +160,14 @@ impl PageNumbers {
     }
 }
 
-/// Lays out `tree`, styled by `styles` (from [`otf_typeset_style::compute`]
+/// Lays out `tree`, styled by `styles` (from [`otf_treeframe_style::compute`]
 /// on the same tree), on one page. Content taller than the page area runs
 /// on past its bottom; [`layout_pages`] breaks it into pages instead.
 /// `<PageNumber/>` and `<PageCount/>` both read 1.
 ///
 /// # Errors
 ///
-/// `ERR_TYPESET_UNSUPPORTED` for layout Typeset does not do yet,
+/// `ERR_TYPESET_UNSUPPORTED` for layout TreeFrame does not do yet,
 /// `ERR_TYPESET_INVALID` for a page area that is not finite and positive,
 /// margins that are not finite and non-negative, an image the sizer
 /// refuses, or text with no fonts; each with the node's path where there

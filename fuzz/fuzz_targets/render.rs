@@ -5,21 +5,21 @@
 #![no_main]
 
 use libfuzzer_sys::{fuzz_mutator, fuzz_target};
-use otf_typeset::{
+use otf_treeframe::{
     Base, CancelToken, ColorScheme, ErrorCode, ImageFormat, ImageOptions, Limits, PageOptions,
     PdfOptions, PdfProfile, Resources, Sides, SvgOptions, Tree, render_image, render_pdf,
     render_scenes, render_svg, validate,
 };
-use otf_typeset_fuzz::{Share, Stage, mutate};
-use otf_typeset_layout::{LayoutOptions, layout_pages, node_paths};
-use otf_typeset_paint::element_at;
-use otf_typeset_style::{Media, compute};
+use otf_treeframe_fuzz::{Share, Stage, mutate};
+use otf_treeframe_layout::{LayoutOptions, layout_pages, node_paths};
+use otf_treeframe_paint::element_at;
+use otf_treeframe_style::{Media, compute};
 
 static SHARE: Share = Share::new();
 
 /// A 2 × 2 PNG, for `img` and `mask-image`.
 const IMAGE: &[u8] = include_bytes!("../image.png");
-const FONT: &[u8] = include_bytes!("../../crates/otf-typeset/tests/fonts/Cantarell-VF.otf");
+const FONT: &[u8] = include_bytes!("../../crates/otf-treeframe/tests/fonts/Cantarell-VF.otf");
 
 thread_local! {
     static RESOURCES: Resources = {
@@ -127,7 +127,7 @@ fuzz_target!(|data: &[u8]| {
             Err(e) => match found.first() {
                 Some(first) => assert_eq!(e.to_string(), first.to_string()),
                 // Past every check, only what needs the layout fails.
-                None => assert_eq!(e.limit(), Some(otf_typeset::Limit::Pages), "{e}"),
+                None => assert_eq!(e.limit(), Some(otf_treeframe::Limit::Pages), "{e}"),
             },
             Ok(_) => {
                 assert!(found.is_empty(), "rendered, but {}", found[0]);

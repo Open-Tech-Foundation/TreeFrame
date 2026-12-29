@@ -1,4 +1,4 @@
-//! The CSS properties Typeset computes: their types, initial values,
+//! The CSS properties TreeFrame computes: their types, initial values,
 //! inheritance and parsers, and the shorthands that expand to them.
 //!
 //! Initial values are CSS's. A border starts `medium none`: `medium` (3 px)
@@ -18,7 +18,7 @@ macro_rules! properties {
             parse: $parse:expr $(,)?
         }
     ),* $(,)?) => {
-        /// A CSS longhand property Typeset computes.
+        /// A CSS longhand property TreeFrame computes.
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
         #[non_exhaustive]
         pub enum Property {
@@ -412,7 +412,7 @@ fn parse_named(name: &str, text: &str) -> Result<Declaration, String> {
 }
 
 /// Parses a declaration as CSS writes it: a longhand, or one of the
-/// shorthands Typeset expands (`padding`, `margin`, `inset`, `gap`,
+/// shorthands TreeFrame expands (`padding`, `margin`, `inset`, `gap`,
 /// `border`, `border-top` and the other sides, `border-width`, `border-style`, `border-color`,
 /// `border-radius`, `flex`, `list-style`, `text-decoration`, `background`). An unknown
 /// property is an `Err` starting with `property`.

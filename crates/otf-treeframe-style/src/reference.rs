@@ -1,9 +1,9 @@
 //! What the style crate supports, as data: the classes by group, the
 //! variants, the `style` properties and the gaps. Built by asking the class
-//! parser itself, so it says what Typeset does, not what a list claims.
-//! `otf-typeset` turns it into `docs/SUPPORTED.md` and `docs/supported.json`.
+//! parser itself, so it says what TreeFrame does, not what a list claims.
+//! `otf-treeframe` turns it into `docs/SUPPORTED.md` and `docs/supported.json`.
 
-use otf_typeset_tree::gaps::Gap;
+use otf_treeframe_nodes::gaps::Gap;
 
 use crate::properties::Property;
 #[cfg(feature = "tailwind")]
@@ -14,24 +14,24 @@ use crate::{Theme, utilities};
 pub const TAILWIND_VERSION: &str = crate::generated::TAILWIND_VERSION;
 
 #[cfg(feature = "tailwind")]
-/// The variants Typeset has, as written before the `:`.
+/// The variants TreeFrame has, as written before the `:`.
 pub fn variants() -> &'static [&'static str] {
     &utilities::VARIANTS
 }
 
 #[cfg(feature = "tailwind")]
 /// Checks one class, variants included, as an element's `className`
-/// would: `Ok` if Typeset applies it, else the error rendering gives, with
+/// would: `Ok` if TreeFrame applies it, else the error rendering gives, with
 /// its hint.
 ///
 /// ```
-/// use otf_typeset_style::{Theme, reference::check_class};
+/// use otf_treeframe_style::{Theme, reference::check_class};
 ///
 /// assert!(check_class("md:p-4", &Theme::new()).is_ok());
 /// let e = check_class("blur-md", &Theme::new()).unwrap_err();
 /// assert!(e.hint().is_some_and(|h| h.contains("colour")));
 /// ```
-pub fn check_class(class: &str, theme: &Theme) -> Result<(), otf_typeset_tree::Error> {
+pub fn check_class(class: &str, theme: &Theme) -> Result<(), otf_treeframe_nodes::Error> {
     let utility = utilities::parse(class, theme)?;
     for variant in &utility.variants {
         if let utilities::Variant::Breakpoint(b) = variant {
@@ -42,7 +42,7 @@ pub fn check_class(class: &str, theme: &Theme) -> Result<(), otf_typeset_tree::E
     Ok(())
 }
 
-/// The classes, variants and properties Typeset refuses, with hints.
+/// The classes, variants and properties TreeFrame refuses, with hints.
 pub fn gaps() -> &'static [Gap] {
     crate::gaps::GAPS
 }
@@ -355,7 +355,7 @@ fn parses(class: &str, theme: &Theme) -> bool {
 }
 
 #[cfg(feature = "tailwind")]
-/// The classes Typeset supports, by group, as `theme` resolves them.
+/// The classes TreeFrame supports, by group, as `theme` resolves them.
 pub fn groups(theme: &Theme) -> Vec<Group> {
     let mut groups: Vec<Group> = GROUPS
         .iter()
@@ -486,7 +486,7 @@ fn natural(a: &str, b: &str) -> std::cmp::Ordering {
     key(a).cmp(&key(b))
 }
 
-/// A `style` property Typeset reads.
+/// A `style` property TreeFrame reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct StyleProperty {
@@ -495,7 +495,7 @@ pub struct StyleProperty {
     pub css: &'static str,
     /// Whether children inherit it.
     pub inherited: bool,
-    /// Whether it is a shorthand Typeset expands into longhands.
+    /// Whether it is a shorthand TreeFrame expands into longhands.
     pub shorthand: bool,
 }
 
@@ -520,7 +520,7 @@ pub const SHORTHANDS: &[&str] = &[
     "background",
 ];
 
-/// Every `style` property Typeset reads: the longhands, then the
+/// Every `style` property TreeFrame reads: the longhands, then the
 /// shorthands, each sorted.
 pub fn style_properties() -> Vec<StyleProperty> {
     let mut longhands: Vec<StyleProperty> = Property::ALL

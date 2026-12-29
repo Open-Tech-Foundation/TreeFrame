@@ -1,15 +1,15 @@
 //! Painting for callers that bring their own renderer: what a scene's
 //! handles name, and the structure content is tagged with. What scenes look
-//! like is otf-typeset's goldens.
+//! like is otf-treeframe's goldens.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use otf_typeset_layout::{Content, Fonts, Fragment, LayoutOptions, Pages, layout_pages};
-use otf_typeset_paint::structure::{Attributes, Structure, id};
-use otf_typeset_paint::{ImageSizes, Registry, Tags, paint, paint_tagged};
-use otf_typeset_style::{Base, Media, Styles, Theme, compute};
-use otf_typeset_tree::{CancelToken, ErrorCode, HeaderScope, ImageSource, Tree};
+use otf_treeframe_layout::{Content, Fonts, Fragment, LayoutOptions, Pages, layout_pages};
+use otf_treeframe_nodes::{CancelToken, ErrorCode, HeaderScope, ImageSource, Tree};
+use otf_treeframe_paint::structure::{Attributes, Structure, id};
+use otf_treeframe_paint::{ImageSizes, Registry, Tags, paint, paint_tagged};
+use otf_treeframe_style::{Base, Media, Styles, Theme, compute};
 
-const FONT: &[u8] = include_bytes!("../../otf-typeset/tests/fonts/Cantarell-VF.otf");
+const FONT: &[u8] = include_bytes!("../../otf-treeframe/tests/fonts/Cantarell-VF.otf");
 
 fn read(json: &str) -> (Tree, Styles) {
     let tree = Tree::from_json(json.as_bytes()).unwrap();

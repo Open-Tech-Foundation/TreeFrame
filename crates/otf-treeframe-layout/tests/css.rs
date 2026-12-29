@@ -3,13 +3,13 @@
 //! the `tailwind` feature. Positions are Chrome's for the same HTML.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use otf_typeset_layout::{
+use otf_treeframe_layout::{
     Content, Fonts, Fragment, LayoutOptions, Page, Rect, Sides, layout, layout_pages,
 };
-use otf_typeset_style::{Base, Media, Styles, Theme, compute};
-use otf_typeset_tree::{Error, Tree};
+use otf_treeframe_nodes::{Error, Tree};
+use otf_treeframe_style::{Base, Media, Styles, Theme, compute};
 
-const FONT: &[u8] = include_bytes!("../../otf-typeset/tests/fonts/Cantarell-VF.otf");
+const FONT: &[u8] = include_bytes!("../../otf-treeframe/tests/fonts/Cantarell-VF.otf");
 
 fn try_layout<T>(
     json: &str,
@@ -202,9 +202,9 @@ fn only_numbers_need_fonts() {
     assert!(e.message().contains("font"), "{e}");
 }
 
-const HEBREW: &[u8] = include_bytes!("../../otf-typeset/tests/fonts/NotoSansHebrew-Regular.ttf");
+const HEBREW: &[u8] = include_bytes!("../../otf-treeframe/tests/fonts/NotoSansHebrew-Regular.ttf");
 
-fn text_of(f: &Fragment) -> Option<&otf_typeset_layout::Text> {
+fn text_of(f: &Fragment) -> Option<&otf_treeframe_layout::Text> {
     match &f.content {
         Content::Text(t) => Some(t),
         _ => f.children.iter().find_map(text_of),

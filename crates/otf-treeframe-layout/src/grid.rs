@@ -1,4 +1,4 @@
-//! Grid layout, the simple kind (docs/PLAN.md §5): explicit tracks of
+//! Grid layout, the simple kind (docs/SPEC.md §5): explicit tracks of
 //! lengths, `fr`, `auto`, `min-content`, `max-content` and `minmax()`;
 //! implicit `auto` tracks; gaps; column and row spans; items placed in
 //! order (row flow, sparse). No named lines or areas, no explicit
@@ -10,11 +10,11 @@
 //! `auto` tracks stretch into it, or `justify-content` and `align-content`
 //! place the tracks in it.
 
-use otf_typeset_style::{
+use otf_treeframe_nodes::Error;
+use otf_treeframe_style::{
     Breadth, ComputedStyle, ContentAlign, Direction, GridSpan, ItemAlign, Length, Size, Track,
     Tracks,
 };
-use otf_typeset_tree::Error;
 
 use crate::block::{Ctx, Sizing, len, place};
 use crate::boxtree::BoxNode;

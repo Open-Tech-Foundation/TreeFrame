@@ -6,7 +6,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use otf_pixels::{EncodeOptions, Format, Image, ImageDescriptor, PixelFormat};
-use otf_typeset::{Base, ErrorCode, Resources, SvgOptions, Tree, render_scenes, render_svg};
+use otf_treeframe::{Base, ErrorCode, Resources, SvgOptions, Tree, render_scenes, render_svg};
 
 const FONT: &[u8] = include_bytes!("fonts/Cantarell-VF.otf");
 
@@ -120,7 +120,7 @@ fn other_images_go_in_as_png() {
     let scenes = render_scenes(
         &Tree::from_json(IMG.as_bytes()).unwrap(),
         &r,
-        &otf_typeset::PageOptions::new((100.0, 50.0)).base(Base::Tailwind),
+        &otf_treeframe::PageOptions::new((100.0, 50.0)).base(Base::Tailwind),
     )
     .unwrap();
     // Turned a quarter: 4 × 6, and no file to pass through.

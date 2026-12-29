@@ -6,9 +6,9 @@
 //! random tables.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use otf_typeset::{Base, Theme, Tree};
-use otf_typeset_layout::{Fonts, Fragment, LayoutOptions, layout};
-use otf_typeset_style::{Media, compute};
+use otf_treeframe::{Base, Theme, Tree};
+use otf_treeframe_layout::{Fonts, Fragment, LayoutOptions, layout};
+use otf_treeframe_style::{Media, compute};
 
 const TABLES: &str = include_str!("fixtures/chrome-tables.json");
 

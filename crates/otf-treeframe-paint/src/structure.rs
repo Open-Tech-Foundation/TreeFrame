@@ -10,8 +10,8 @@
 use std::collections::HashMap;
 
 use otf_2d_engine_scene::{ContentTag, EncodeError, SceneBuilder};
-use otf_typeset_style::{ComputedStyle, Display, ListStyleType, Position};
-use otf_typeset_tree::{HeaderScope, Node, Tag, Text, Tree};
+use otf_treeframe_nodes::{HeaderScope, Node, Tag, Text, Tree};
+use otf_treeframe_style::{ComputedStyle, Display, ListStyleType, Position};
 
 /// How deep elements nest at most: otf-pdf takes 200, its root included.
 /// Deeper ones are left out, and what they hold is their parent's.
@@ -533,7 +533,7 @@ impl<'t> Walk<'_, 't> {
         &mut self,
         i: usize,
         item: &Item<'t>,
-        e: &otf_typeset_tree::Element,
+        e: &otf_treeframe_nodes::Element,
         parent: Option<usize>,
     ) {
         let display = self.style(i).map_or(Display::Block, |s| s.display);
@@ -585,7 +585,7 @@ impl<'t> Walk<'_, 't> {
 
     /// A cell's spans, cut to its row group as layout cuts them, and a
     /// header's scope.
-    fn cell(&self, i: usize, e: &otf_typeset_tree::Element) -> Attributes {
+    fn cell(&self, i: usize, e: &otf_treeframe_nodes::Element) -> Attributes {
         let mut out = Attributes::default();
         if let Some(cols) = e.col_span.filter(|n| *n > 1) {
             out.col_span = Some(cols);

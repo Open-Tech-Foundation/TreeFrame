@@ -1,10 +1,10 @@
 [package]
-name = "otf-typeset-paint"
-description = "Typeset painting: a laid-out page into a 2D-Engine scene, in CSS's painting order, and the element at a point."
+name = "otf-treeframe-paint"
+description = "TreeFrame painting: a laid-out page into a 2D-Engine scene, in CSS's painting order, and the element at a point."
 readme = "README.md"
 # Only what a dependent builds against: no tests, goldens, fixtures or fonts.
 include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/LICENSE", "/NOTICE"]
-keywords = ["typesetting", "layout", "2d", "scene", "graphics"]
+keywords = ["layout", "2d", "scene", "graphics"]
 categories = ["graphics", "rendering"]
 version.workspace = true
 edition.workspace = true
@@ -16,9 +16,9 @@ authors.workspace = true
 # A scene and nothing after it: no PDF or SVG writer, no renderer, no image
 # decoder. `tsr paint:deps` holds the crate to that.
 [dependencies]
-otf-typeset-tree.workspace = true
-otf-typeset-style.workspace = true
-otf-typeset-layout.workspace = true
+otf-treeframe-nodes.workspace = true
+otf-treeframe-style.workspace = true
+otf-treeframe-layout.workspace = true
 otf-fonts.workspace = true
 otf-2d-engine-draw.workspace = true
 otf-2d-engine-geom.workspace = true
@@ -27,7 +27,7 @@ otf-2d-engine-scene.workspace = true
 
 [dev-dependencies]
 # The example sets text without a font file.
-otf-typeset-layout = { workspace = true, features = ["bundled-fonts"] }
+otf-treeframe-layout = { workspace = true, features = ["bundled-fonts"] }
 
 [lints]
 workspace = true

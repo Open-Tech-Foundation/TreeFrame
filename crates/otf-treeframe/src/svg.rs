@@ -5,7 +5,7 @@ use std::borrow::Cow;
 
 use otf_2d_engine_geom::Size;
 use otf_2d_engine_svg::{EncodedImage, SvgError, render_svg as write_svg};
-use otf_typeset_tree::{Error, Tree};
+use otf_treeframe_nodes::{Error, Tree};
 
 use crate::{DecodedImage, PageOptions, Resources, render_page};
 

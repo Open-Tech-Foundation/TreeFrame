@@ -2,13 +2,13 @@
 //! limit, and the paths errors carry.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use otf_typeset_tree::{
+use otf_treeframe_nodes::{
     Dir, Element, ErrorCode, HeaderScope, Href, Image, ImageSource, Limit, Limits, LineCap,
     LineJoin, MAX_DEPTH_CEILING, Node, Paint, Shape, ShapeKind, StyleValue, Tag, Text, Tree,
     Vector, ViewBox, is_language_tag,
 };
 
-fn read(json: &str) -> Result<Tree, otf_typeset_tree::Error> {
+fn read(json: &str) -> Result<Tree, otf_treeframe_nodes::Error> {
     Tree::from_json(json.as_bytes())
 }
 

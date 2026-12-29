@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use otf_typeset::{
+use otf_treeframe::{
     Base, ColorScheme, Diagnostic, ImageOptions, Limits, PageOptions, PageSize, PdfOptions, Sides,
     SvgOptions, Tree, render_image, render_pdf, render_scenes, render_svg, validate, validate_json,
 };
@@ -311,7 +311,7 @@ fn agree_on(inputs: &[std::path::PathBuf], limits: &Limits) -> (usize, usize) {
                     if let Err(e) = render_scenes(&t, &r, &pages) {
                         assert_eq!(
                             e.limit(),
-                            Some(otf_typeset::Limit::Pages),
+                            Some(otf_treeframe::Limit::Pages),
                             "{}: validate passed, but {e}",
                             input.display()
                         );
@@ -459,7 +459,7 @@ fn layout_checks_are_validated() {
 /// one per paragraph.
 #[test]
 fn no_fonts_is_validated_once() {
-    let mut r = otf_typeset::Resources::new();
+    let mut r = otf_treeframe::Resources::new();
     r.fonts.set_bundled(false);
     let page = PageOptions::new((400.0, 300.0)).base(Base::Tailwind);
     let t = tree(
@@ -493,7 +493,7 @@ fn only_layout_results_are_render_only() {
         .max_pages(2);
     assert_eq!(validate(&tree(tall), &r, &options), []);
     let e = render_pdf(&tree(tall), &r, &options).unwrap_err();
-    assert_eq!(e.limit(), Some(otf_typeset::Limit::Pages));
+    assert_eq!(e.limit(), Some(otf_treeframe::Limit::Pages));
     let hidden = r##"{"type": "div", "children": [{"type": "a", "href": "#x", "children": [{"type": "#text", "text": "go"}]},
         {"type": "div", "id": "x", "className": "hidden"}]}"##;
     assert_eq!(

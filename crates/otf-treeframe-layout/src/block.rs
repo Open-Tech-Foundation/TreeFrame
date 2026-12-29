@@ -7,11 +7,11 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use otf_typeset_style::{
+use otf_treeframe_nodes::{CancelToken, Error, NodePath};
+use otf_treeframe_style::{
     BoxSizing, ComputedStyle, Direction, Display, Length, LengthAuto, LineHeight, ObjectFit,
     Overflow, Position, Size,
 };
-use otf_typeset_tree::{CancelToken, Error, NodePath};
 
 use crate::boxtree::{BoxKind, BoxNode, Marker};
 use crate::fonts::FontCache;
@@ -193,7 +193,7 @@ pub(crate) fn padding(style: &ComputedStyle, base: f32) -> Sides {
 }
 
 pub(crate) fn border(style: &ComputedStyle) -> Sides {
-    use otf_typeset_style::BorderStyle;
+    use otf_treeframe_style::BorderStyle;
     let width = |w: Length, s: BorderStyle| {
         if s == BorderStyle::None {
             0.0

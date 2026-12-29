@@ -1,8 +1,8 @@
-# What Typeset supports
+# What TreeFrame supports
 
 <!-- Generated from the engine's own tables by `tsr reference`. Do not edit: a test fails when this file is out of date. -->
 
-The reference for writing Typeset templates, by hand or as an AI agent. Anything not listed here is refused with `ERR_TYPESET_UNSUPPORTED`, never dropped, and the error names the node and, where there is one, a supported alternative. `validate` (Rust) lists every problem in a tree at once, as JSON-ready diagnostics.
+The reference for writing TreeFrame templates, by hand or as an AI agent. Anything not listed here is refused with `ERR_TYPESET_UNSUPPORTED`, never dropped, and the error names the node and, where there is one, a supported alternative. `validate` (Rust) lists every problem in a tree at once, as JSON-ready diagnostics.
 
 The same data is in [`supported.json`](supported.json), and the input tree's shape in [`tree.schema.json`](tree.schema.json) (JSON Schema 2020-12).
 
@@ -584,6 +584,6 @@ Each refusal carries the hint below. `*` stands for any text.
 | `align-top`, `align-bottom` | Not supported yet on inline boxes: use `align-middle`, or `flex items-start` / `items-end` on the parent. |
 | `align-text-top`, `align-text-bottom` | On text, use `align-super`, `align-sub` or a length such as `align-[4px]`; on images and inline blocks they work. |
 | `nested align-middle` | Put `align-middle` on the outermost inline box only. |
-| `misplaced table content` | Put cells in rows (`tr`/`table-row`) and rows in the table or a row group: Typeset makes no anonymous table boxes, except a `tbody` for rows directly in a `table`. |
+| `misplaced table content` | Put cells in rows (`tr`/`table-row`) and rows in the table or a row group: TreeFrame makes no anonymous table boxes, except a `tbody` for rows directly in a `table`. |
 | `a table too large` | Split it into several tables, or give fewer `colSpan`s. |
 | `dashed or dotted collapsed borders` | Use `border-separate`, or solid or double borders, in a collapsing table. |

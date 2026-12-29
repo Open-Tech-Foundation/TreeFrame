@@ -1,12 +1,12 @@
-# otf-typeset-style
+# otf-treeframe-style
 
-Typeset styling: base styles, CSS `style` objects and computed styles, with Tailwind v4's classes and theme as an optional layer.
+TreeFrame styling: base styles, CSS `style` objects and computed styles, with Tailwind v4's classes and theme as an optional layer.
 
 ```rust
-use otf_typeset_style::{Base, Length, Media, Theme, compute};
-use otf_typeset_tree::Tree;
+use otf_treeframe_style::{Base, Length, Media, Theme, compute};
+use otf_treeframe_nodes::Tree;
 
-fn main() -> Result<(), otf_typeset_tree::Error> {
+fn main() -> Result<(), otf_treeframe_nodes::Error> {
     let tree = Tree::from_json(br#"{"type": "h1", "style": {"padding": 32}}"#)?;
     let styles = compute(&tree, &Theme::new(), Base::Browser, Media::new(794.0, 1123.0))?;
     let h1 = styles.get(0).unwrap();
@@ -22,4 +22,4 @@ adds Tailwind's preflight. The `tailwind` feature (on by default) adds
 Tailwind generates, and its default theme. Anything unsupported is an error,
 never dropped.
 
-Part of [Typeset](https://github.com/Open-Tech-Foundation/Typeset), an [Open Tech Foundation](https://opentechf.org/) project. Licensed under Apache-2.0.
+Part of [TreeFrame](https://github.com/Open-Tech-Foundation/TreeFrame), an [Open Tech Foundation](https://opentechf.org/) project. Licensed under Apache-2.0.

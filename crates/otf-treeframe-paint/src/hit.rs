@@ -2,9 +2,9 @@
 //! painting does, and the last element there is the one on top.
 
 use otf_2d_engine_geom::{Affine, Point};
-use otf_typeset_layout::{Fragment, InlineBox, TableBorder, Text};
-use otf_typeset_style::{BlendMode, ComputedStyle, Display};
-use otf_typeset_tree::{Error, NodePath};
+use otf_treeframe_layout::{Fragment, InlineBox, TableBorder, Text};
+use otf_treeframe_nodes::{Error, NodePath};
+use otf_treeframe_style::{BlendMode, ComputedStyle, Display};
 
 use crate::walk::{Looks, Place, RoundRect, Visitor, Walk, piece_shape};
 
@@ -13,7 +13,7 @@ use crate::walk::{Looks, Place, RoundRect, Visitor, Walk, piece_shape};
 #[non_exhaustive]
 pub struct Hit<'t> {
     /// The element's index in document order, as in
-    /// [`Fragment::node`](otf_typeset_layout::Fragment::node).
+    /// [`Fragment::node`](otf_treeframe_layout::Fragment::node).
     pub node: usize,
     /// Its path in the tree.
     pub path: &'t NodePath,
@@ -23,7 +23,7 @@ pub struct Hit<'t> {
 /// page's top left; `None` where there is only the page, or outside it.
 ///
 /// `styles` and `root` are as for [`paint`](crate::paint), and `paths` is
-/// [`node_paths`](otf_typeset_layout::node_paths) of the tree, which one
+/// [`node_paths`](otf_treeframe_layout::node_paths) of the tree, which one
 /// call gives for any number of points.
 ///
 /// The answer is the one `document.elementFromPoint` gives in browsers:
@@ -43,10 +43,10 @@ pub struct Hit<'t> {
 /// not, so a point between two boxes is in one of them.
 ///
 /// ```
-/// use otf_typeset_layout::{Fonts, LayoutOptions, layout, node_paths};
-/// use otf_typeset_paint::element_at;
-/// use otf_typeset_style::{Base, Media, Theme, compute};
-/// use otf_typeset_tree::Tree;
+/// use otf_treeframe_layout::{Fonts, LayoutOptions, layout, node_paths};
+/// use otf_treeframe_paint::element_at;
+/// use otf_treeframe_style::{Base, Media, Theme, compute};
+/// use otf_treeframe_nodes::Tree;
 ///
 /// let tree = Tree::from_json(br#"{"type": "nav", "style": {"display": "flex", "padding": 10},
 ///     "children": [{"type": "div", "id": "back", "style": {"width": 20, "height": 20}}]}"#)?;
@@ -58,7 +58,7 @@ pub struct Hit<'t> {
 /// assert_eq!(at(15.0, 15.0).as_deref(), Some("nav > div#back"));
 /// assert_eq!(at(5.0, 15.0).as_deref(), Some("nav"));
 /// assert_eq!(at(5.0, 50.0), None, "below the nav");
-/// # Ok::<(), otf_typeset_tree::Error>(())
+/// # Ok::<(), otf_treeframe_nodes::Error>(())
 /// ```
 pub fn element_at<'t>(
     styles: &[ComputedStyle],

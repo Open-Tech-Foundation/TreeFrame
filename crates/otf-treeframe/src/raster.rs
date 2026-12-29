@@ -4,7 +4,7 @@
 use otf_2d_engine_cpu::{CpuRenderer, ImageView, PixelFormat, Pixmap, RenderParams};
 use otf_2d_engine_geom::Affine;
 use otf_pixels::{EncodeOptions, Format};
-use otf_typeset_tree::{Error, Tree};
+use otf_treeframe_nodes::{Error, Tree};
 
 use crate::{Color, PageOptions, Resources, render_page};
 

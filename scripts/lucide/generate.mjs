@@ -1,5 +1,5 @@
-// Dev-only: writes crates/otf-typeset/tests/fixtures/lucide.json, every
-// icon of the pinned lucide-static release as a Typeset `svg` node, the way
+// Dev-only: writes crates/otf-treeframe/tests/fixtures/lucide.json, every
+// icon of the pinned lucide-static release as a TreeFrame `svg` node, the way
 // Lucide's own React components render them (24 × 24, viewBox 0 0 24 24,
 // no fill, a 2-unit currentColor stroke with round caps and joins).
 // Lucide is ISC-licensed; its licence goes alongside the fixture.
@@ -14,7 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const pkg = dirname(require.resolve('lucide-static/package.json'));
 const version = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8')).version;
 const nodes = JSON.parse(readFileSync(join(pkg, 'icon-nodes.json'), 'utf8'));
-const out = join(here, '../../crates/otf-typeset/tests/fixtures');
+const out = join(here, '../../crates/otf-treeframe/tests/fixtures');
 
 const NUMBERS = new Set(['x', 'y', 'width', 'height', 'rx', 'ry', 'cx', 'cy', 'r', 'x1', 'y1', 'x2', 'y2']);
 

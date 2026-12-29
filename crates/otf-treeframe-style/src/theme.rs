@@ -1,8 +1,8 @@
-//! The theme: Tailwind's design tokens as CSS variables (docs/PLAN.md D3).
+//! The theme: Tailwind's design tokens as CSS variables (docs/SPEC.md §4).
 
 use std::collections::BTreeMap;
 
-use otf_typeset_tree::Error;
+use otf_treeframe_nodes::Error;
 
 #[cfg(feature = "tailwind")]
 use crate::generated::DEFAULT_THEME;
@@ -20,13 +20,13 @@ use crate::generated::DEFAULT_THEME;
 /// (no `var()` or `calc()`), checked when a class uses them.
 ///
 /// ```
-/// use otf_typeset_style::Theme;
+/// use otf_treeframe_style::Theme;
 ///
 /// let mut theme = Theme::new();
 /// theme.set("--color-brand", "#0f766e")?;
 /// theme.set("--spacing", "0.2rem")?;
 /// assert_eq!(theme.get("--color-brand"), Some("#0f766e"));
-/// # Ok::<(), otf_typeset_tree::Error>(())
+/// # Ok::<(), otf_treeframe_nodes::Error>(())
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Theme {
@@ -168,7 +168,7 @@ mod tests {
         }
         assert!(theme.set("--color-x", " ").is_err());
         let error = theme.set("--spacing", "calc(1px * 2)").unwrap_err();
-        assert_eq!(error.code(), otf_typeset_tree::ErrorCode::Unsupported);
+        assert_eq!(error.code(), otf_treeframe_nodes::ErrorCode::Unsupported);
         assert!(theme.set("--color-x", "var(--color-y)").is_err());
     }
 }

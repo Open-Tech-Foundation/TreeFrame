@@ -2,11 +2,11 @@
 //! or without the `tailwind` feature.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use otf_typeset_style::{
+use otf_treeframe_nodes::{Error, ErrorCode, Tree};
+use otf_treeframe_style::{
     Base, BorderStyle, BoxSizing, ComputedStyle, Display, FontStyle, FontWeight, Length,
     LengthAuto, ListStyleType, Media, Styles, TextAlign, Theme, compute,
 };
-use otf_typeset_tree::{Error, ErrorCode, Tree};
 
 fn compute_with(json: &str, base: Base) -> Result<Styles, Error> {
     let tree = Tree::from_json(json.as_bytes())?;

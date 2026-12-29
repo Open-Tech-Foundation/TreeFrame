@@ -8,14 +8,14 @@ use std::sync::{Arc, OnceLock};
 use otf_fonts::{
     Collection, FaceId, Family, Font, Generic, Query, Shaper, Style as FontStyle, Variations,
 };
-use otf_typeset_style::{ComputedStyle, FontWeight};
-use otf_typeset_tree::Error;
+use otf_treeframe_nodes::Error;
+use otf_treeframe_style::{ComputedStyle, FontWeight};
 
 /// The fonts text is set in: font files the caller adds, matched as CSS
 /// matches `font-family`, `font-weight` and `font-style`, with fallback to
 /// any added face that covers a character none of the listed families do.
 ///
-/// Typeset never reads fonts from the system: every face comes from
+/// TreeFrame never reads fonts from the system: every face comes from
 /// [`Fonts::add`], or, with the `bundled-fonts` feature, from the fonts
 /// compiled in: Noto Sans and its symbol subsets (SIL Open Font License
 /// 1.1). Those are fallbacks only, after every added font, so an added
@@ -24,7 +24,7 @@ use otf_typeset_tree::Error;
 /// pick them over an added font. [`Fonts::set_bundled`] turns them off.
 ///
 /// ```no_run
-/// use otf_typeset_layout::Fonts;
+/// use otf_treeframe_layout::Fonts;
 ///
 /// let mut fonts = Fonts::new();
 /// fonts.add(std::fs::read("Inter.ttf")?)?;
@@ -353,6 +353,6 @@ fn style_key(style: &ComputedStyle) -> StyleKey {
             FontWeight::Weight(w) => w,
             _ => 400,
         },
-        italic: !matches!(style.font_style, otf_typeset_style::FontStyle::Normal),
+        italic: !matches!(style.font_style, otf_treeframe_style::FontStyle::Normal),
     }
 }

@@ -1,4 +1,4 @@
-//! The one error type every Typeset crate returns.
+//! The one error type every TreeFrame crate returns.
 
 use std::fmt;
 
@@ -10,7 +10,7 @@ use crate::path::NodePath;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum ErrorCode {
-    /// Well-formed input asking for something Typeset does not do: an unknown
+    /// Well-formed input asking for something TreeFrame does not do: an unknown
     /// tag, property or class, or a link scheme other than `https://`.
     /// Nothing unsupported is ever dropped silently.
     Unsupported,

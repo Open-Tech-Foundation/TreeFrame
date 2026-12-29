@@ -28,7 +28,7 @@ const STEP = 4;
 const chrome = process.env.CHROME;
 const run = promisify(execFile);
 
-const font = await readFile(resolve(here, '../../crates/otf-typeset/tests/fonts/Cantarell-VF.otf'));
+const font = await readFile(resolve(here, '../../crates/otf-treeframe/tests/fonts/Cantarell-VF.otf'));
 const VOID = new Set(['img', 'br', 'hr', 'col']);
 // CSS properties whose bare numbers are not lengths.
 const UNITLESS = new Set([
@@ -47,7 +47,7 @@ const kebab = (s) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 const urls = (css, images) =>
   Object.entries(images).reduce((t, [key, data]) => t.replaceAll(`url(${key})`, `url(${data})`), css);
 
-// `count` numbers the elements as Typeset does; an svg's shapes have none.
+// `count` numbers the elements as TreeFrame does; an svg's shapes have none.
 function html(node, images, classes, count, svg = false) {
   if (node.type === '#text') return escape(node.text);
   const index = svg ? undefined : count.n++;
@@ -99,7 +99,7 @@ html { font-family: Cantarell; }
 const probe = ({ width, height }) => `<script>
 addEventListener('load', async () => {
   await document.fonts.ready;
-  // Typeset's root keeps its children's margins, as an <html> does.
+  // TreeFrame's root keeps its children's margins, as an <html> does.
   const root = document.body.firstElementChild;
   if (getComputedStyle(root).display === 'block') root.style.display = 'flow-root';
   const found = [];

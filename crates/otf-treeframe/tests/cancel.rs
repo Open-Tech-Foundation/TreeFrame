@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use otf_typeset::{
+use otf_treeframe::{
     CancelToken, ErrorCode, ImageOptions, PageOptions, PageSize, PdfOptions, Resources, SvgOptions,
     Tree, render_image, render_pdf, render_scenes, render_svg, validate,
 };

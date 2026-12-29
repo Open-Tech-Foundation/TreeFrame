@@ -1,16 +1,16 @@
-//! Pagination (docs/PLAN.md §5): where documents break into pages, what
+//! Pagination (docs/SPEC.md §5): where documents break into pages, what
 //! repeats, and what page placeholders read.
 // Written with Tailwind classes; `style`-only trees are tested in every build.
 #![cfg(feature = "tailwind")]
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use otf_typeset_layout::{
+use otf_treeframe_layout::{
     Content, Fonts, Fragment, LayoutOptions, Pages, Rect, Sides, layout_pages,
 };
-use otf_typeset_style::{Base, Media, Theme, compute};
-use otf_typeset_tree::{Error, ErrorCode, Limit, Tree};
+use otf_treeframe_nodes::{Error, ErrorCode, Limit, Tree};
+use otf_treeframe_style::{Base, Media, Theme, compute};
 
-const FONT: &[u8] = include_bytes!("../../otf-typeset/tests/fonts/Cantarell-VF.otf");
+const FONT: &[u8] = include_bytes!("../../otf-treeframe/tests/fonts/Cantarell-VF.otf");
 
 fn fonts() -> Fonts {
     let mut fonts = Fonts::new();

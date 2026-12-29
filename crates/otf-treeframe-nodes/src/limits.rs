@@ -60,13 +60,13 @@ pub const MAX_DEPTH_CEILING: usize = 1024;
 
 /// Limits on a tree and on the JSON it is read from.
 ///
-/// Every limit has a default suited to the documents Typeset is for, and
+/// Every limit has a default suited to the documents TreeFrame is for, and
 /// going over one is an [`ErrorCode::Limit`](crate::ErrorCode::Limit) error
 /// naming it. Later stages (pages, image sizes, decoded pixels) carry their own
 /// limits in their own options.
 ///
 /// ```
-/// use otf_typeset_tree::Limits;
+/// use otf_treeframe_nodes::Limits;
 ///
 /// let limits = Limits::new().max_nodes(5_000).max_depth(64);
 /// assert_eq!(limits.max_nodes, 5_000);

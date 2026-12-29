@@ -114,7 +114,7 @@ pub fn mutate(
 /// Every class the Tailwind fixture checks. The file is megabytes: its lines
 /// are searched, as parsing it takes a sanitized build many seconds.
 fn classes() -> impl Iterator<Item = &'static str> {
-    include_str!("../../crates/otf-typeset-style/tests/fixtures/tailwind.json")
+    include_str!("../../crates/otf-treeframe-style/tests/fixtures/tailwind.json")
         .split("\"classes\":")
         .skip(1)
         .filter_map(|rest| rest.split('"').nth(1))

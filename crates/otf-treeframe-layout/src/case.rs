@@ -10,7 +10,7 @@ use std::ops::Range;
 use icu_casemap::CaseMapper;
 use icu_casemap::options::{LeadingAdjustment, TitlecaseOptions, TrailingCase};
 use icu_locale_core::{LanguageIdentifier, langid};
-use otf_typeset_style::TextTransform;
+use otf_treeframe_style::TextTransform;
 
 /// A stretch of text with one transform and language.
 pub(crate) struct Stretch<'a> {

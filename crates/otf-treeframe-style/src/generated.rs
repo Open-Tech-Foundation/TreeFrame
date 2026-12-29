@@ -5,7 +5,7 @@
 /// The Tailwind CSS release the default theme and the class order come from.
 pub(crate) const TAILWIND_VERSION: &str = "4.3.5";
 
-/// Tailwind's `@theme default` variables in the namespaces Typeset reads.
+/// Tailwind's `@theme default` variables in the namespaces TreeFrame reads.
 pub(crate) const DEFAULT_THEME: &[(&str, &str)] = &[
     ("--font-sans", "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji'"),
     ("--font-serif", "ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif"),

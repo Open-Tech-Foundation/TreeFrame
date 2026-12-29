@@ -1,11 +1,11 @@
 //! Flex layout (CSS Flexbox 1 §9): base sizes, lines, flexible lengths,
 //! stretching, and alignment on both axes.
 
-use otf_typeset_style::{
+use otf_treeframe_nodes::Error;
+use otf_treeframe_style::{
     ComputedStyle, ContentAlign, Direction, FlexDirection, FlexWrap, ItemAlign, LengthAuto,
     Overflow, SelfAlign, Size,
 };
-use otf_typeset_tree::Error;
 
 use crate::block::{Ctx, Sizing, definite_box, len, place};
 use crate::boxtree::BoxNode;

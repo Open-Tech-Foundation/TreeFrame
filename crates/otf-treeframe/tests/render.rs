@@ -5,7 +5,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use otf_pixels::{EncodeOptions, Format, Image, ImageDescriptor, PixelFormat};
-use otf_typeset::{
+use otf_treeframe::{
     Base, Color, ColorScheme, ErrorCode, ImageFormat, ImageOptions, Limit, PageOptions, Resources,
     SvgOptions, Tree, render_image, render_scenes, render_svg,
 };
@@ -158,8 +158,8 @@ fn a_bad_quality_or_level_is_an_error() {
         let e = render_image(&t, &r, &options).unwrap_err();
         assert_eq!(e.code(), ErrorCode::Invalid);
         assert!(e.to_string().contains(message), "{e}");
-        let found = otf_typeset::validate(&t, &r, &options);
-        assert_eq!(found, [otf_typeset::Diagnostic::from(&e)]);
+        let found = otf_treeframe::validate(&t, &r, &options);
+        assert_eq!(found, [otf_treeframe::Diagnostic::from(&e)]);
     }
 }
 
@@ -214,7 +214,7 @@ fn images_by_key_and_by_bytes() {
     assert_eq!(scenes[0].images.len(), 2);
     assert_eq!(scenes[0].images[0].width, 4);
     // Bytes in the tree, from Rust.
-    use otf_typeset_tree::{Image as ImageNode, ImageSource, Node};
+    use otf_treeframe_nodes::{Image as ImageNode, ImageSource, Node};
     let node = Node::Image(ImageNode::new(ImageSource::Bytes(png(
         2,
         2,

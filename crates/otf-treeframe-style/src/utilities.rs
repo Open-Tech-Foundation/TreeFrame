@@ -9,7 +9,7 @@
 
 use std::cmp::Ordering;
 
-use otf_typeset_tree::Error;
+use otf_treeframe_nodes::Error;
 
 use crate::generated::{PROPERTY_ORDER, VARIANT_ORDER};
 use crate::properties::Declaration as D;
@@ -21,7 +21,7 @@ pub(crate) use crate::effects::{
     border_style, border_width,
 };
 
-/// A variant Typeset supports.
+/// A variant TreeFrame supports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Variant {
     /// `sm:` to `2xl:`, by the breakpoint's name.
@@ -508,8 +508,8 @@ impl Class<'_> {
         Error::unsupported(format!("class \"{}\"", self.raw))
     }
 
-    /// A value Typeset cannot read. Classes are unsupported rather than
-    /// invalid: `w-[40ch]` is good CSS that Typeset does not have.
+    /// A value TreeFrame cannot read. Classes are unsupported rather than
+    /// invalid: `w-[40ch]` is good CSS that TreeFrame does not have.
     fn invalid(&self, why: String) -> Error {
         Error::unsupported(format!("class \"{}\": {why}", self.raw))
     }
@@ -605,7 +605,7 @@ impl Class<'_> {
     }
 
     /// A shadow's or ring's colour. `inherit` would be the parent's
-    /// `--tw-*-color`, not its shadow's colour, and Typeset keeps no such
+    /// `--tw-*-color`, not its shadow's colour, and TreeFrame keeps no such
     /// variables.
     fn shadow_color(
         &self,
@@ -661,7 +661,7 @@ fn child(d: D) -> (Target, Effect) {
     (Target::Children, Effect::Set(d))
 }
 
-/// The variants Typeset has.
+/// The variants TreeFrame has.
 pub(crate) const VARIANTS: [&str; 9] =
     ["sm", "md", "lg", "xl", "2xl", "print", "dark", "rtl", "ltr"];
 
@@ -705,7 +705,7 @@ fn parse_class(raw: &str, theme: &Theme) -> Result<Utility, Error> {
             "ltr" => Variant::Dir(false),
             other => {
                 return Err(Error::unsupported(format!(
-                    "variant \"{other}:\" in class \"{raw}\" (Typeset has sm: to 2xl:, print:, dark:, rtl: and ltr:)"
+                    "variant \"{other}:\" in class \"{raw}\" (TreeFrame has sm: to 2xl:, print:, dark:, rtl: and ltr:)"
                 )));
             }
         };
@@ -2708,10 +2708,10 @@ mod tests {
         // A class no gap covers has no hint.
         assert_eq!(parse("bg-brand", &theme).unwrap_err().hint(), None);
         let e = parse("w-[foo]", &theme).unwrap_err();
-        assert_eq!(e.code(), otf_typeset_tree::ErrorCode::Unsupported);
+        assert_eq!(e.code(), otf_treeframe_nodes::ErrorCode::Unsupported);
         assert!(e.message().starts_with("class \"w-[foo]\": "), "{e}");
         let e = parse("bg-brand", &theme).unwrap_err();
-        assert_eq!(e.code(), otf_typeset_tree::ErrorCode::Unsupported);
+        assert_eq!(e.code(), otf_treeframe_nodes::ErrorCode::Unsupported);
     }
 
     #[test]

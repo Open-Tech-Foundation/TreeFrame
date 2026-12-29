@@ -18,15 +18,15 @@ use otf_2d_engine_scene::{
     PaintColor, Sampling, Scene, SceneBuilder, SceneUnit, SourceText, StrokeStyle, Tiling,
 };
 use otf_fonts::{FaceId, PositionedRun};
-use otf_typeset_layout::{Content, Face, Fragment, InlineBox, Rect, Sides, TableBorder, Text};
-use otf_typeset_style::{
+use otf_treeframe_layout::{Content, Face, Fragment, InlineBox, Rect, Sides, TableBorder, Text};
+use otf_treeframe_nodes::{
+    CancelToken, Error, LineCap, LineJoin, Paint as TreePaint, Shape, ShapeKind, Vector,
+};
+use otf_treeframe_style::{
     BackgroundImage, BlendMode as CssBlend, BorderCollapse, BorderStyle, BoxDecorationBreak, Color,
     ComputedStyle, DecorationStyle, DecorationThickness, Display, GradientDirection, GradientStop,
     Interpolation, Length, LengthAuto, LinearGradient, MaskBox, MaskComposite, MaskImage, MaskMode,
     MaskSize, PositionAxis, RadialExtent, RadialGradient, RadialShape, RadialSize, svg_paint,
-};
-use otf_typeset_tree::{
-    CancelToken, Error, LineCap, LineJoin, Paint as TreePaint, Shape, ShapeKind, Vector,
 };
 
 use crate::structure::{self, Structure};
@@ -43,7 +43,7 @@ fn encode(e: EncodeError) -> Error {
 /// Pages painted with one registry share its handles, so a face or an image
 /// has the same handle on every page of a document. Share it only between
 /// scenes laid out from the same tree with the same
-/// [`Fonts`](otf_typeset_layout::Fonts): images are told apart by their
+/// [`Fonts`](otf_treeframe_layout::Fonts): images are told apart by their
 /// number in the tree, faces by their number in the fonts.
 #[derive(Debug, Default)]
 pub struct Registry {
@@ -138,7 +138,7 @@ enum Part {
 pub struct ImageSizes {
     /// Each image's size in pixels. An `img` has its element's index in
     /// document order as its key, the one
-    /// [`Content::Image`](otf_typeset_layout::Content::Image) names; an
+    /// [`Content::Image`](otf_treeframe_layout::Content::Image) names; an
     /// image only a mask uses has any other number.
     pub sizes: HashMap<usize, (f32, f32)>,
     /// The number in [`sizes`](Self::sizes) of each image a `mask-image`
@@ -150,8 +150,8 @@ pub struct ImageSizes {
 /// Paints a laid-out page into a new scene, in CSS px with the page's top
 /// left at the origin.
 ///
-/// `styles` and `root` are a [`Page`](otf_typeset_layout::Page)'s, or a
-/// [`Pages`](otf_typeset_layout::Pages)' styles and one of its pages. The
+/// `styles` and `root` are a [`Page`](otf_treeframe_layout::Page)'s, or a
+/// [`Pages`](otf_treeframe_layout::Pages)' styles and one of its pages. The
 /// scene's font and image handles are `registry`'s, which gains what the
 /// page is the first to draw. The page has no background: what shows behind
 /// it is the renderer's to say.

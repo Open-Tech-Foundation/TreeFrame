@@ -16,11 +16,11 @@
 //! paragraph's text and comes as a context without a `z-index` does.
 
 use otf_2d_engine_geom::{Affine, Path, PathBuilder, Point, Rect as GeomRect, RectRadii, Vec2};
-use otf_typeset_layout::{Content, Fragment, InlineBox, InlinePiece, Sides, TableBorder, Text};
-use otf_typeset_style::{
+use otf_treeframe_layout::{Content, Fragment, InlineBox, InlinePiece, Sides, TableBorder, Text};
+use otf_treeframe_nodes::Error;
+use otf_treeframe_style::{
     BlendMode, ComputedStyle, Display, Isolation, Length, Overflow, Radius, ZIndex,
 };
-use otf_typeset_tree::Error;
 
 /// What goes along with [`Walk::page`]: told of everything on the page, the
 /// bottom first.

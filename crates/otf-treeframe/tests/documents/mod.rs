@@ -7,7 +7,7 @@
     clippy::indexing_slicing
 )]
 
-use otf_typeset::{Base, ColorScheme, Resources};
+use otf_treeframe::{Base, ColorScheme, Resources};
 
 pub const FONT: &[u8] = include_bytes!("../fonts/Cantarell-VF.otf");
 
@@ -634,7 +634,7 @@ pub fn icon_sheet() -> String {
 /// Radial gradients: Tailwind's `bg-radial` with each kind of shape, size,
 /// centre and blending space, and a `style` object with stops past the end.
 /// Every stop is opaque: translucent fills composite in linear light here
-/// and in sRGB in browsers (docs/PLAN.md §8), which `tsr svg:check` would
+/// and in sRGB in browsers, which `tsr svg:check` would
 /// measure instead of the gradients.
 pub const RADIAL_GRADIENTS: &str = r##"{"type": "div", "className": "grid h-full w-full grid-cols-3 gap-4 bg-slate-950 p-6",
   "children": [

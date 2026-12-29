@@ -4,8 +4,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use otf_fonts::Layout;
-use otf_typeset_style::{BorderStyle, Color, ComputedStyle};
-use otf_typeset_tree::Vector;
+use otf_treeframe_nodes::Vector;
+use otf_treeframe_style::{BorderStyle, Color, ComputedStyle};
 
 use crate::fonts::Stack;
 

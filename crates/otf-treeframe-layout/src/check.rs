@@ -10,8 +10,8 @@
 
 use std::collections::HashMap;
 
-use otf_typeset_style::{ComputedStyle, Length, LineHeight, Styles, VerticalAlign, WhiteSpace};
-use otf_typeset_tree::{Error, Node, NodePath, Segment, Tree};
+use otf_treeframe_nodes::{Error, Node, NodePath, Segment, Tree};
+use otf_treeframe_style::{ComputedStyle, Length, LineHeight, Styles, VerticalAlign, WhiteSpace};
 
 use crate::block::{Ctx, border, len};
 use crate::boxtree::{BoxKind, BoxNode, Builder, InlineItem, Marker};
@@ -120,7 +120,7 @@ enum Shift {
 }
 
 fn shift_error(message: &'static str, gap: &str) -> Error {
-    Error::unsupported(message).with_hint(otf_typeset_style::gaps::layout_hint(gap))
+    Error::unsupported(message).with_hint(otf_treeframe_style::gaps::layout_hint(gap))
 }
 
 /// The shift of a box styled `own` inside a scope shifted `parent`, styled
@@ -193,7 +193,7 @@ fn painted(style: &ComputedStyle) -> bool {
         || !style.box_shadow.is_empty()
         || !matches!(
             style.background_image,
-            otf_typeset_style::BackgroundImage::None
+            otf_treeframe_style::BackgroundImage::None
         )
         || b.horizontal() + b.vertical() > 0.0
 }
@@ -254,7 +254,7 @@ pub(crate) fn walk(
                             if !own.mask_image.is_empty() {
                                 let e = Error::unsupported("a mask on an inline element")
                                     .with_subject("mask-image")
-                                    .with_hint(otf_typeset_style::gaps::layout_hint(
+                                    .with_hint(otf_treeframe_style::gaps::layout_hint(
                                         "mask-* on inline text",
                                     ));
                                 report(at(e, Some(*node)))?;
@@ -291,7 +291,7 @@ pub(crate) fn walk(
                                      opacity, blending, isolation or a filter",
                                 )
                                 .with_hint(
-                                    otf_typeset_style::gaps::layout_hint(
+                                    otf_treeframe_style::gaps::layout_hint(
                                         "absolute box in a grouped inline element",
                                     ),
                                 );

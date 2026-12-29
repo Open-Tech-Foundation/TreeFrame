@@ -7,7 +7,7 @@
 
 use otf_2d_engine_testing::golden::{GoldenCase, GoldenSuite};
 use otf_2d_engine_testing::image::Image as Golden;
-use otf_typeset::{
+use otf_treeframe::{
     Base, ImageFormat, ImageOptions, PageSize, SvgOptions, Tree, render_image, render_svg,
 };
 
