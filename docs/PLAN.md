@@ -10,7 +10,7 @@ pass. Tick a task in the same change that finishes it.
 |---|---|---|
 | [M0](#m0-foundations) | Repository and checks | — |
 | [M1](#m1-the-move) | The four crates and the front door, moved from Typeset with their history | — |
-| [M2](#m2-accessibility-tree) | The accessibility tree as an output | — |
+| [M2](#m2-accessibility-tree) | The accessibility tree as an output | Done |
 | [M3](#m3-document-and-apply) | `Document` and `apply`, same output as `compose` | — |
 | [M4](#m4-first-release) | First release, in the org's release round | — |
 | [Later](#later) | Live use: reusing work across updates, layers, damage | — |
@@ -73,10 +73,11 @@ Cargo refuses a workspace with no members.
       bounds from the walk that paints
 - [x] An adapter from it to PDF's tags, in `scripts/typeset/`: Typeset's tagged PDFs stay
       byte-identical
-- [ ] Typeset takes the adapter over (its own change, in its repository)
 - [x] Tests: headings, lists, tables with scopes and spans, figures with and
       without `alt`, links, other languages, decoration, reading order that
       differs from painting order
+
+Typeset takes the adapter over when it switches, in its own repository.
 
 **Done when:** Typeset's PDF tagging reads only the accessibility tree, and the
 tests above pass.
