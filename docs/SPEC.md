@@ -3,12 +3,9 @@
 **What** the project does. Why is in [DECISIONS.md](DECISIONS.md), and when in
 [PLAN.md](PLAN.md).
 
-Status: **draft.** The code exists in Typeset today (`otf-typeset-tree`, `-style`,
-`-layout`, `-paint`) and moves here in M1. Today's behaviour is described in
-Typeset's `docs/PLAN.md` §3–§5 and §7 and `docs/SUPPORTED.md`; those sections move
-here with the code and replace the pointers below. Where this spec and Typeset's
-current behaviour differ, the difference is a decision to record, not a silent
-change.
+Status: **draft.** §3 to §5 and §9 describe the code as it moved from Typeset's
+`docs/PLAN.md` §3 to §5 and §7. The full lists of tags, properties, classes, limits
+and refusals are in [SUPPORTED.md](SUPPORTED.md), generated from the engine's tables.
 
 ---
 
@@ -51,13 +48,48 @@ frameworks.
 
 ## 3. Input
 
-The tree: element nodes (any supported tag), text, images and inline vector
-graphics (`svg` and its shapes), with `className`, `style`, `id`, `dir`, `lang`,
-`alt`, `href` and `scope`. Built directly in Rust or read from JSON by our own
-reader, with limits.
+A tree, built directly in Rust or read from JSON by our own reader, with limits.
 
-*Moves from Typeset `docs/PLAN.md` §3 in M1.* Node kinds that only make sense on
-pages (Typeset's `PageNumber`) are an [open question](DECISIONS.md#open-questions).
+```jsonc
+{ "type": "div", "className": "flex gap-4 p-6", "style": { "width": 320 },
+  "id": "totals", "children": [
+    { "type": "#text", "text": "Total" },
+    { "type": "img", "src": "logo", "className": "h-8" },
+    { "type": "a", "href": "#totals", "children": [] } ] }
+```
+
+- **Node kinds:** container (any tag), text, image (`img`), vector
+  (`svg` with `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`,
+  `polygon` and `g`, styled by `fill`, `stroke`, `stroke-width`, `viewBox`). This covers inline
+  icon sets such as Lucide, which agents use constantly.
+- **Tags:** default styles for `div p span h1–h6 ul ol li table thead tbody
+  tfoot tr th td caption a img strong em b i u s small sub sup br hr code pre section
+  article header footer nav main aside figure figcaption blockquote address
+  mark`, from the base styles (§4). Any other tag is an error.
+- **`src`:** a key into `resources.images`, or the bytes themselves.
+- **`a href`:** `https://…`, `mailto:…` and `tel:…` become links, checked
+  for shape (a `mailto:` holds addresses and `?name=value` headers, RFC 6068;
+  a `tel:` a global `+` number or a local one with `phone-context`, RFC 3966);
+  `#id` jumps to the node with that `id`. Other schemes are unsupported.
+- **`alt`:** on `img` and `svg` (HTML's `svg` has none): what it shows, in
+  words; `""` says it is decoration. **`scope`:** on `th`, as in HTML. Both
+  are for the accessibility tree (§6).
+- **`dir`:** `"ltr"`, `"rtl"` or `"auto"`, inherited, `ltr` when no node
+  sets it. It sets the base direction of the paragraphs inside (and CSS
+  `direction`: `text-start`, logical classes such as `ps-*` and `space-x-*`,
+  flex rows and block placement follow it), and decides whether `rtl:` and
+  `ltr:` classes apply. `auto` takes the direction of the first strong
+  character of the text inside, skipping nodes with their own `dir`, as
+  HTML does; it suits user-supplied text such as names. On an inline
+  element it isolates the text, as HTML does: what is inside does not
+  reorder what is around it.
+- **`lang`:** a BCP 47 tag (`en`, `he-IL`, `sr-Latn`), checked for shape,
+  inherited. It is its text's language for otf-fonts (language forms, line
+  breaks), each span having its own, and for `text-transform`, which reads a word across elements (Chrome does not).
+  The root's is the document's language.
+- **`PageNumber` and `PageCount`:** text filled in by fragmentation (§5); both read
+  1 where the tree is not broken up. Whether they stay is
+  [proposed](DECISIONS.md#d12-fields-text-the-caller-fills-in).
 
 ## 4. Styles
 
@@ -71,7 +103,72 @@ pages (Typeset's `PageNumber`) are an [open question](DECISIONS.md#open-question
 - Anything not supported is an error that names the node and the property or
   class, with a hint. Nothing is ignored silently.
 
-*Moves from Typeset `docs/PLAN.md` §4 and `docs/SUPPORTED.md` in M1.*
+**Base styles** (`base`, an option of every output):
+- **`Base::Browser`**, the default: the HTML spec's UA stylesheet (§15.3).
+  Headings are large and bold, paragraphs, lists and quotations have
+  margins, `ul` nests disc, circle and square, `ol` counts, links with an
+  `href` are blue and underlined, and boxes are `content-box`. The root has
+  no margin of its own. One rule is not the
+  spec's but Chrome's and Firefox's: a `font-family` of exactly `monospace`
+  starts from 13 px, and sizes that only follow their parent's (`em`, `%`,
+  none) scale by 13/16 with it.
+- **`Base::Tailwind`**: Tailwind's preflight over it, which its classes are
+  written for: no margins or list markers, `border-box`, 0 px solid borders.
+- In both, nothing breaks right after a heading, and `th` takes an
+  alignment set above it, as browsers have it.
+
+**The CSS core** is every property in [SUPPORTED.md](SUPPORTED.md), in `style`
+objects. It is complete without Tailwind: with the `tailwind` feature off,
+a non-empty `className` is `ERR_TREEFRAME_UNSUPPORTED` with a hint. CI builds
+and tests that (`tsr test:css`).
+
+**List markers** hang outside the item (`list-style-position: inside` is
+unsupported): bullets are shapes at the size and place Chrome draws them,
+numbers (decimal, alpha, roman) are text ending a space before the item.
+
+**Value syntax and variants:**
+- Arbitrary values (`w-[120px]`, `text-[#0f766e]`) and the `/` opacity
+  modifier (`text-green-600/20`) are supported.
+- Breakpoint variants (`md:`, `lg:`) are checked against the width the tree is laid
+  out in, and `print:` always applies.
+- `dark:` applies when the `color_scheme` option is `Dark` (default
+  `Light`), the core's `prefers-color-scheme`. The scheme sets no colour
+  itself, and the image background stays what its option says.
+- `hover:`, `focus:` and the other state variants are errors.
+- Units: CSS px (1/96 in) and `rem` = 16 px; the default spacing step is
+  0.25 rem.
+
+**Hints, validation and the reference:**
+- Every known gap is in a table with a hint: tags and attributes in
+  `otf-treeframe-nodes`, classes, variants, `style` properties and what only
+  layout refuses in `otf-treeframe-style`. Errors carry the hint, render
+  errors included.
+- `validate` runs every check the tree, its computed styles, the images
+  and the fonts decide, in the order rendering makes them, but collects
+  every problem instead of stopping: options, styles, images, then what
+  layout checks before measuring (table structure and collapsed borders,
+  `vertical-align` on inline boxes,
+  masks on inline elements, SVG paint and paths, text with no font), and last
+  what is wrong with an image's own options. The first
+  diagnostic is always the error `compose` returns. A test replays the
+  fuzz corpus to keep them in step, and the render fuzz target asserts it.
+- Only what needs the painted scene is left to rendering: more layers inside each
+  other than 2D-Engine takes (256), and what SVG 1.1 cannot express.
+
+**Compositing** (CSS Compositing 1, Masking 1, Filter Effects 1):
+- A stacking context is an isolated group. It gets a layer when something in
+  it blends, so a blend stops at `isolate`, a `z-index`, opacity, a
+  transform, a filter or a mask, and passes through plain clips.
+- Opacity, blending, isolation and `drop-shadow()` on an inline element
+  apply to all it holds as one, over every line. A mask there is an error,
+  as is an absolute box inside such an element.
+- `drop-shadow()` takes the blur's standard deviation, `text-shadow` a blur
+  radius, twice that. Text casts its shadow as if opaque, whatever its own
+  colour's alpha.
+- One `background-blend-mode`, `mask-size`, `mask-position` and so on
+  applies to every layer; lists of them are not read.
+- Known difference: a gradient background is not repeated under a
+  translucent border, where browsers start it again; it runs on instead.
 
 ## 5. Layout
 
@@ -79,22 +176,80 @@ Block and inline layout with text from otf-fonts (shaping, bidi, line breaking,
 whole-pixel metrics), flexbox, grid, tables, relative, absolute and fixed
 positioning, `z-index`, overflow clipping and transforms.
 
-**Fragmentation:** layout can flow content through a sequence of areas of given
-sizes, honouring `break-*`, orphans and widows, repeated table headers and boxes
-cut at a break. Which areas, and what goes around them, is the caller's: Typeset
-makes them pages.
+**Layout:**
+- **Block and inline:** margins, padding and borders. Text lines come from
+  otf-fonts' rich-text layout. Inline images and inline-blocks sit on the
+  line as atoms.
+- **Flex:** the full single-line and wrapping algorithm, including `grow`,
+  `shrink`, `basis` and `gap`.
+- **Grid (simple):** fixed, `fr` and `auto` tracks; `gap`; column and row
+  spans; items placed in order; `justify-content` and `align-content`
+  place the tracks. No named areas and no subgrid.
+- **Table:** fixed and automatic column widths, `colspan` and
+  `rowspan` (0 is to the end of the row group), and captions above or below
+  the grid, as wide as the table and outside its border and background.
+  Both border models: collapsing (preflight's default; borders on the
+  table, row groups, rows and cells merge per CSS 2 §17.6.2.1) and separate
+  with `border-spacing`. `thead` first and `tfoot` last; cells stretch to
+  their row and align their content by `vertical-align` (middle by default).
+  Height that a spanning cell or the table's own `height` adds is shared as
+  Chrome shares it (measured: `row_heights_are_shared_as_in_chrome`). The
+  backgrounds of rows and row groups show behind their cells only, a
+  spanning cell showing those of the row it starts in. Rows a cell spans
+  stay in one area when they fit; past that the cell goes on with its rows.
+  A caption stays with its table's first or last rows. A grid may have a
+  million cells, columns times rows; columns that only a `colspan` makes
+  are dropped, as in browsers.
+  A `tr` directly in a `table` gets an implied `tbody`, as HTML's parser
+  gives it. Not yet, each an `ERR_TREEFRAME_UNSUPPORTED`: `col` and
+  `colgroup` (and Tailwind's `table-column*`); table parts outside a table; other misplaced table content (text, a
+  block, or a cell where a row or group belongs); dashed and dotted
+  collapsed borders. Collapsed outer borders lie wholly inside the table's
+  box. This is deliberate: CSS 2.1 §17.6.2 puts half of each outside, but
+  Chrome and Firefox both draw them inside (a table with 1 px collapsed
+  borders around two 20 px cells measures 43 px, its left line at its
+  edge, checked in both). Templates are written and checked in browsers, so
+  matching them wins over the letter of CSS 2.1. Cells meet in the middle of
+  the lines between them, and lines are drawn on whole pixels, as in Chrome.
+  Column widths are Chromium's algorithm (`table_layout_utils.cc`, CSS Tables
+  3 §3.9.3), also for `colspan`, percentages and columns with a width.
+  `scripts/chrome/tables.mjs` measures tables in Chrome for the front door's `tests/tables.rs`;
+  with `--random` it measures random ones for a sweep. One Chrome quirk is
+  left out: a collapsing table with no border at all on the right of a row
+  takes the next row's left one for it.
 
-*Moves from Typeset `docs/PLAN.md` §5 in M1.*
+**Fragmentation:** layout can flow content through a sequence of areas of given
+sizes. Which areas, and what goes around them, is the caller's: Typeset makes them
+pages.
+
+- **How:** the flow is laid out once at the area's width, then cut at break points:
+  between lines, and between in-flow siblings (blocks, flex column items, grid rows,
+  table rows). A table row, a `thead` or `tfoot`, an inline block, a flex row, an image
+  or a transformed box moves whole; a box taller than an area breaks inside it as a
+  last resort, and is cut through if nothing else fits. A margin at a break is dropped.
+- **Lines:** orphans and widows default to 2. Headings keep with the next block
+  (`break-after: avoid`).
+- **Tables:** `thead` and `tfoot` repeat in each area, and a row stays whole unless it
+  is taller than one.
+- **Explicit breaks** come from `break-before`, `-after` and `-inside`.
+- **Boxes cut by a break** have no border, radius or padding at the cut, and run to
+  the end of the area, as Chrome draws them (`box-decoration-break: slice`, the
+  default). With `clone` each piece has its own, and the content makes room for them.
+
+Today `layout_pages` also does what is about pages: margins, blank pages for breaks to
+a left or right page, `fixed` boxes repeated on the whole sheet, `PageNumber` and
+`PageCount`, and a page limit. Where the two divide is
+[proposed](DECISIONS.md#d13-paginaters-divides-at-the-list-of-pieces).
 
 ## 6. Outputs
 
 | Output | What it is |
 |---|---|
-| **Layout** | Each box with its element, position and size |
-| **Scene** | A 2D-Engine scene, plus the fonts and images its handles name; handles can be shared between scenes |
+| **Layout** | `Frame::layout`: each box with its element, position and size |
+| **Scene** | `Frame::scene`: a 2D-Engine scene, plus the fonts and images its handles name; handles can be shared between scenes |
 | **Hit-testing** | `element_at(x, y)`: the topmost element there, in paint order, respecting clips, transforms and rounded corners |
-| **Accessibility tree** | Each element's role, name (text, `alt`), states, reading order and bounds. No platform API and no PDF: callers map it (Typeset to PDF tags, the browser to the operating system) |
-| **Image and SVG** | Helpers on the scene: PNG, JPEG, WebP or AVIF through Pixels; SVG through 2D-Engine |
+| **Accessibility tree** (M2) | Each element's role, name (text, `alt`), states, reading order and bounds. No platform API and no PDF: callers map it (Typeset to PDF tags, the browser to the operating system) |
+| **Image and SVG** | `Frame::to_image` and `to_svg`, helpers on the scene: PNG, JPEG, WebP or AVIF through Pixels; SVG through 2D-Engine |
 
 Painting, hit-testing and the accessibility tree are made by one walk of the laid
 out boxes, so they always agree.
@@ -102,8 +257,8 @@ out boxes, so they always agree.
 ## 7. Entry points
 
 - **`compose(tree, resources, options)`:** style, lay out and paint once, and
-  return the outputs. For documents, images and anything static.
-- **`Document`:** keeps the tree. `apply(changes)` updates it (text, attributes,
+  return the outputs, as a `Frame`. For documents, images and anything static.
+- **`Document`** (M3): keeps the tree. `apply(changes)` updates it (text, attributes,
   children), and `compose` returns the outputs again.
 
 Both run the same code. **The outputs after any `apply` are exactly those of a
@@ -128,7 +283,11 @@ caller's font by name. No system fonts, no I/O.
   and layout are fuzzed.
 - **Limits, each with a default and an error that names it:** nodes, depth, text
   bytes, image size, decoded image pixels, output pixels, layout work.
-- **Cancelling** with a `CancelToken`, checked between nodes and images.
+- **Cancelling** with a `CancelToken`, checked between nodes while computing styles,
+  laying out and painting, and between images. Rasterising and encoding one image runs
+  to its end.
+- **Stack:** layout and painting recurse once per level of nesting. The default depth
+  limit, 128, fits a 2 MiB thread stack in a release build (4 MiB in debug).
 - **Errors** have a stable code (`ERR_TREEFRAME_*`), the node path, the property
   or class at fault, a message and a hint. `validate` returns every problem
   rendering would meet before layout, in the order rendering meets them.

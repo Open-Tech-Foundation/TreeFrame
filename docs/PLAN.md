@@ -28,7 +28,7 @@ link from Typeset's crates to these after M1.
       `missing_docs = "deny"`, the org's clippy and rustfmt settings, as in Typeset
 - [x] `tasks.toml` with `fmt`, `clippy`, `test`, `doc`, `deny`, `msrv` and `ci`; CI
       runs `tsr ci`
-- [ ] The `fuzz` task, which comes with the fuzz targets (M1)
+- [x] The `fuzz` task, which comes with the fuzz targets (M1)
 - [x] `deny.toml` allowing only the dependencies of D11
 - [x] `otf-treeframe-*` in `../scripts/link-local.sh`
 
@@ -37,21 +37,23 @@ Cargo refuses a workspace with no members.
 
 ## M1: The move
 
-- [ ] Move `otf-typeset-tree`, `-style`, `-layout` and `-paint` to
+- [x] Move `otf-typeset-tree`, `-style`, `-layout` and `-paint` to
       `otf-treeframe-nodes`, `-style`, `-layout` and `-paint` **with their git
       history**, renamed, with no Typeset names left in their API
-- [ ] The front door `otf-treeframe`: `compose`, `validate` and `validate_json`,
+- [x] The front door `otf-treeframe`: `compose`, `validate` and `validate_json`,
       image and SVG output, from the generic parts of `otf-typeset`
-- [ ] Error codes become `ERR_TREEFRAME_*` (D10)
-- [ ] Propose answers to [Q1](DECISIONS.md#q1-nodes-that-only-make-sense-on-pages)
-      and [Q2](DECISIONS.md#q2-where-paginaters-divides), and wait for the decision
-      before splitting `paginate.rs`
-- [ ] Move the checks that belong here, with their tasks: the Tailwind reference
+- [x] Error codes become `ERR_TREEFRAME_*` (D10)
+- [x] Propose answers to [Q1](DECISIONS.md#q1-nodes-that-only-make-sense-on-pages)
+      and [Q2](DECISIONS.md#q2-where-paginaters-divides)
+- [ ] Split `paginate.rs` and replace the page nodes, once D12 and D13 are decided
+- [x] Move the checks that belong here, with their tasks: the Tailwind reference
       and fixture checks, the Lucide icon data, the SVG check, the Chrome
       comparison, `paint:deps`, the fuzz targets with their seeds, the benchmarks
       that measure layout and painting
-- [ ] Move Typeset's PLAN §3–§5 and §7 and `SUPPORTED.md` into SPEC.md here, and
-      list in Typeset what stays there
+- [x] Move Typeset's PLAN §3–§5 and §7 into SPEC.md here, and generate
+      `SUPPORTED.md` here
+- [x] `tsr typeset:check`: Typeset's goldens on these crates, in a copy
+- [ ] List in Typeset what stays there (its own change, in its repository)
 - [ ] Typeset builds on these crates through the local link (its own change, in
       its repository)
 
