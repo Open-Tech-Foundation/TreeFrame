@@ -28,3 +28,5 @@ All notable changes to this project are documented here. The format follows
 - `fragment` and `layout_fixed` in `otf-treeframe-layout`, in place of `layout_pages`:
   they cut a layout into pieces, and what makes them pages (margins, blank pages, page
   numbers, the page limit) stays in Typeset.
+- `tsr bench:stages`: the time each stage of the social card takes, from the tree to
+  the PNG, at three PNG levels.

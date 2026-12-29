@@ -110,6 +110,12 @@ run = "./scripts/chrome-check.sh"
 [tasks.bench]
 run = "cargo build --release -p otf-treeframe --example bench && npm ci --prefix bench --no-audit --no-fund && node bench/run.mjs"
 
+# Where the time of the social card goes: each stage from the tree to the PNG
+# by itself, at three PNG levels. Writes bench/stages.json. About 40 seconds,
+# on a quiet machine.
+[tasks."bench:stages"]
+run = "cargo build --release -p otf-treeframe --example stages && npm ci --prefix bench --no-audit --no-fund && node bench/stages.mjs"
+
 # Fails if the README's speed table is not what bench/results.json gives.
 [tasks."bench:check"]
 run = "node bench/run.mjs --check"

@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { fileURLToPath } from "node:url";
+import { busy, median } from "./machine.mjs";
 import { templates, toTreeFrame } from "./templates.mjs";
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -25,16 +26,6 @@ const NAMES = {
   takumi: `Takumi ${pins["@takumi-rs/core"]}`,
   satori: `Satori ${pins.satori} + resvg-js ${pins["@resvg/resvg-js"]}`,
 };
-
-/// The share of the machine other programs are using.
-function busy() {
-  const sum = (c) => Object.values(c.times).reduce((a, b) => a + b, 0);
-  const read = () => cpus().reduce(([t, i], c) => [t + sum(c), i + c.times.idle], [0, 0]);
-  const [t0, i0] = read();
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
-  const [t1, i1] = read();
-  return 1 - (i1 - i0) / (t1 - t0);
-}
 
 function measure() {
   mkdirSync(OUT, { recursive: true });
@@ -66,8 +57,7 @@ function measure() {
   }
   const rows = runs.map(({ template, engine, times, bytes }) => {
     const { name } = templates[template];
-    times.sort((a, b) => a - b);
-    const row = { template: name, engine: NAMES[engine], ms: Number(times[times.length >> 1].toPrecision(3)), renders: times.length, bytes };
+    const row = { template: name, engine: NAMES[engine], ms: Number(median(times).toPrecision(3)), renders: times.length, bytes };
     console.log(JSON.stringify(row));
     return row;
   });
