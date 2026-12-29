@@ -1,7 +1,7 @@
 # Files of Typeset's tests that these crates write otherwise than Typeset's
 # own did, and why. `scripts/typeset-check.sh --moved` writes the sums anew.
 #
-# Both are docs/DECISIONS.md D15:
+# The first two are docs/DECISIONS.md D15:
 # - Whole pixels. The ascent and descent of text and the space above it are
 #   whole pixels in every line, as in Chrome, not only under `line-height:
 #   normal`. Text, underlines, inline backgrounds and objects beside text move
@@ -10,6 +10,9 @@
 #   makes it. The bundled font that has a glyph for the object's placeholder
 #   made it 3 px higher. That moves what is below it in verapdf/*/*-small.pdf,
 #   ua1/pass-both.pdf and ua1/pass-repeated-header.pdf.
+# - svg-goldens/masks.svg also writes a mask's tiles where they lie, not at the
+#   origin and moved into place, now that 2D-Engine writes such patterns
+#   rightly (its D-114). Chrome draws it as before, to the pixel.
 #
 # Each golden there is a rendering of Chrome's for is closer to it than before
 # (`tsr chrome:check`). Every PDF has the text it had, on the pages it had.
@@ -45,7 +48,7 @@ e828f6feefc20fc0ce18a7c3c61de5e6004c66d6a8c28263637f5a88cbc13cec  svg-goldens/ce
 49d4c503f67e3eabaf9f37037a8ac734cfd1fe977fc4acda86e864d2ebaeff81  svg-goldens/inline-boxes.svg
 707dab238b0819a498637fe6428147a1f036b1b40729c08908531eeb53162e17  svg-goldens/inset-shadows.svg
 f670541d1c880eb0e5bff4d575543ae22aa17fa29b8edacfeacaab714ad2d765  svg-goldens/invoice.svg
-8d7ee232437e865481cd6acc434fd8574d8597eadc3a66aa2576bd6eff2050b1  svg-goldens/masks.svg
+3ff926d178dfe53120614b07efa4b5b7e36a173b42362d37f840556e2efc8c64  svg-goldens/masks.svg
 50312536f71c89cb7110068e60ddd3336c7f451903d64e7143dc5311d077b6fa  svg-goldens/radial-gradients.svg
 80166f240c2f1dafe8b0c844b9b9d01b46b26ccebf393fbc6336c2b22b606e3a  svg-goldens/report.svg
 3add9a7c81aee7772abca01dd8439713563ac9ed9d0df91089e85691acf44584  svg-goldens/scheme-card-dark.svg

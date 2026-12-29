@@ -1139,3 +1139,33 @@ fn web_fonts_are_unpacked() {
         assert_eq!(e.code(), ErrorCode::Invalid);
     }
 }
+
+/// A mask's tiles are drawn where they lie, away from the page's corner, in
+/// pixels and in SVG alike.
+#[test]
+fn mask_tiles_repeat_from_where_the_first_lies() {
+    // Tiles of 10 px from (5, 5), the left half of each see-through.
+    let t = tree(
+        r##"{"type": "div", "className": "h-full bg-white p-[5px]", "children": [
+            {"type": "div", "className": "h-[30px] w-[30px] bg-black mask-size-[10px_10px] mask-[linear-gradient(to_right,transparent_50%,#000_50%)]"}]}"##,
+    );
+    let data = rgba(
+        &t,
+        &resources(),
+        ImageOptions::new((40.0, 40.0)).base(Base::Tailwind),
+    );
+    for tile in 0..3 {
+        for (x, shade) in [(7, 255), (12, 0)] {
+            let at = pixel(&data, 40, x + tile * 10, 17);
+            assert_eq!(at, [shade, shade, shade, 255], "{x} in tile {tile}");
+        }
+    }
+    let svg = render_svg(
+        &t,
+        &resources(),
+        &SvgOptions::new((40.0, 40.0)).base(Base::Tailwind),
+    )
+    .unwrap();
+    let pattern = r#"x="5" y="5" width="10" height="10" viewBox="5 5 10 10""#;
+    assert!(svg.contains(pattern), "{svg}");
+}

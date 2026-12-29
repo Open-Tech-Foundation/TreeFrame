@@ -58,5 +58,7 @@ All notable changes to this project are documented here. The format follows
 - Fixed: a space after preserved text was dropped; a line of only kept spaces, or of only
   an empty padded element, had no height; and `overflow-wrap: break-word` made boxes
   narrower than their longest word.
+- Mask tiles are drawn where they lie, without the detour that 2D-Engine's SVG output
+  needed before 0.7.
 - Image output converts only rows that are not opaque to straight alpha, and hands the
   renderer's pixels to the encoder without copying them.

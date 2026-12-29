@@ -711,21 +711,19 @@ impl<'p> Painter<'p, '_> {
             .push_layer(BlendMode::SrcOver, 1.0, outer, Some(&shape))
             .map_err(encode)?;
         if across || down {
-            // The tile is drawn at the origin and moved into place: the SVG
-            // writer misplaces the content of one that lies elsewhere.
+            let (left, top) = (f64::from(tile.x), f64::from(tile.y));
             let rect = GeomRect::new(
-                0.0,
-                0.0,
-                f64::from(tw.max(MIN_TILE)),
-                f64::from(th.max(MIN_TILE)),
+                left,
+                top,
+                left + f64::from(tw.max(MIN_TILE)),
+                top + f64::from(th.max(MIN_TILE)),
             );
             self.sb.push_pattern(&Tiling::new(rect)).map_err(encode)?;
-            self.mask_tile(image, node, Rect::new(0.0, 0.0, tw, th), Affine::IDENTITY)?;
+            self.mask_tile(image, node, tile, Affine::IDENTITY)?;
             let pattern = self.sb.pop_pattern().map_err(encode)?;
-            let moved = Affine::translate(Vec2::new(f64::from(tile.x), f64::from(tile.y)));
             let paint = Paint::Pattern {
                 pattern,
-                transform: self.sb.intern_transform(moved).map_err(encode)?,
+                transform: self.sb.intern_transform(Affine::IDENTITY).map_err(encode)?,
                 color: None,
             };
             let over = rounded(x, y, w, h, [0.0; 4]);
