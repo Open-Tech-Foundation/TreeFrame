@@ -37,7 +37,7 @@ impl Segment {
         self
     }
 
-    /// The node's name: its tag, `#text`, `PageNumber`, or an SVG element.
+    /// The node's name: its tag, `#text`, a field's name, or an SVG element.
     pub fn name(&self) -> &str {
         &self.name
     }

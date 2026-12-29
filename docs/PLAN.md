@@ -43,9 +43,9 @@ Cargo refuses a workspace with no members.
 - [x] The front door `otf-treeframe`: `compose`, `validate` and `validate_json`,
       image and SVG output, from the generic parts of `otf-typeset`
 - [x] Error codes become `ERR_TREEFRAME_*` (D10)
-- [x] Propose answers to [Q1](DECISIONS.md#q1-nodes-that-only-make-sense-on-pages)
-      and [Q2](DECISIONS.md#q2-where-paginaters-divides)
-- [ ] Split `paginate.rs` and replace the page nodes, once D12 and D13 are decided
+- [x] Propose answers to [Q1](DECISIONS.md#d12-fields-text-the-caller-fills-in)
+      and [Q2](DECISIONS.md#d13-paginaters-divides-at-the-list-of-pieces)
+- [x] Split `paginate.rs` (D13) and replace the page nodes with fields (D12)
 - [x] Move the checks that belong here, with their tasks: the Tailwind reference
       and fixture checks, the Lucide icon data, the SVG check, the Chrome
       comparison, `paint:deps`, the fuzz targets with their seeds, the benchmarks
@@ -53,7 +53,8 @@ Cargo refuses a workspace with no members.
 - [x] Move Typeset's PLAN §3–§5 and §7 into SPEC.md here, and generate
       `SUPPORTED.md` here
 - [x] `tsr typeset:check`: Typeset's goldens on these crates, in a copy
-- [ ] List in Typeset what stays there (its own change, in its repository)
+- [ ] List in Typeset what stays there, and take over `scripts/typeset/` with its 9
+      page tests (its own change, in its repository)
 - [ ] Typeset builds on these crates through the local link (its own change, in
       its repository)
 
@@ -102,6 +103,8 @@ benchmark is committed with its first numbers.
 
 ## Later
 
+- Areas of different sizes in one layout: a first page, mixed orientations
+  ([Q4](DECISIONS.md#q4-areas-of-different-sizes)).
 - Reusing work across updates: dirty tracking, styles and layout cached per node.
 - Layers and damage areas in the outputs, for the compositor that 2D-Engine will
   provide.

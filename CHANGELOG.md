@@ -23,3 +23,8 @@ All notable changes to this project are documented here. The format follows
 - `tsr bench`: times a social card against Satori and Takumi, and writes the README's table.
 - `tsr typeset:check`: runs Typeset's tests on these crates, in a copy, and compares its
   PNG, SVG and PDF files with those it writes without them.
+- Fields: text the caller fills in at layout (`Text::Field`, `Tree::from_json_with`,
+  `LayoutOptions::fields`), in place of Typeset's `PageNumber` and `PageCount` nodes.
+- `fragment` and `layout_fixed` in `otf-treeframe-layout`, in place of `layout_pages`:
+  they cut a layout into pieces, and what makes them pages (margins, blank pages, page
+  numbers, the page limit) stays in Typeset.

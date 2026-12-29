@@ -50,7 +50,7 @@ pub(crate) fn decode(
     struct Frame<'t> {
         children: &'t [Node],
         next: usize,
-        counts: HashMap<&'static str, usize>,
+        counts: HashMap<&'t str, usize>,
     }
     let root = tree.root();
     let mut path = NodePath::new();

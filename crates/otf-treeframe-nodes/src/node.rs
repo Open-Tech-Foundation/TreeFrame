@@ -101,7 +101,7 @@ impl Tag {
 pub enum Node {
     /// A container: any [`Tag`], with children.
     Element(Element),
-    /// Text, or a page placeholder filled in after pagination.
+    /// Text, written here or filled in by the caller.
     Text(Text),
     /// An `img`.
     Image(Image),
@@ -115,19 +115,14 @@ impl Node {
         Self::Text(Text::Literal(text.into()))
     }
 
-    /// A `PageNumber` placeholder.
-    pub fn page_number() -> Self {
-        Self::Text(Text::PageNumber)
+    /// A field: text the caller fills in ([`Text::Field`]).
+    pub fn field(name: impl Into<String>) -> Self {
+        Self::Text(Text::Field(name.into()))
     }
 
-    /// A `PageCount` placeholder.
-    pub fn page_count() -> Self {
-        Self::Text(Text::PageCount)
-    }
-
-    /// The node's name in paths and JSON: its tag, `#text`, `PageNumber`,
-    /// `PageCount`, `img` or `svg`.
-    pub fn name(&self) -> &'static str {
+    /// The node's name in paths and JSON: its tag, `#text`, a field's name,
+    /// `img` or `svg`.
+    pub fn name(&self) -> &str {
         match self {
             Self::Element(element) => element.tag.name(),
             Self::Text(text) => text.name(),
@@ -615,19 +610,18 @@ fn tel(rest: &str) -> Result<(), String> {
 pub enum Text {
     /// Literal text. It stays text: nothing in it is parsed as markup.
     Literal(String),
-    /// The number of the page it lands on, filled in after pagination.
-    PageNumber,
-    /// The number of pages, filled in after pagination.
-    PageCount,
+    /// Text the caller fills in at layout, by this name: a page number, say.
+    /// It is text of its parent, like [`Literal`](Self::Literal). The name is
+    /// not empty and no other node's `type`.
+    Field(String),
 }
 
 impl Text {
-    /// The node's name: `#text`, `PageNumber` or `PageCount`.
-    pub const fn name(&self) -> &'static str {
+    /// The node's name: `#text`, or the field's.
+    pub fn name(&self) -> &str {
         match self {
             Self::Literal(_) => "#text",
-            Self::PageNumber => "PageNumber",
-            Self::PageCount => "PageCount",
+            Self::Field(name) => name,
         }
     }
 }
@@ -1100,8 +1094,8 @@ mod tests {
         assert_eq!(element.id(), Some("a"));
         assert_eq!(Node::text("x").name(), "#text");
         assert!(Node::text("x").props().is_none());
-        assert_eq!(Node::page_number().name(), "PageNumber");
-        assert_eq!(Node::page_count().name(), "PageCount");
+        assert_eq!(Node::field("Clock").name(), "Clock");
+        assert!(Node::field("Clock").props().is_none());
         let image: Node = Image::new(ImageSource::Key("logo".into()))
             .class_name("h-8")
             .into();
@@ -1113,7 +1107,7 @@ mod tests {
             vector.props().map(|p| p.style.clone()),
             Some(vec![("width".into(), StyleValue::Number(24.0))])
         );
-        assert_eq!(Node::from(Text::PageCount), Node::page_count());
+        assert_eq!(Node::from(Text::Field("a".into())), Node::field("a"));
     }
 
     #[test]

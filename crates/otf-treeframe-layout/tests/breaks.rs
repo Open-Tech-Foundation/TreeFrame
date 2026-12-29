@@ -1,13 +1,14 @@
-//! Pagination (docs/SPEC.md §5): where documents break into pages, what
-//! repeats, and what page placeholders read.
+//! Fragmentation (docs/SPEC.md §5): where a layout is cut into pieces, and
+//! what repeats. The tests call the pieces pages, as they are in Typeset,
+//! where they come from.
 // Written with Tailwind classes; `style`-only trees are tested in every build.
 #![cfg(feature = "tailwind")]
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use otf_treeframe_layout::{
-    Content, Fonts, Fragment, LayoutOptions, Pages, Rect, Sides, layout_pages,
+    BreakSide, Content, Fonts, Fragment, LayoutOptions, Page, Rect, fragment, layout, layout_fixed,
 };
-use otf_treeframe_nodes::{Error, ErrorCode, Limit, Tree};
+use otf_treeframe_nodes::{Error, ErrorCode, Fields, Limits, Tree};
 use otf_treeframe_style::{Base, Media, Theme, compute};
 
 const FONT: &[u8] = include_bytes!("../../otf-treeframe/tests/fonts/Cantarell-VF.otf");
@@ -18,26 +19,48 @@ fn fonts() -> Fonts {
     fonts
 }
 
-/// Pages with a 200 × 300 page area and these margins.
-fn try_paginate(json: &str, margins: Sides, max_pages: usize) -> Result<Pages, Error> {
-    let tree = Tree::from_json(json.as_bytes())?;
-    let styles = compute(
-        &tree,
-        &Theme::new(),
-        Base::Tailwind,
-        Media::new(200.0, 300.0),
-    )?;
-    layout_pages(
-        &tree,
-        &styles,
-        &fonts(),
-        &LayoutOptions::new(200.0, 300.0).margins(margins),
-        max_pages,
-    )
+/// The pieces of a tree, each with its `fixed` boxes, 200 × 300.
+#[derive(Debug)]
+struct Pages {
+    pages: Vec<Fragment>,
 }
 
 fn paginate(json: &str) -> Pages {
-    try_paginate(json, Sides::default(), 100).unwrap()
+    let pages = cut(json, 300.0, |n, _| {
+        assert!(n < 100, "over 100 pieces");
+        Ok::<_, Error>(())
+    });
+    Pages {
+        pages: pages.unwrap(),
+    }
+}
+
+/// Lays `json` out in 200 × 300, for `f`.
+fn laid<T>(json: &str, f: impl FnOnce(&Page) -> T) -> T {
+    let tree = Tree::from_json(json.as_bytes()).unwrap();
+    let media = Media::new(200.0, 300.0);
+    let styles = compute(&tree, &Theme::new(), Base::Tailwind, media).unwrap();
+    f(&layout(&tree, &styles, &fonts(), &LayoutOptions::new(200.0, 300.0)).unwrap())
+}
+
+fn cut<E: From<Error>>(
+    json: &str,
+    height: f32,
+    next: impl FnMut(usize, Option<BreakSide>) -> Result<(), E>,
+) -> Result<Vec<Fragment>, E> {
+    laid(json, |page| fragment(page, height, next))
+}
+
+/// The side each piece is asked to be on.
+fn sides(json: &str) -> Vec<Option<BreakSide>> {
+    let mut out = Vec::new();
+    let pieces = cut(json, 300.0, |n, side| {
+        assert_eq!(n, out.len());
+        out.push(side);
+        Ok::<_, Error>(())
+    });
+    assert_eq!(pieces.unwrap().len(), out.len());
+    out
 }
 
 /// Every piece of element `node` (document order): its page and border box
@@ -131,17 +154,6 @@ fn content_that_fits_is_one_page() {
 }
 
 #[test]
-fn the_area_sits_inside_the_margins() {
-    let json = div("", &boxes(&["h-[200px]", "h-[200px]"]));
-    let pages = try_paginate(&json, Sides::new(10.0, 20.0, 30.0, 40.0), 10).unwrap();
-    assert_eq!((pages.width, pages.height), (260.0, 340.0));
-    assert_eq!(pages.area, Rect::new(40.0, 10.0, 200.0, 300.0));
-    let (_, r, _) = pieces(&pages, 2)[0];
-    assert_eq!((r.x, r.y), (40.0, 10.0));
-    assert_eq!(at(&pages, 2).0, 1, "the second box starts page 2");
-}
-
-#[test]
 fn a_margin_at_a_break_is_dropped() {
     let json = div(
         "",
@@ -176,139 +188,6 @@ fn forced_breaks_start_a_page() {
     // No blank first page for a break before the first box.
     let first = div("", &boxes(&["h-[50px] break-before-page"]));
     assert_eq!(paginate(&first).pages.len(), 1);
-}
-
-/// Boxes 50 px tall with these `style` objects, one per entry.
-fn styled(styles: &[&str]) -> String {
-    styles
-        .iter()
-        .map(|st| format!(r#"{{"type": "div", "className": "h-[50px]", "style": {{{st}}}}}"#))
-        .collect::<Vec<_>>()
-        .join(",")
-}
-
-/// The pages each box (elements 1, 2, …) starts on.
-fn starts(pages: &Pages, n: usize) -> Vec<usize> {
-    (1..=n).map(|node| pieces(pages, node)[0].0).collect()
-}
-
-/// Which pages have content beyond the root's box.
-fn blank(pages: &Pages) -> Vec<bool> {
-    pages
-        .pages
-        .iter()
-        .map(|p| {
-            p.children
-                .iter()
-                .all(|c| c.node == Some(0) && c.children.is_empty())
-        })
-        .collect()
-}
-
-#[test]
-fn side_breaks_add_a_blank_page_when_needed() {
-    // Left to right, page 1 is a right page, page 2 a left one.
-    let json = div(
-        "",
-        &boxes(&[
-            "h-[50px]",
-            "h-[50px] break-before-right", // page 2 is left: blank, then 3
-            "h-[50px] break-before-left",  // page 4 is left: no blank
-            "h-[50px] break-after-left",   // also on page 4; page 5 is right: blank
-            "h-[50px]",
-        ]),
-    );
-    let pages = paginate(&json);
-    assert_eq!(starts(&pages, 5), vec![0, 2, 3, 3, 5]);
-    assert_eq!(pages.pages.len(), 6);
-    assert_eq!(blank(&pages), vec![false, true, false, false, true, false]);
-    // A blank page has the root's box only: nothing cut and nothing drawn.
-    assert!(
-        pieces(&pages, 0)
-            .iter()
-            .all(|(_, _, f)| f.children.is_empty() || f.node == Some(0))
-    );
-}
-
-#[test]
-fn recto_and_verso_follow_the_direction() {
-    let boxes = styled(&["", r#""breakBefore": "recto""#, r#""breakBefore": "verso""#]);
-    // Left to right, recto is right: page 2 (left) is skipped.
-    let ltr = paginate(&div("", &boxes));
-    assert_eq!(starts(&ltr, 3), vec![0, 2, 3]);
-    // Right to left, page 1 is a left page and recto is left.
-    let rtl = paginate(&format!(
-        r#"{{"type": "div", "dir": "rtl", "children": [{boxes}]}}"#
-    ));
-    assert_eq!(starts(&rtl, 3), vec![0, 2, 3]);
-    // Left to right, a recto break after page 1 skips one; right to left,
-    // left is verso, so a break to the left lands on page 3 there too.
-    let right = paginate(&format!(
-        r#"{{"type": "div", "dir": "rtl", "children": [{}]}}"#,
-        styled(&["", r#""breakBefore": "left""#])
-    ));
-    assert_eq!(starts(&right, 2), vec![0, 2]);
-    // Side breaks count against the page limit.
-    let err = try_paginate(&div("", &boxes), Sides::default(), 3).unwrap_err();
-    assert_eq!(err.code(), ErrorCode::Limit);
-}
-
-#[test]
-fn a_side_break_before_the_first_box_sets_the_first_page_side() {
-    // The document starts on a left page, with no blank page before it;
-    // pages then alternate from there.
-    let json = div(
-        "",
-        &boxes(&["h-[50px] break-before-left", "h-[50px] break-before-left"]),
-    );
-    let pages = paginate(&json);
-    assert_eq!(starts(&pages, 2), vec![0, 2]);
-    assert_eq!(blank(&pages), vec![false, true, false]);
-    // The side propagates from the first box's first child (CSS
-    // Fragmentation 3 §3.1.1), and recto is left right to left: a document
-    // starting on a recto page there begins on a left page, unchanged.
-    let nested = div(
-        "",
-        &format!(
-            "{},{}",
-            div("p-0", &boxes(&["h-[50px] break-before-left"])),
-            div("h-[50px] break-before-left", "")
-        ),
-    );
-    let pages = paginate(&nested);
-    assert_eq!(blank(&pages), vec![false, true, false]);
-    let rtl = paginate(&format!(
-        r#"{{"type": "div", "dir": "rtl", "children": [{}]}}"#,
-        styled(&[r#""breakBefore": "recto""#, r#""breakBefore": "left""#])
-    ));
-    assert_eq!(starts(&rtl, 2), vec![0, 2]);
-    assert_eq!(blank(&rtl), vec![false, true, false]);
-    // A plain page break never adds a blank page.
-    let plain = paginate(&div(
-        "",
-        &boxes(&["h-[50px]", "h-[50px] break-before-page"]),
-    ));
-    assert_eq!(blank(&plain), vec![false, false]);
-}
-
-#[test]
-fn page_numbers_count_blank_pages() {
-    let footer = r##"{"type": "div", "className": "fixed bottom-0 left-0", "children": [
-        {"type": "#text", "text": "Page "}, {"type": "PageNumber"},
-        {"type": "#text", "text": " of "}, {"type": "PageCount"}]}"##;
-    let json = div(
-        "",
-        &format!(
-            "{footer},{}",
-            boxes(&["h-[50px]", "h-[50px] break-before-right"])
-        ),
-    );
-    let pages = paginate(&json);
-    assert_eq!(pages.pages.len(), 3);
-    // The blank page keeps its footer.
-    for page in 0..3 {
-        assert_eq!(text_of(&pages, page, 1), format!("Page {} of 3", page + 1));
-    }
 }
 
 #[test]
@@ -586,90 +465,6 @@ fn content_with_no_break_is_cut_at_the_page_end() {
     );
 }
 
-#[test]
-fn fixed_boxes_repeat_on_the_whole_sheet() {
-    let json = div(
-        "",
-        &format!(
-            "{},{}",
-            div("fixed top-0 left-0 h-[10px] w-full", ""),
-            boxes(&["h-[200px]"; 3])
-        ),
-    );
-    let pages = try_paginate(&json, Sides::all(20.0), 10).unwrap();
-    assert_eq!(pages.pages.len(), 3);
-    let fixed: Vec<(usize, Rect)> = pieces(&pages, 1).iter().map(|(p, r, _)| (*p, *r)).collect();
-    let sheet = Rect::new(0.0, 0.0, 240.0, 10.0);
-    assert_eq!(fixed, vec![(0, sheet), (1, sheet), (2, sheet)]);
-}
-
-fn text_of(pages: &Pages, page: usize, node: usize) -> String {
-    pieces(pages, node)
-        .iter()
-        .filter(|(p, _, _)| *p == page)
-        .find_map(|(_, _, f)| match &f.content {
-            Content::Text(t) => Some(t.text.clone()),
-            _ => None,
-        })
-        .unwrap_or_default()
-}
-
-#[test]
-fn page_placeholders_are_filled_in() {
-    let footer = r##"{"type": "div", "className": "fixed bottom-0 left-0", "children": [
-        {"type": "#text", "text": "Page "}, {"type": "PageNumber"},
-        {"type": "#text", "text": " of "}, {"type": "PageCount"}]}"##;
-    let inline = r##"{"type": "p", "children": [{"type": "#text", "text": "Here: "}, {"type": "PageNumber"}]}"##;
-    let json = div(
-        "",
-        &format!(
-            "{footer},{},{inline},{}",
-            boxes(&["h-[250px]"; 3]),
-            div("h-[250px]", "")
-        ),
-    );
-    let pages = paginate(&json);
-    assert_eq!(pages.pages.len(), 4);
-    for page in 0..4 {
-        assert_eq!(text_of(&pages, page, 1), format!("Page {} of 4", page + 1));
-    }
-    // The paragraph lands on page 3, under the third box.
-    assert_eq!(text_of(&pages, 2, 5), "Here: 3");
-}
-
-#[test]
-fn the_page_count_is_limited() {
-    let json = div("", &boxes(&["h-[250px]"; 4]));
-    let pages = try_paginate(&json, Sides::default(), 4).unwrap();
-    assert_eq!(pages.pages.len(), 4);
-    let err = try_paginate(&json, Sides::default(), 3).unwrap_err();
-    assert_eq!(err.code(), ErrorCode::Limit);
-    assert_eq!(err.limit(), Some(Limit::Pages));
-    assert_eq!(
-        err.to_string(),
-        "ERR_TREEFRAME_LIMIT: the document breaks into more than 3 pages (limit max_pages)"
-    );
-    let err = try_paginate(&json, Sides::default(), 0).unwrap_err();
-    assert_eq!(err.limit(), Some(Limit::Pages));
-    // A runaway height stops at the limit rather than making pages.
-    let err = try_paginate(
-        &div("", &boxes(&["h-[100000000px]"])),
-        Sides::default(),
-        1000,
-    )
-    .unwrap_err();
-    assert_eq!(err.limit(), Some(Limit::Pages));
-}
-
-#[test]
-fn margins_must_be_finite_and_not_negative() {
-    let json = div("", "");
-    let err = try_paginate(&json, Sides::new(-1.0, 0.0, 0.0, 0.0), 10).unwrap_err();
-    assert_eq!(err.code(), ErrorCode::Invalid);
-    let err = try_paginate(&json, Sides::all(f32::NAN), 10).unwrap_err();
-    assert_eq!(err.code(), ErrorCode::Invalid);
-}
-
 fn el(tag: &str, props: &str, children: &[String]) -> String {
     format!(
         r#"{{"type": "{tag}", {props} "children": [{}]}}"#,
@@ -801,4 +596,245 @@ fn captions_stay_with_their_table() {
     assert_eq!(at(&pages, 2), (2, 120.0));
     let captions: Vec<(f32, f32)> = pieces(&pages, 0).iter().map(|(.., f)| f.captions).collect();
     assert_eq!(captions, [(40.0, 0.0), (0.0, 0.0), (0.0, 40.0)]);
+}
+
+#[test]
+fn the_caller_is_told_the_side_a_break_asks_for() {
+    use BreakSide::{Left, Right};
+    let classes = [
+        "h-[50px] break-before-left",
+        "h-[50px] break-before-page",
+        "h-[50px] break-before-right",
+        "h-[50px] break-after-left",
+        "h-[50px]",
+        "h-[300px]",
+    ];
+    let json = div("", &boxes(&classes));
+    // The first is what the first box asks for: no break comes before it.
+    // A break content makes, the last here, asks for none.
+    let ltr = [Some(Left), None, Some(Right), Some(Left), None];
+    assert_eq!(sides(&json), ltr);
+    // From the first box's first child, too.
+    let nested = div("", &div("p-0", &boxes(&classes[..1])));
+    assert_eq!(sides(&nested), [Some(Left)]);
+    assert_eq!(sides(&div("", "")), [None]);
+
+    // Recto and verso are the sides they are in the root's direction.
+    let boxes = r#"{"type": "div", "style": {"height": 50}},
+        {"type": "div", "style": {"height": 50, "breakBefore": "recto"}},
+        {"type": "div", "style": {"height": 50, "breakBefore": "verso"}}"#;
+    let root = |dir: &str| format!(r#"{{"type": "div", "dir": "{dir}", "children": [{boxes}]}}"#);
+    assert_eq!(sides(&root("ltr")), [None, Some(Right), Some(Left)]);
+    assert_eq!(sides(&root("rtl")), [None, Some(Left), Some(Right)]);
+}
+
+#[test]
+fn the_caller_can_refuse_a_piece_with_an_error_of_its_own() {
+    #[derive(Debug, PartialEq)]
+    enum Mine {
+        TooMany(usize),
+        Theirs(ErrorCode),
+    }
+    impl From<Error> for Mine {
+        fn from(e: Error) -> Self {
+            Self::Theirs(e.code())
+        }
+    }
+    let at_most = |max: usize| {
+        move |n: usize, _: Option<BreakSide>| {
+            if n < max {
+                Ok(())
+            } else {
+                Err(Mine::TooMany(max))
+            }
+        }
+    };
+    let json = div("", &boxes(&["h-[250px]"; 4]));
+    assert_eq!(cut(&json, 300.0, at_most(4)).unwrap().len(), 4);
+    assert_eq!(cut(&json, 300.0, at_most(3)).unwrap_err(), Mine::TooMany(3));
+    assert_eq!(cut(&json, 300.0, at_most(0)).unwrap_err(), Mine::TooMany(0));
+    // A runaway height stops there, not after making every piece.
+    let tall = div("", &boxes(&["h-[100000000px]"]));
+    assert_eq!(cut(&tall, 300.0, at_most(9)).unwrap_err(), Mine::TooMany(9));
+    for height in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+        let e = cut(&json, height, at_most(9)).unwrap_err();
+        assert_eq!(e, Mine::Theirs(ErrorCode::Invalid), "{height}");
+    }
+}
+
+#[test]
+fn a_cut_that_no_longer_moves_down_is_an_error() {
+    // The margin at the break is dropped, so the second piece starts past
+    // 2^30 px, where 32 more is the same number.
+    let json = div(
+        "",
+        &boxes(&["h-[10px]", "mt-[1073741824px] h-[1000000000000px]"]),
+    );
+    let e = cut(&json, 32.0, |n, _| {
+        assert!(n < 100, "it goes on");
+        Ok::<_, Error>(())
+    });
+    assert_eq!(e.unwrap_err().code(), ErrorCode::Invalid);
+}
+
+#[test]
+fn a_piece_can_be_of_another_height_than_the_layout() {
+    let json = div("", &boxes(&["h-[100px]"; 5]));
+    let pieces = cut(&json, 200.0, |_, _| Ok::<_, Error>(())).unwrap();
+    assert_eq!(pieces.len(), 3);
+    for piece in &pieces {
+        assert_eq!((piece.rect.width, piece.rect.height), (200.0, 200.0));
+    }
+    let pages = Pages { pages: pieces };
+    assert_eq!(at(&pages, 5), (2, 0.0));
+    assert_eq!(pieces_of_root(&pages), [200.0, 200.0, 100.0]);
+}
+
+fn pieces_of_root(pages: &Pages) -> Vec<f32> {
+    pieces(pages, 0).iter().map(|(_, r, _)| r.height).collect()
+}
+
+/// A tree with fields, laid out in 200 × 300 with a fixed area around it.
+fn fields(json: &str, f: impl FnOnce(&Tree, &otf_treeframe_style::Styles, &Fonts)) {
+    let names = Fields::new(["N", "Total"]);
+    let tree = Tree::from_json_with(json.as_bytes(), &Limits::new(), &names).unwrap();
+    let media = Media::new(200.0, 300.0);
+    let styles = compute(&tree, &Theme::new(), Base::Tailwind, media).unwrap();
+    f(&tree, &styles, &fonts());
+}
+
+fn texts(f: &Fragment, out: &mut Vec<String>) {
+    if let Content::Text(t) = &f.content {
+        out.push(t.text.clone());
+    }
+    f.children.iter().for_each(|c| texts(c, out));
+}
+
+fn text(f: &Fragment) -> Vec<String> {
+    let mut out = Vec::new();
+    texts(f, &mut out);
+    out
+}
+
+#[test]
+fn fields_read_what_the_caller_gives_for_each_area() {
+    let json = div(
+        "",
+        r##"{"type": "p", "children": [{"type": "#text", "text": "a "}, {"type": "N"}]},
+            {"type": "div", "className": "hidden", "children": [{"type": "N"}]},
+            {"type": "p", "className": "uppercase", "children": [{"type": "Total"}, {"type": "N"}]},
+            {"type": "p", "className": "fixed bottom-0", "children": [{"type": "N"}]}"##,
+    );
+    fields(&json, |tree, styles, fonts| {
+        let give = |name: &str, n: usize, area: Option<usize>| {
+            Ok(match (name, area) {
+                ("Total", _) => "ß".to_owned(),
+                (_, Some(area)) => format!("area {area}"),
+                _ => format!("n{n}"),
+            })
+        };
+        let options = LayoutOptions::new(200.0, 300.0).fields(&give);
+        let page = layout(tree, styles, fonts, &options).unwrap();
+        // Numbered in document order, the hidden one too.
+        assert_eq!(text(&page.root), ["a n0", "SSN3", "n4"]);
+        // Where each is, after `text-transform` made one longer.
+        let find = |node: usize| {
+            fn walk(f: &Fragment, node: usize) -> Option<&Fragment> {
+                let own = (f.node == Some(node)).then_some(f);
+                own.or_else(|| f.children.iter().find_map(|c| walk(c, node)))
+            }
+            match &walk(&page.root, node).unwrap().content {
+                Content::Text(t) => t
+                    .fields
+                    .iter()
+                    .map(|f| (f.name.clone(), f.number, t.text[f.range.clone()].to_owned()))
+                    .collect::<Vec<_>>(),
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(find(1), [("N".into(), 0, "n0".into())]);
+        assert_eq!(
+            find(3),
+            [
+                ("Total".into(), 2, "SS".into()),
+                ("N".into(), 3, "N3".into())
+            ]
+        );
+        // A `fixed` box reads the area it is laid out for, in its place.
+        for area in 0..2 {
+            let boxes = layout_fixed(tree, styles, fonts, &options, &page, area).unwrap();
+            assert_eq!(boxes.len(), 1);
+            assert_eq!(text(&boxes[0]), [format!("area {area}")]);
+            assert_eq!(boxes[0].repeated, area > 0);
+            assert_eq!(boxes[0].rect.y + boxes[0].rect.height, 300.0);
+        }
+        let pieces = fragment(&page, 300.0, |_, _| Ok::<_, Error>(())).unwrap();
+        assert_eq!(text(&pieces[0]), ["a n0", "SSN3"], "no `fixed` boxes");
+    });
+}
+
+#[test]
+fn a_field_without_text_is_an_error_at_its_node() {
+    let json = div(
+        "",
+        r#"{"type": "p", "children": [{"type": "N"}, {"type": "Total"}, {"type": "N"}]}"#,
+    );
+    fields(&json, |tree, styles, fonts| {
+        let e = layout(tree, styles, fonts, &LayoutOptions::new(200.0, 300.0)).unwrap_err();
+        assert_eq!(e.code(), ErrorCode::Invalid);
+        assert_eq!(e.subject(), Some("N"));
+        assert!(e.to_string().contains("at div > p[1] > N[1]"), "{e}");
+        let give = |name: &str, _: usize, _: Option<usize>| match name {
+            "Total" => Ok(String::new()),
+            _ => Err(Error::invalid("no number")),
+        };
+        // `check` finds each, the first as layout does.
+        let options = LayoutOptions::new(200.0, 300.0).fields(&give);
+        let found = otf_treeframe_layout::check(tree, styles, fonts, &options);
+        let paths: Vec<String> = found
+            .iter()
+            .map(|e| e.path().unwrap().to_string())
+            .collect();
+        assert_eq!(paths, ["div > p[1] > N[1]", "div > p[1] > N[2]"]);
+        // An empty one takes no room, and is nowhere.
+        let empty = |_: &str, _: usize, _: Option<usize>| Ok(String::new());
+        let options = LayoutOptions::new(200.0, 300.0).fields(&empty);
+        let page = layout(tree, styles, fonts, &options).unwrap();
+        assert_eq!(text(&page.root).concat(), "");
+    });
+}
+
+#[test]
+fn fixed_boxes_are_placed_in_the_fixed_area() {
+    let json = div("h-full", &boxes(&["fixed inset-0", "absolute inset-0"]));
+    fields(&json, |tree, styles, fonts| {
+        let lay = |area: Option<Rect>| {
+            let mut options = LayoutOptions::new(200.0, 300.0);
+            options.fixed_area = area;
+            let page = layout(tree, styles, fonts, &options)?;
+            let fixed = layout_fixed(tree, styles, fonts, &options, &page, 1)?;
+            assert!(fixed.len() == 1 && fixed[0].repeated && fixed[0].fixed);
+            Ok::<_, Error>((page.area, page.root.rect, fixed[0].rect))
+        };
+        let own = Rect::new(0.0, 0.0, 200.0, 300.0);
+        assert_eq!(lay(None).unwrap(), (own, own, own));
+        let sheet = Rect::new(0.0, 0.0, 260.0, 340.0);
+        assert_eq!(
+            lay(Some(Rect::new(-40.0, -10.0, 260.0, 340.0))).unwrap(),
+            (Rect::new(40.0, 10.0, 200.0, 300.0), sheet, sheet)
+        );
+        for bad in [
+            Rect::new(1.0, 0.0, 200.0, 300.0),
+            Rect::new(0.0, 0.0, 199.0, 300.0),
+            Rect::new(0.0, -10.0, 200.0, 300.0),
+            Rect::new(f32::NAN, 0.0, 200.0, 300.0),
+            Rect::new(0.0, 0.0, f32::INFINITY, 300.0),
+        ] {
+            assert_eq!(
+                lay(Some(bad)).unwrap_err().code(),
+                ErrorCode::Invalid,
+                "{bad:?}"
+            );
+        }
+    });
 }

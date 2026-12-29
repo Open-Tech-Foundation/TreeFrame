@@ -17,11 +17,11 @@ use otf_treeframe_style::{
 };
 
 use crate::block::{Ctx, Sizing, border, len, padding};
-use crate::boxtree::{BoxKind, InlineItem, Slot};
+use crate::boxtree::{BoxKind, InlineItem};
 use crate::fonts::Stack;
 use crate::fragment::{
-    Content, Fragment, InlineBox, InlineGroup, InlinePiece, Placeholder, Rect, SpanDecoration,
-    Text, TextSpan,
+    Content, Field, Fragment, InlineBox, InlineGroup, InlinePiece, Rect, SpanDecoration, Text,
+    TextSpan,
 };
 
 const OBJECT: char = '\u{FFFC}';
@@ -166,7 +166,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
     ) -> Result<Para, Error> {
         let cstyle = self.style(container);
         let mut text = String::new();
-        let mut placeholders: Vec<Placeholder> = Vec::new();
+        let mut fields: Vec<Field> = Vec::new();
         let mut specs: Vec<SpanSpec> = Vec::new();
         let mut elems: Vec<Elem> = Vec::new();
         let mut groups: Vec<InlineGroup> = Vec::new();
@@ -219,7 +219,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 InlineItem::Text {
                     text: raw,
                     style,
-                    slot,
+                    field,
                     number,
                 } => {
                     let s = self.style(*style);
@@ -229,12 +229,10 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     }
                     let start = text.len();
                     text.push_str(&piece);
-                    if let Some(slot) = slot {
-                        placeholders.push(Placeholder {
-                            number: match slot {
-                                Slot::Number(n) => Some(*n),
-                                Slot::Count => None,
-                            },
+                    if let Some(field) = field {
+                        fields.push(Field {
+                            name: field.name.clone(),
+                            number: field.number,
                             range: start..text.len(),
                         });
                     }
@@ -472,7 +470,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
             }
         }
 
-        self.transform(&mut text, &mut specs, &mut elems, &mut placeholders);
+        self.transform(&mut text, &mut specs, &mut elems, &mut fields);
 
         let has_content = !atoms.is_empty()
             || specs.iter().any(|s| matches!(s.kind, SpanKind::Static(_)))
@@ -672,7 +670,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 boxes,
                 groups,
                 lines: 0..layout_lines,
-                placeholders,
+                fields,
             }))
         };
         Ok(Para {
@@ -692,7 +690,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
         text: &mut String,
         specs: &mut [SpanSpec],
         elems: &mut [Elem],
-        placeholders: &mut [Placeholder],
+        fields: &mut [Field],
     ) {
         let transform = |s: &SpanSpec| match s.kind {
             SpanKind::Text => self.style(s.style).text_transform,
@@ -710,7 +708,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 transparent: matches!(s.kind, SpanKind::Empty | SpanKind::Static(_)),
             })
             .collect();
-        let marks: Vec<usize> = placeholders
+        let marks: Vec<usize> = fields
             .iter()
             .flat_map(|p| [p.range.start, p.range.end])
             .collect();
@@ -722,7 +720,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
         for e in elems {
             e.range = cased.range(&e.range);
         }
-        for p in placeholders {
+        for p in fields {
             p.range = cased.range(&p.range);
         }
         *text = cased.text;

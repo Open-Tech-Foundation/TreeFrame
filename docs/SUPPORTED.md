@@ -29,8 +29,6 @@ Every node is an object with a `type`. Containers, `img` and `svg` take `style` 
 | `type` | What | Its own properties |
 |---|---|---|
 | `#text` | Text | `text` (required) |
-| `PageNumber` | The page it lands on when the tree is broken into pages; else 1 | none |
-| `PageCount` | The number of pages; else 1 | none |
 | `img` | An image, by the key its bytes were registered under | `src` (required), `alt` (what it shows; `""` for decoration) |
 | `svg` | Inline SVG | `viewBox`, `width`, `height`, `xmlns`, `alt`, paint |
 | `a` | A link | `href`: `https://…`, `mailto:…`, `tel:…` or `#id` |

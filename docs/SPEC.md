@@ -87,9 +87,12 @@ A tree, built directly in Rust or read from JSON by our own reader, with limits.
   inherited. It is its text's language for otf-fonts (language forms, line
   breaks), each span having its own, and for `text-transform`, which reads a word across elements (Chrome does not).
   The root's is the document's language.
-- **`PageNumber` and `PageCount`:** text filled in by fragmentation (§5); both read
-  1 where the tree is not broken up. Whether they stay is
-  [proposed](DECISIONS.md#d12-fields-text-the-caller-fills-in).
+- **Fields:** text the caller fills in at layout, such as a page number. A field is a
+  node whose `type` is one of the names the caller gives the reader; it has no other
+  property. With no names given, which is the default, such a `type` is an error like
+  any other. `otf-treeframe-layout` asks the caller for each field's text by its name,
+  its number in the tree and the area it is for (§5). A field that gets none is an
+  error at its node, and `compose` gives none.
 
 ## 4. Styles
 
@@ -218,9 +221,9 @@ positioning, `z-index`, overflow clipping and transforms.
   left out: a collapsing table with no border at all on the right of a row
   takes the next row's left one for it.
 
-**Fragmentation:** layout can flow content through a sequence of areas of given
-sizes. Which areas, and what goes around them, is the caller's: Typeset makes them
-pages.
+**Fragmentation:** a layout can be cut into pieces of a given height, all the same
+(`fragment` in `otf-treeframe-layout`). What the pieces are, and what goes around them,
+is the caller's: Typeset makes them pages.
 
 - **How:** the flow is laid out once at the area's width, then cut at break points:
   between lines, and between in-flow siblings (blocks, flex column items, grid rows,
@@ -236,10 +239,13 @@ pages.
   the end of the area, as Chrome draws them (`box-decoration-break: slice`, the
   default). With `clone` each piece has its own, and the content makes room for them.
 
-Today `layout_pages` also does what is about pages: margins, blank pages for breaks to
-a left or right page, `fixed` boxes repeated on the whole sheet, `PageNumber` and
-`PageCount`, and a page limit. Where the two divide is
-[proposed](DECISIONS.md#d13-paginaters-divides-at-the-list-of-pieces).
+- **Sides:** a break to `left`, `right`, `recto` or `verso` is a break like any other;
+  the caller is told the side, before each piece, and decides what to do about it.
+- **A limit** on the number of pieces is the caller's: it can refuse each one, and the
+  work stops there.
+- **`fixed` boxes** are not in the pieces. The caller gets them for each area, with that
+  area's fields (`layout_fixed`), placed in the frame or in a larger rectangle around
+  it (`fixed_area`), such as a page with its margins.
 
 ## 6. Outputs
 

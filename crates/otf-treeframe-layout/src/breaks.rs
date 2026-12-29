@@ -1,115 +1,136 @@
-//! Pagination (docs/SPEC.md §5): one layout, cut into pages.
+//! Fragmentation (docs/SPEC.md §5): one layout, cut into pieces.
 //!
-//! The root element is laid out once in the page area, however far down it
-//! runs, and the pages are slices of that layout. A slice ends at a break
+//! The root element is laid out once, however far down it runs, and the
+//! pieces are slices of that layout. A slice ends at a break
 //! opportunity (CSS Fragmentation 3 §4): between two lines of a paragraph,
 //! or between in-flow siblings (blocks, flex column items, grid rows and
 //! table rows). Each opportunity is allowed, avoided (`break-*-avoid`,
 //! `break-inside-avoid` around it, a heading's `break-after: avoid`,
 //! orphans and widows) or forced (`break-before-page`, `break-after-page`).
-//! A forced break to a side (`left`, `right`, `recto`, `verso`) adds a
-//! blank page when the next page would be on the other side; pages
-//! alternate from the first, a right page in a left-to-right document and
-//! a left one in a right-to-left one, unless the first box asks for a side
-//! (CSS Paged Media 3 §3.3). A blank page holds only the `fixed` boxes.
-//! A page ends at the first forced break that fits, or else at the last
+//! A forced break may ask for a side (`left`, `right`, `recto`, `verso`),
+//! which the caller is told: only it knows which side a piece is on.
+//! A piece ends at the first forced break that fits, or else at the last
 //! allowed one, or else at the last avoided one; a box that cannot break
-//! and is taller than a page is broken inside as a last resort, and with
-//! nothing at all it is cut at the page's end.
+//! and is taller than a piece is broken inside as a last resort, and with
+//! nothing at all it is cut at the piece's end.
 //!
-//! Some boxes never break inside unless they are taller than a page: a flex
+//! Some boxes never break inside unless they are taller than a piece: a flex
 //! row, a table row, `thead` and `tfoot`, images and transformed boxes.
 //! Inline blocks and positioned boxes go with the line or position they
 //! have. A box cut by a break loses its borders, padding and corners at the
 //! cut (`box-decoration-break: slice`), or has them on every piece, with
-//! room made for them (`clone`). A box going on to the next page reaches
-//! the page area's end, as Chrome draws it, but a table ends after its last
-//! row on the page, and its `tfoot`, repeated. Its `thead` repeats at the
-//! top of each page it goes on to.
-//!
-//! `fixed` boxes repeat on every page, placed on the whole sheet.
-//! `<PageNumber/>` and `<PageCount/>` are filled in after the pages are
-//! known: the tree is laid out again with the numbers until they stop
-//! changing (at most three times), and `fixed` boxes holding them are laid
-//! out once per page.
+//! room made for them (`clone`). A box going on to the next piece reaches
+//! the piece's end, as Chrome draws it, but a table ends after its last
+//! row in the piece, and its `tfoot`, repeated. Its `thead` repeats at the
+//! top of each piece it goes on to.
 
 use std::collections::HashMap;
 
-use otf_treeframe_nodes::{Error, Limit, Tree};
+use otf_treeframe_nodes::{Error, Tree};
 use otf_treeframe_style::{
     BoxDecorationBreak, BreakBetween, BreakInside, ComputedStyle, Direction, Display,
     FlexDirection, LengthAuto, Overflow, Position, Styles,
 };
 
-use crate::fragment::{Content, Fragment, Rect, TableBorder};
-use crate::{Fonts, LayoutOptions, PageNumbers, run};
+use crate::fragment::{Content, Fragment, Page, Rect, TableBorder};
+use crate::{Fonts, LayoutOptions, run};
 
 /// Distances closer than this are the same.
 const EPS: f32 = 0.01;
 
-/// The most layouts done to settle page placeholders.
-const MAX_PASSES: usize = 3;
-
-/// A document laid out and broken into pages.
-#[derive(Debug)]
-#[non_exhaustive]
-pub struct Pages {
-    /// The page width, margins included, in CSS px.
-    pub width: f32,
-    /// The page height, margins included, in CSS px.
-    pub height: f32,
-    /// The page area each page's content is placed in.
-    pub area: Rect,
-    /// The styles fragments point into, shared by all pages.
-    pub styles: Vec<ComputedStyle>,
-    /// Each page's box, as [`Page::root`](crate::Page::root): its content
-    /// cut from the layout, and the `fixed` boxes.
-    pub pages: Vec<Fragment>,
-}
-
-/// Lays `tree` out in the page area of `options` and breaks it into pages,
-/// at most `max_pages`. See the module docs for how.
+/// Cuts the flow of `page` (from [`layout`](crate::layout)) into pieces
+/// `height` CSS px tall, at the places CSS lets it break. There is always at
+/// least one.
+///
+/// A piece is a page box as [`Page::root`] is, holding what of the root
+/// element falls in it, from the top of [`Page::area`]; its `fixed` boxes are
+/// left out ([`layout_fixed`] gives them). Its styles are [`Page::styles`].
+///
+/// `next` is called before each piece with its number, from 0, and the side
+/// the break before it asks for, if any: for the first, what a break before
+/// the first box asks for. An error from it stops the work and is returned.
+/// It is what limits the pieces: a tree a few bytes long can ask for any
+/// number of them.
+///
+/// ```
+/// use otf_treeframe_layout::{Fonts, LayoutOptions, fragment, layout};
+/// use otf_treeframe_nodes::{Error, Tree};
+/// use otf_treeframe_style::{Base, Media, Theme, compute};
+///
+/// let tree = Tree::from_json(br#"{"type": "div", "children": [
+///     {"type": "div", "style": {"height": 80}},
+///     {"type": "div", "style": {"height": 80}}]}"#)?;
+/// let styles = compute(&tree, &Theme::new(), Base::Browser, Media::new(200.0, 100.0))?;
+/// let page = layout(&tree, &styles, &Fonts::new(), &LayoutOptions::new(200.0, 100.0))?;
+/// let pieces = fragment(&page, 100.0, |number, _side| match number {
+///     0..10 => Ok(()),
+///     _ => Err(Error::invalid("over 10 pieces")),
+/// })?;
+/// assert_eq!(pieces.len(), 2);
+/// # Ok::<(), Error>(())
+/// ```
 ///
 /// # Errors
 ///
-/// As [`layout`](crate::layout), and `ERR_TREEFRAME_LIMIT` (`max_pages`) for
-/// a document that breaks into more than `max_pages` pages.
-pub fn layout_pages(
+/// `ERR_TREEFRAME_INVALID` for a height that is not finite and positive, and
+/// for content so tall that adding a piece's height no longer moves down it;
+/// and what `next` returns.
+pub fn fragment<E: From<Error>>(
+    page: &Page,
+    height: f32,
+    next: impl FnMut(usize, Option<BreakSide>) -> Result<(), E>,
+) -> Result<Vec<Fragment>, E> {
+    if !(height.is_finite() && height > 0.0) {
+        return Err(Error::invalid(format!("a piece's height {height}")).into());
+    }
+    cut(page, height, next)
+}
+
+/// The `fixed` boxes of a tree for the area numbered `area`, to add to a
+/// piece's children; empty when it has none. `page` is the tree's
+/// [`layout`](crate::layout) with the same arguments.
+///
+/// Those that hold fields are laid out again, their
+/// [`text`](LayoutOptions::fields) asked for with `area`. In every area but
+/// 0 they are [`repeated`](Fragment::repeated).
+///
+/// # Errors
+///
+/// As [`layout`](crate::layout).
+pub fn layout_fixed(
     tree: &Tree,
     styles: &Styles,
     fonts: &Fonts,
     options: &LayoutOptions<'_>,
-    max_pages: usize,
-) -> Result<Pages, Error> {
-    let mut numbers = PageNumbers::default();
-    let mut passes = 0;
-    loop {
-        passes += 1;
-        let page = run(tree, styles, fonts, &with(options, numbers.clone()), false)?;
-        let plan = Plan::new(&page.root, &page.styles, page.area, max_pages)?;
-        let (flow, in_flow) = plan.numbers(&page.root);
-        let next = PageNumbers {
-            page: 1,
-            count: u32::try_from(plan.ranges.len()).unwrap_or(u32::MAX),
-            flow,
-        };
-        if !in_flow || next == numbers || passes >= MAX_PASSES {
-            return plan.build(&page, tree, styles, fonts, options, &next);
+    page: &Page,
+    area: usize,
+) -> Result<Vec<Fragment>, Error> {
+    let fixed: Vec<&Fragment> = page.root.children.iter().filter(|c| c.fixed).collect();
+    let mut out = if fixed.iter().any(|f| has_fields(f)) {
+        let mut laid = run(tree, styles, fonts, options, Some(area))?.root.children;
+        for f in &mut laid {
+            // Static positions come from the full layout.
+            if let Some(orig) = fixed.iter().find(|o| o.node.is_some() && o.node == f.node) {
+                let s = page
+                    .styles
+                    .get(f.style)
+                    .unwrap_or_else(|| crate::block::initial_style());
+                if matches!((s.left, s.right), (LengthAuto::Auto, LengthAuto::Auto)) {
+                    f.rect.x = orig.rect.x;
+                }
+                if matches!((s.top, s.bottom), (LengthAuto::Auto, LengthAuto::Auto)) {
+                    f.rect.y = orig.rect.y;
+                }
+            }
         }
-        numbers = next;
+        laid
+    } else {
+        fixed.into_iter().cloned().collect()
+    };
+    for f in &mut out {
+        f.repeated = area > 0;
     }
-}
-
-/// `options` with these page numbers.
-fn with<'a>(options: &LayoutOptions<'a>, numbers: PageNumbers) -> LayoutOptions<'a> {
-    LayoutOptions {
-        width: options.width,
-        height: options.height,
-        image_size: options.image_size,
-        margins: options.margins,
-        cancel: options.cancel.clone(),
-        numbers,
-    }
+    Ok(out)
 }
 
 /// How hard a break is to take.
@@ -119,7 +140,7 @@ enum Class {
     Allowed,
     /// Something asks to avoid it.
     Avoided,
-    /// Inside a box that does not break, taller than a page.
+    /// Inside a box that does not break, taller than a piece.
     LastResort,
 }
 
@@ -128,17 +149,17 @@ enum Class {
 struct Candidate {
     /// The bottom of the content before it.
     end: f32,
-    /// The top of the content after it: the next page starts here.
+    /// The top of the content after it: the next piece starts here.
     start: f32,
     class: Class,
     forced: bool,
-    /// The side of the page a forced break goes on to, if it asks for one.
-    side: Option<PageSide>,
+    /// The side a forced break goes on to, if it asks for one.
+    side: Option<BreakSide>,
     /// The boxes (by element) it cuts that have something to repeat around
     /// it, outermost first: tables, their `thead` and `tfoot`; boxes with
     /// `box-decoration-break: clone`, their edges.
     open: Vec<usize>,
-    /// Half the collapsed line it goes along, which each page shows whole.
+    /// Half the collapsed line it goes along, which each piece shows whole.
     half: f32,
 }
 
@@ -150,31 +171,30 @@ enum Edge {
     Forced,
 }
 
-/// A page's side in a spread.
+/// The side of a spread a break asks to go on to. `recto` and `verso` are
+/// given as the side they are in the root's direction: recto is right left to
+/// right, and left right to left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PageSide {
+pub enum BreakSide {
+    /// `break-before: left`, say.
     Left,
+    /// `break-before: right`, say.
     Right,
-}
-
-impl PageSide {
-    fn other(self) -> Self {
-        match self {
-            Self::Left => Self::Right,
-            Self::Right => Self::Left,
-        }
-    }
 }
 
 /// The side a break asks for, with recto and verso in a document of this
 /// direction.
-fn side_of(value: BreakBetween, rtl: bool) -> Option<PageSide> {
-    let recto = if rtl { PageSide::Left } else { PageSide::Right };
+fn side_of(value: BreakBetween, rtl: bool) -> Option<BreakSide> {
+    let (recto, verso) = if rtl {
+        (BreakSide::Left, BreakSide::Right)
+    } else {
+        (BreakSide::Right, BreakSide::Left)
+    };
     match value {
-        BreakBetween::Left => Some(PageSide::Left),
-        BreakBetween::Right => Some(PageSide::Right),
+        BreakBetween::Left => Some(BreakSide::Left),
+        BreakBetween::Right => Some(BreakSide::Right),
         BreakBetween::Recto => Some(recto),
-        BreakBetween::Verso => Some(recto.other()),
+        BreakBetween::Verso => Some(verso),
         _ => None,
     }
 }
@@ -188,7 +208,7 @@ fn edge_of(value: BreakBetween) -> Edge {
         | BreakBetween::Verso
         | BreakBetween::All => Edge::Forced,
         BreakBetween::Avoid | BreakBetween::AvoidPage => Edge::Avoid,
-        // `column` breaks only columns, and pages have none.
+        // `column` breaks only columns, and pieces have none.
         _ => Edge::Auto,
     }
 }
@@ -225,31 +245,28 @@ impl Table {
     }
 }
 
-/// One page's slice of the layout.
+/// One piece's slice of the layout.
 #[derive(Clone, Debug)]
 struct Range {
     /// Where it starts, in the layout.
     a: f32,
-    /// Where its content ends; infinite on the last page.
+    /// Where its content ends; infinite in the last piece.
     b: f32,
-    /// Tables and cloned boxes going on from the page before, outermost first.
+    /// Tables and cloned boxes going on from the piece before, outermost first.
     start_open: Vec<usize>,
-    /// Those going on to the next page, outermost first.
+    /// Those going on to the next piece, outermost first.
     end_open: Vec<usize>,
     /// Room for the half of a collapsed line that sticks out of the rows
-    /// before the break, at the page's top and at its end, where no header
+    /// before the break, at the piece's top and at its end, where no header
     /// or footer has it.
     lines: (f32, f32),
-    /// A page added so the next one is on the side a break asks for: it
-    /// holds no content.
-    blank: bool,
 }
 
-/// Where the pages break.
+/// What every slice needs to know.
 struct Plan<'p> {
     styles: &'p [ComputedStyle],
+    /// Where each piece's content goes.
     area: Rect,
-    ranges: Vec<Range>,
     tables: HashMap<usize, Table>,
 }
 
@@ -270,7 +287,7 @@ fn transformed(style: &ComputedStyle) -> bool {
         || style.scale.y != 1.0
 }
 
-/// A box that does not break inside unless it is taller than a page.
+/// A box that does not break inside unless it is taller than a piece.
 fn monolithic(f: &Fragment, style: &ComputedStyle) -> bool {
     matches!(
         style.display,
@@ -314,7 +331,7 @@ impl<'p> Walk<'p> {
         start: f32,
         class: Class,
         forced: bool,
-        side: Option<PageSide>,
+        side: Option<BreakSide>,
         open: &[usize],
         half: f32,
     ) {
@@ -333,9 +350,9 @@ impl<'p> Walk<'p> {
 
     /// What a break before (`first`) or after `f` asks for, with what its
     /// first or last in-flow descendants ask for at the same edge, and the
-    /// page side it asks for. Of several sides the latest in the flow wins:
+    /// side it asks for. Of several sides the latest in the flow wins:
     /// the innermost before a box, the outermost after it.
-    fn edge(&self, f: &Fragment, first: bool) -> (Edge, Option<PageSide>) {
+    fn edge(&self, f: &Fragment, first: bool) -> (Edge, Option<BreakSide>) {
         let mut out = Edge::Auto;
         let mut side = None;
         let mut cur = f;
@@ -615,292 +632,169 @@ fn extent(f: &Fragment, y: f32, styles: &[ComputedStyle]) -> f32 {
     low
 }
 
-impl<'p> Plan<'p> {
-    /// Chooses the breaks of `root`'s flow (its children but the `fixed`
-    /// ones) in pages of `area`.
-    fn new(
-        root: &Fragment,
-        styles: &'p [ComputedStyle],
-        area: Rect,
-        max_pages: usize,
-    ) -> Result<Self, Error> {
-        let flow: Vec<&Fragment> = root.children.iter().filter(|c| !c.fixed).collect();
-        // The root element's direction sets which side recto is.
-        let rtl = flow
+/// Chooses the breaks of `page`'s flow (its children but the `fixed` ones)
+/// and cuts a piece at each.
+fn cut<E: From<Error>>(
+    page: &Page,
+    height: f32,
+    mut next_piece: impl FnMut(usize, Option<BreakSide>) -> Result<(), E>,
+) -> Result<Vec<Fragment>, E> {
+    let styles = &page.styles[..];
+    let area = Rect {
+        height,
+        ..page.area
+    };
+    let mut page_box = page.root.rect;
+    if height != page.area.height {
+        page_box.height += height - page.area.height;
+    }
+    let flow: Vec<&Fragment> = page.root.children.iter().filter(|c| !c.fixed).collect();
+    // The root element's direction sets which side recto is.
+    let rtl = flow
+        .iter()
+        .find(|c| c.node == Some(0))
+        .and_then(|c| styles.get(c.style))
+        .is_some_and(|s| s.direction == Direction::Rtl);
+    let mut walk = Walk {
+        styles,
+        rtl,
+        area_h: area.height,
+        found: Vec::new(),
+        tables: HashMap::new(),
+        lines: Vec::new(),
+    };
+    let mut bottom = area.y;
+    for c in &flow {
+        if !out_of_flow(walk.style(c.style)) {
+            walk.walk(c, c.rect.y, false, false, &[]);
+        }
+        bottom = bottom.max(extent(c, c.rect.y, styles));
+    }
+    // What a break before the first box asks for (propagated from its
+    // first descendants, as `edge` does; CSS Fragmentation 3 §3.1.1) is
+    // the first piece's side: there is nothing to break from.
+    let first_side = flow
+        .iter()
+        .find(|c| !out_of_flow(walk.style(c.style)))
+        .and_then(|c| walk.edge(c, true).1);
+    next_piece(0, first_side)?;
+    let Walk {
+        mut found, tables, ..
+    } = walk;
+    found.sort_by(|p, q| p.end.total_cmp(&q.end));
+    let plan = Plan {
+        styles,
+        area,
+        tables,
+    };
+    let tables = &plan.tables;
+    let foot = |c: &Candidate| -> f32 {
+        c.open
             .iter()
-            .find(|c| c.node == Some(0))
-            .and_then(|c| styles.get(c.style))
-            .is_some_and(|s| s.direction == Direction::Rtl);
-        let mut walk = Walk {
-            styles,
-            rtl,
-            area_h: area.height,
-            found: Vec::new(),
-            tables: HashMap::new(),
-            lines: Vec::new(),
-        };
-        let mut bottom = area.y;
+            .filter_map(|n| tables.get(n))
+            .map(Table::foot_height)
+            .sum()
+    };
+    let mut pieces: Vec<Fragment> = Vec::new();
+    let slice = |range: &Range, first: bool, last: bool| {
+        let slice = Slice::new(&plan, range, first, last);
+        let mut root = Fragment::new(page.root.style, None, page_box);
         for c in &flow {
-            if !out_of_flow(walk.style(c.style)) {
-                walk.walk(c, c.rect.y, false, false, &[]);
+            if let Some((mut f, top)) = slice.slice(c, c.rect.y, Around::default()) {
+                f.rect.y = top;
+                root.children.push(f);
             }
-            bottom = bottom.max(extent(c, c.rect.y, styles));
         }
-        // The first page's side. CSS Paged Media 3 §3.3 "Page Progression"
-        // (https://drafts.csswg.org/css-page-3/#progression, Editor's Draft
-        // of 21 October 2026; the same in the Working Draft of 14 September
-        // 2023): "In documents with a left-to-right page progression the
-        // first page of the document is a right page, and vice versa." The
-        // progression follows the root's inline base direction. And: "To
-        // explicitly force a document to begin printing on a left or right
-        // page, authors can specify a break-before value that [...]
-        // propagates a page break to the root. The UA must suppress the
-        // first (empty) page(s) in this case." So a side asked for before
-        // the first box (propagated from its first descendants, as `edge`
-        // does; CSS Fragmentation 3 §3.1.1) makes the first page that side,
-        // with no blank page before it.
-        let first_side = flow
+        root
+    };
+    let mut a = area.y;
+    let mut start_open: Vec<usize> = Vec::new();
+    // The room for the half line along a break: a repeated header or
+    // footer of the table it is in has its own, and what the two differ
+    // by keeps lines on the pixels they were on.
+    let line = |c: &Candidate| {
+        let table = c.open.last().and_then(|n| tables.get(n));
+        let beside = |repeat: Option<f32>| (c.half - repeat.unwrap_or(0.0)).abs();
+        (
+            beside(table.and_then(|t| t.head.as_ref()).map(|r| r.half)),
+            beside(table.and_then(|t| t.foot.as_ref()).map(|r| r.half)),
+        )
+    };
+    let mut lead = 0.0;
+    let mut first = 0;
+    loop {
+        let head: f32 = start_open
             .iter()
-            .find(|c| !out_of_flow(walk.style(c.style)))
-            .and_then(|c| walk.edge(c, true).1)
-            .unwrap_or(if rtl { PageSide::Left } else { PageSide::Right });
-        let side_of_page = |k: usize| {
-            if k.is_multiple_of(2) {
-                first_side
-            } else {
-                first_side.other()
-            }
-        };
-        let Walk {
-            mut found, tables, ..
-        } = walk;
-        found.sort_by(|p, q| p.end.total_cmp(&q.end));
-        let foot = |c: &Candidate| -> f32 {
-            c.open
-                .iter()
-                .filter_map(|n| tables.get(n))
-                .map(Table::foot_height)
-                .sum()
-        };
-        if max_pages == 0 {
-            return Err(Error::limit_exceeded(Limit::Pages, max_pages));
+            .filter_map(|n| tables.get(n))
+            .map(Table::head_height)
+            .sum();
+        let mut cap = area.height - head - lead;
+        if cap < 1.0 {
+            // Headers that leave no room do not repeat.
+            cap = area.height;
+            start_open.clear();
         }
-        let mut ranges = Vec::new();
-        let mut a = area.y;
-        let mut start_open: Vec<usize> = Vec::new();
-        // The room for the half line along a break: a repeated header or
-        // footer of the table it is in has its own, and what the two differ
-        // by keeps lines on the pixels they were on.
-        let line = |c: &Candidate| {
-            let table = c.open.last().and_then(|n| tables.get(n));
-            let beside = |repeat: Option<f32>| (c.half - repeat.unwrap_or(0.0)).abs();
-            (
-                beside(table.and_then(|t| t.head.as_ref()).map(|r| r.half)),
-                beside(table.and_then(|t| t.foot.as_ref()).map(|r| r.half)),
-            )
-        };
-        let mut lead = 0.0;
-        let mut first = 0;
-        loop {
-            let head: f32 = start_open
-                .iter()
-                .filter_map(|n| tables.get(n))
-                .map(Table::head_height)
-                .sum();
-            let mut cap = area.height - head - lead;
-            if cap < 1.0 {
-                // Headers that leave no room do not repeat.
-                cap = area.height;
-                start_open.clear();
-            }
-            while found.get(first).is_some_and(|c| c.end <= a + EPS) {
-                first += 1;
-            }
-            let mut best: Option<&Candidate> = None;
-            for c in found.iter().skip(first) {
-                if c.end - a > cap + EPS {
-                    break;
-                }
-                if c.start <= a + EPS || c.end - a + foot(c) + line(c).1 > cap + EPS {
-                    continue;
-                }
-                if c.forced {
-                    best = Some(c);
-                    break;
-                }
-                let better = best
-                    .is_none_or(|b| c.class < b.class || (c.class == b.class && c.end >= b.end));
-                if better {
-                    best = Some(c);
-                }
-            }
-            let forced = best.is_some_and(|c| c.forced);
-            if !forced && bottom <= a + cap + EPS {
-                // The rest fits, and nothing forces a break before.
-                ranges.push(Range {
-                    a,
-                    b: f32::INFINITY,
-                    start_open,
-                    end_open: Vec::new(),
-                    lines: (lead, 0.0),
-                    blank: false,
-                });
+        while found.get(first).is_some_and(|c| c.end <= a + EPS) {
+            first += 1;
+        }
+        let mut best: Option<&Candidate> = None;
+        for c in found.iter().skip(first) {
+            if c.end - a > cap + EPS {
                 break;
             }
-            let (b, next, end_open, side) = match best {
-                Some(c) => (c.end, c.start, c.open.clone(), c.side),
-                // Nothing fits: cut at the page's end.
-                None => (a + cap, a + cap, Vec::new(), None),
-            };
-            let (next_lead, trail) = best.map_or((0.0, 0.0), line);
-            ranges.push(Range {
+            if c.start <= a + EPS || c.end - a + foot(c) + line(c).1 > cap + EPS {
+                continue;
+            }
+            if c.forced {
+                best = Some(c);
+                break;
+            }
+            let better =
+                best.is_none_or(|b| c.class < b.class || (c.class == b.class && c.end >= b.end));
+            if better {
+                best = Some(c);
+            }
+        }
+        let forced = best.is_some_and(|c| c.forced);
+        if !forced && bottom <= a + cap + EPS {
+            // The rest fits, and nothing forces a break before.
+            let range = Range {
                 a,
-                b,
+                b: f32::INFINITY,
                 start_open,
-                end_open: end_open.clone(),
-                lines: (lead, trail),
-                blank: false,
-            });
-            if ranges.len() >= max_pages {
-                return Err(Error::limit_exceeded(Limit::Pages, max_pages));
-            }
-            // Pages are counted from 0 here: the next is `ranges.len()`.
-            if side.is_some_and(|s| s != side_of_page(ranges.len())) {
-                ranges.push(Range {
-                    a: next,
-                    b: next,
-                    start_open: Vec::new(),
-                    end_open: Vec::new(),
-                    lines: (0.0, 0.0),
-                    blank: true,
-                });
-                if ranges.len() >= max_pages {
-                    return Err(Error::limit_exceeded(Limit::Pages, max_pages));
-                }
-            }
-            a = next;
-            start_open = end_open;
-            lead = next_lead;
+                end_open: Vec::new(),
+                lines: (lead, 0.0),
+            };
+            pieces.push(slice(&range, pieces.is_empty(), true));
+            return Ok(pieces);
         }
-        Ok(Self {
-            styles,
-            area,
-            ranges,
-            tables,
-        })
-    }
-
-    /// The page a point of the layout falls on.
-    fn page_of(&self, y: f32) -> usize {
-        self.ranges
-            .partition_point(|r| r.a <= y + EPS)
-            .saturating_sub(1)
-    }
-
-    /// The page each `<PageNumber/>` in the flow landed on, and whether the
-    /// flow holds any placeholder at all.
-    fn numbers(&self, root: &Fragment) -> (Vec<Option<u32>>, bool) {
-        let mut flow: Vec<Option<u32>> = Vec::new();
-        let mut any = false;
-        let mut stack: Vec<(&Fragment, f32)> = root
-            .children
-            .iter()
-            .filter(|c| !c.fixed)
-            .map(|c| (c, c.rect.y))
-            .collect();
-        while let Some((f, y)) = stack.pop() {
-            if let Content::Text(t) = &f.content {
-                for p in &t.placeholders {
-                    any = true;
-                    let Some(n) = p.number else { continue };
-                    let line = t
-                        .layout
-                        .lines
-                        .iter()
-                        .find(|l| l.range.contains(&p.range.start))
-                        .or(t.layout.lines.last());
-                    let at = y + t.y + line.map_or(0.0, |l| l.top + l.height / 2.0);
-                    let page = u32::try_from(self.page_of(at) + 1).unwrap_or(u32::MAX);
-                    if flow.len() <= n {
-                        flow.resize(n + 1, None);
-                    }
-                    if let Some(slot) = flow.get_mut(n) {
-                        *slot = Some(page);
-                    }
-                }
-            }
-            stack.extend(f.children.iter().map(|c| (c, y + c.rect.y)));
+        let (b, next, end_open, side) = match best {
+            Some(c) => (c.end, c.start, c.open.clone(), c.side),
+            // Nothing fits: cut at the piece's end.
+            None => (a + cap, a + cap, Vec::new(), None),
+        };
+        let (next_lead, trail) = best.map_or((0.0, 0.0), line);
+        let range = Range {
+            a,
+            b,
+            start_open,
+            end_open: end_open.clone(),
+            lines: (lead, trail),
+        };
+        pieces.push(slice(&range, pieces.is_empty(), false));
+        next_piece(pieces.len(), side)?;
+        if next <= a {
+            return Err(
+                Error::invalid(format!("content too tall to cut into pieces of {height}")).into(),
+            );
         }
-        (flow, any)
+        a = next;
+        start_open = end_open;
+        lead = next_lead;
     }
+}
 
-    /// Cuts the pages out of `page`, adding the `fixed` boxes to each.
-    fn build(
-        &self,
-        page: &crate::Page,
-        tree: &Tree,
-        styles: &Styles,
-        fonts: &Fonts,
-        options: &LayoutOptions<'_>,
-        numbers: &PageNumbers,
-    ) -> Result<Pages, Error> {
-        let fixed: Vec<&Fragment> = page.root.children.iter().filter(|c| c.fixed).collect();
-        let per_page = fixed.iter().any(|f| has_placeholders(f));
-        let count = self.ranges.len();
-        let mut pages = Vec::with_capacity(count);
-        for (k, range) in self.ranges.iter().enumerate() {
-            options.cancel.check()?;
-            let slice = Slice::new(self, range, k == 0, k + 1 == count);
-            let mut root = Fragment::new(page.root.style, None, page.root.rect);
-            let flow = page
-                .root
-                .children
-                .iter()
-                .filter(|c| !c.fixed && !range.blank);
-            for c in flow {
-                if let Some((mut f, top)) = slice.slice(c, c.rect.y, Around::default()) {
-                    f.rect.y = top;
-                    root.children.push(f);
-                }
-            }
-            if per_page {
-                let numbers = PageNumbers {
-                    page: u32::try_from(k + 1).unwrap_or(u32::MAX),
-                    count: numbers.count,
-                    flow: numbers.flow.clone(),
-                };
-                let laid = run(tree, styles, fonts, &with(options, numbers), true)?;
-                for mut f in laid.root.children {
-                    // Static positions come from the full layout.
-                    if let Some(orig) = fixed.iter().find(|o| o.node.is_some() && o.node == f.node)
-                    {
-                        let s = self.style(f.style);
-                        if matches!((s.left, s.right), (LengthAuto::Auto, LengthAuto::Auto)) {
-                            f.rect.x = orig.rect.x;
-                        }
-                        if matches!((s.top, s.bottom), (LengthAuto::Auto, LengthAuto::Auto)) {
-                            f.rect.y = orig.rect.y;
-                        }
-                    }
-                    root.children.push(f);
-                }
-            } else {
-                root.children.extend(fixed.iter().map(|f| (*f).clone()));
-            }
-            for f in root.children.iter_mut().filter(|f| f.fixed) {
-                f.repeated = k > 0;
-            }
-            pages.push(root);
-        }
-        Ok(Pages {
-            width: page.width,
-            height: page.height,
-            area: page.area,
-            styles: page.styles.clone(),
-            pages,
-        })
-    }
-
+impl<'p> Plan<'p> {
     fn style(&self, i: usize) -> &'p ComputedStyle {
         self.styles
             .get(i)
@@ -908,11 +802,11 @@ impl<'p> Plan<'p> {
     }
 }
 
-/// Whether `f` or a box inside holds a page placeholder.
-fn has_placeholders(f: &Fragment) -> bool {
+/// Whether `f` or a box inside holds a field.
+fn has_fields(f: &Fragment) -> bool {
     let mut stack = vec![f];
     while let Some(f) = stack.pop() {
-        if matches!(&f.content, Content::Text(t) if !t.placeholders.is_empty()) {
+        if matches!(&f.content, Content::Text(t) if !t.fields.is_empty()) {
             return true;
         }
         stack.extend(f.children.iter());
@@ -920,13 +814,13 @@ fn has_placeholders(f: &Fragment) -> bool {
     false
 }
 
-/// Cuts one page's slice.
+/// Cuts one piece.
 struct Slice<'s, 'p> {
     plan: &'s Plan<'p>,
     range: &'s Range,
-    /// The layout from here up belongs to this page.
+    /// The layout from here up belongs to this piece.
     lo: f32,
-    /// The layout from here down belongs to later pages.
+    /// The layout from here down belongs to later pieces.
     hi: f32,
     first: bool,
     last: bool,
@@ -934,14 +828,14 @@ struct Slice<'s, 'p> {
     head: f32,
 }
 
-/// What surrounds a box on a page.
+/// What surrounds a box in a piece.
 #[derive(Clone, Copy, Default)]
 struct Around {
-    /// The height of what the boxes around it repeat at the page's top.
+    /// The height of what the boxes around it repeat at the piece's top.
     heads: f32,
     /// The height of what they repeat at its end.
     feet: f32,
-    /// How many of the boxes around it go on to the next page and repeat
+    /// How many of the boxes around it go on to the next piece and repeat
     /// something.
     open: usize,
     /// One of those is a table.
@@ -963,12 +857,12 @@ impl<'s, 'p> Slice<'s, 'p> {
         }
     }
 
-    /// A point of the layout on this page.
+    /// A point of the layout on this piece.
     fn map(&self, y: f32) -> f32 {
         y - self.range.a + self.plan.area.y + self.head
     }
 
-    /// Where the content before the break ends on the page.
+    /// Where the content before the break ends in the piece.
     fn end(&self) -> f32 {
         self.map(self.range.b) + self.range.lines.1
     }
@@ -985,8 +879,8 @@ impl<'s, 'p> Slice<'s, 'p> {
             .sum()
     }
 
-    /// `f`, whose top is at `y` in the layout, as it shows on this page, and
-    /// its top on the page; `None` if it is not on it.
+    /// `f`, whose top is at `y` in the layout, as it shows on this piece, and
+    /// its top in the piece; `None` if it is not on it.
     fn slice(&self, f: &Fragment, y: f32, around: Around) -> Option<(Fragment, f32)> {
         let bottom = y + f.rect.height;
         // Cells reach out of their row when they span more.
@@ -1050,7 +944,7 @@ impl<'s, 'p> Slice<'s, 'p> {
                 (b - t > EPS).then(|| Rect::new(a.x, self.map(t) - top, a.width, b - t))
             })
             .collect();
-        // The marker is on the item's first line, so on its first page.
+        // The marker is on the item's first line, so on its first piece.
         if !cut_before {
             out.marker.clone_from(&f.marker);
         }
@@ -1104,7 +998,7 @@ impl<'s, 'p> Slice<'s, 'p> {
         Some((out, top))
     }
 
-    /// `f`'s content on this page.
+    /// `f`'s content on this piece.
     #[allow(clippy::too_many_arguments)]
     fn content(
         &self,

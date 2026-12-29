@@ -1,0 +1,276 @@
+diff --git a/crates/otf-typeset/src/images.rs b/crates/otf-typeset/src/images.rs
+index fa077ae..b51fec7 100644
+--- a/crates/otf-typeset/src/images.rs
++++ b/crates/otf-typeset/src/images.rs
+@@ -5,7 +5,9 @@ use std::io::Cursor;
+ use std::sync::Arc;
+ 
+ use otf_pixels::{EncodeOptions, Format, Image, ImageDescriptor, Orientation, PixelFormat};
+-use otf_treeframe_nodes::{Error, ImageSource, Limit, Node, NodePath, Segment, Tree};
++use otf_treeframe_nodes::{ImageSource, Node, NodePath, Segment};
++
++use crate::{Error, Limit, Tree};
+ 
+ use crate::{DecodedImage, Resources};
+ 
+@@ -50,7 +52,7 @@ pub(crate) fn decode(
+     struct Frame<'t> {
+         children: &'t [Node],
+         next: usize,
+-        counts: HashMap<&'static str, usize>,
++        counts: HashMap<&'t str, usize>,
+     }
+     let root = tree.root();
+     let mut path = NodePath::new();
+diff --git a/crates/otf-typeset/src/lib.rs b/crates/otf-typeset/src/lib.rs
+index 9af64ee..55a614e 100644
+--- a/crates/otf-typeset/src/lib.rs
++++ b/crates/otf-typeset/src/lib.rs
+@@ -77,7 +77,9 @@
+ 
+ #[cfg(feature = "raster")]
+ mod images;
++mod error;
+ mod page;
++mod pages;
+ #[cfg(feature = "pdf")]
+ mod pdf;
+ #[cfg(feature = "raster")]
+@@ -85,6 +87,7 @@ mod raster;
+ pub mod reference;
+ #[cfg(feature = "svg")]
+ mod svg;
++mod tree;
+ mod validate;
+ 
+ use std::collections::HashMap;
+@@ -98,9 +101,12 @@ pub use otf_2d_engine_color::Color;
+ pub use otf_2d_engine_scene::Scene;
+ pub use otf_treeframe_layout::{Face, Fonts, Page, Sides};
+ pub use otf_treeframe_style::{Base, ColorScheme, Theme};
+-pub use otf_treeframe_nodes::{CancelToken, Error, ErrorCode, Limit, Limits, Tree};
++pub use otf_treeframe_nodes::{CancelToken, ErrorCode, Limits};
+ 
++pub use crate::error::{Error, Limit};
+ pub use crate::page::{PageSize, Unit};
++pub use crate::pages::{Pages, layout_pages};
++pub use crate::tree::{PAGE_COUNT, PAGE_NUMBER, Tree, fields};
+ 
+ /// [`PageOptions::max_image_pixels`]'s default: pixels of all images,
+ /// decoded.
+@@ -147,7 +153,7 @@ impl Resources {
+     ///
+     /// `ERR_TREEFRAME_INVALID` if it is not a font.
+     pub fn add_font(&mut self, data: impl Into<Arc<[u8]>>) -> Result<usize, Error> {
+-        self.fonts.add(data)
++        Ok(self.fonts.add(data)?)
+     }
+ 
+     /// Adds an encoded image (PNG, JPEG, WebP or AVIF) for `img` elements
+@@ -192,7 +198,7 @@ pub struct PageOptions {
+ impl PageOptions {
+     /// An error once the render was cancelled.
+     pub(crate) fn go_on(&self) -> Result<(), Error> {
+-        self.cancel.as_ref().map_or(Ok(()), CancelToken::check)
++        Ok(self.cancel.as_ref().map_or(Ok(()), CancelToken::check)?)
+     }
+ 
+     /// What stops the render: a token nobody has, if none was given.
+@@ -379,8 +385,8 @@ impl Laid {
+ pub(crate) fn no_raster_sizer(
+     _: usize,
+     _: &otf_treeframe_nodes::ImageSource,
+-) -> Result<(f32, f32), Error> {
+-    Err(Error::unsupported("images need the `raster` feature"))
++) -> Result<(f32, f32), otf_treeframe_nodes::Error> {
++    Err(otf_treeframe_nodes::Error::unsupported("images need the `raster` feature"))
+ }
+ 
+ /// Styles and lays `tree` out: on one page, or broken into pages.
+@@ -401,28 +407,28 @@ pub(crate) fn lay_out(
+     let decoded = ready.decoded;
+     #[cfg(feature = "raster")]
+     let sizer =
+-        |node: usize, source: &otf_treeframe_nodes::ImageSource| -> Result<(f32, f32), Error> {
++        |node: usize, source: &otf_treeframe_nodes::ImageSource| -> Result<(f32, f32), otf_treeframe_nodes::Error> {
+             decoded
+                 .size(node, source)
+-                .ok_or_else(|| Error::invalid("image: not decoded"))
++                .ok_or_else(|| otf_treeframe_nodes::Error::invalid("image: not decoded"))
+         };
+     #[cfg(not(feature = "raster"))]
+     let sizer = no_raster_sizer;
+     let layout_options = otf_treeframe_layout::LayoutOptions::new(width, height)
+         .image_size(&sizer)
+-        .margins(m)
+         .cancel(options.token());
+     let (page_w, page_h, styles, pages) = if paginate {
+-        let pages = otf_treeframe_layout::layout_pages(
++        let pages = pages::layout_pages(
+             tree,
+             &styles,
+             &resources.fonts,
+             &layout_options,
++            m,
+             options.max_pages,
+         )?;
+         (pages.width, pages.height, pages.styles, pages.pages)
+     } else {
+-        let page = otf_treeframe_layout::layout(tree, &styles, &resources.fonts, &layout_options)?;
++        let page = pages::layout_page(tree, &styles, &resources.fonts, &layout_options, m)?;
+         (page.width, page.height, page.styles, vec![page.root])
+     };
+     #[cfg(feature = "raster")]
+diff --git a/crates/otf-typeset/src/page.rs b/crates/otf-typeset/src/page.rs
+index a333b90..16e08b0 100644
+--- a/crates/otf-typeset/src/page.rs
++++ b/crates/otf-typeset/src/page.rs
+@@ -173,11 +173,11 @@ pub(crate) fn turned(width: f32, height: f32, wide: bool) -> (f32, f32) {
+ }
+ 
+ /// `ERR_TREEFRAME_INVALID` unless both sides are finite and positive.
+-pub(crate) fn check(width: f32, height: f32) -> Result<(), otf_treeframe_nodes::Error> {
++pub(crate) fn check(width: f32, height: f32) -> Result<(), crate::Error> {
+     if width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0 {
+         Ok(())
+     } else {
+-        Err(otf_treeframe_nodes::Error::invalid(format!(
++        Err(crate::Error::invalid(format!(
+             "page size {width} × {height} (each side must be finite and above zero)"
+         )))
+     }
+diff --git a/crates/otf-typeset/src/pdf.rs b/crates/otf-typeset/src/pdf.rs
+index a3fcdc4..61fe4aa 100644
+--- a/crates/otf-typeset/src/pdf.rs
++++ b/crates/otf-typeset/src/pdf.rs
+@@ -19,7 +19,9 @@ use otf_treeframe_paint::{Registry, Tags, paint_tagged};
+ use otf_treeframe_style::{
+     BackgroundImage, BlendMode as CssBlend, Color, ComputedStyle, Isolation, Length,
+ };
+-use otf_treeframe_nodes::{Error, HeaderScope, Href, Node, Tag, Text, Tree};
++use otf_treeframe_nodes::{HeaderScope, Href, Node, Tag, Text};
++
++use crate::{Error, Tree};
+ 
+ use crate::validate::Output;
+ use crate::{PageOptions, Resources, Sides, lay_out};
+diff --git a/crates/otf-typeset/src/raster.rs b/crates/otf-typeset/src/raster.rs
+index 386f1bf..d896d8c 100644
+--- a/crates/otf-typeset/src/raster.rs
++++ b/crates/otf-typeset/src/raster.rs
+@@ -4,7 +4,7 @@
+ use otf_2d_engine_cpu::{CpuRenderer, ImageView, PixelFormat, Pixmap, RenderParams};
+ use otf_2d_engine_geom::Affine;
+ use otf_pixels::{EncodeOptions, Format};
+-use otf_treeframe_nodes::{Error, Tree};
++use crate::{Error, Tree};
+ 
+ use crate::{Color, PageOptions, Resources, render_page};
+ 
+diff --git a/crates/otf-typeset/src/reference.rs b/crates/otf-typeset/src/reference.rs
+index e9fbe96..afa56a5 100644
+--- a/crates/otf-typeset/src/reference.rs
++++ b/crates/otf-typeset/src/reference.rs
+@@ -28,7 +28,9 @@ use otf_treeframe_style::Theme;
+ use otf_treeframe_style::reference as style;
+ use otf_treeframe_style::reference::{Group, StyleProperty};
+ use otf_treeframe_nodes::gaps::{Gap, GapKind};
+-use otf_treeframe_nodes::{Limit, Limits, Tag};
++use otf_treeframe_nodes::{Limits, Tag};
++
++use crate::Limit;
+ 
+ use crate::validate::json_string;
+ use crate::{PageSize, Unit};
+diff --git a/crates/otf-typeset/src/svg.rs b/crates/otf-typeset/src/svg.rs
+index 0ab3b8c..6e17cf1 100644
+--- a/crates/otf-typeset/src/svg.rs
++++ b/crates/otf-typeset/src/svg.rs
+@@ -5,7 +5,7 @@ use std::borrow::Cow;
+ 
+ use otf_2d_engine_geom::Size;
+ use otf_2d_engine_svg::{EncodedImage, SvgError, render_svg as write_svg};
+-use otf_treeframe_nodes::{Error, Tree};
++use crate::{Error, Tree};
+ 
+ use crate::{DecodedImage, PageOptions, Resources, render_page};
+ 
+diff --git a/crates/otf-typeset/src/validate.rs b/crates/otf-typeset/src/validate.rs
+index 6757e53..5b54260 100644
+--- a/crates/otf-typeset/src/validate.rs
++++ b/crates/otf-typeset/src/validate.rs
+@@ -9,7 +9,7 @@
+ use std::fmt::Write as _;
+ 
+ use otf_treeframe_style::{Media, Styles};
+-use otf_treeframe_nodes::{Error, Limit, Tree};
++use crate::{Error, Limit, Tree};
+ 
+ use crate::{PageOptions, Resources, page};
+ 
+@@ -143,7 +143,7 @@ pub struct Diagnostic {
+ impl From<&Error> for Diagnostic {
+     fn from(error: &Error) -> Self {
+         Self {
+-            code: error.code().as_str(),
++            code: error.code_name(),
+             path: error.path().map(ToString::to_string),
+             subject: error.subject().map(str::to_owned),
+             message: error.message().to_owned(),
+@@ -390,7 +390,7 @@ pub(crate) fn before_layout(
+         Some(p) => {
+             let (styles, found) =
+                 otf_treeframe_style::compute_checked(tree, &resources.theme, options.base, media);
+-            p.extend(found);
++            p.extend(found.into_iter().map(Error::from));
+             styles
+         }
+         None => Some(otf_treeframe_style::compute_cancellable(
+@@ -423,18 +423,18 @@ pub(crate) fn before_layout(
+             #[cfg(feature = "raster")]
+             let sizer = |node: usize,
+                          source: &otf_treeframe_nodes::ImageSource|
+-             -> Result<(f32, f32), Error> {
++             -> Result<(f32, f32), otf_treeframe_nodes::Error> {
+                 // An image that failed to decode is reported already.
+                 Ok(decoded.size(node, source).unwrap_or((1.0, 1.0)))
+             };
+             #[cfg(not(feature = "raster"))]
+             let sizer = crate::no_raster_sizer;
+-            p.extend(otf_treeframe_layout::check(
+-                tree,
+-                styles,
+-                &resources.fonts,
+-                &sizer,
+-            ));
++            let text = |_: &str, _: usize, _: Option<usize>| Ok("1".to_owned());
++            let options = otf_treeframe_layout::LayoutOptions::new(area.0, area.1)
++                .image_size(&sizer)
++                .fields(&text);
++            let found = otf_treeframe_layout::check(tree, styles, &resources.fonts, &options);
++            p.extend(found.into_iter().map(Error::from));
+         }
+         return Ok(None);
+     }
+diff --git a/crates/otf-typeset/tests/reference.rs b/crates/otf-typeset/tests/reference.rs
+index 69c21d0..1d9dea5 100644
+--- a/crates/otf-typeset/tests/reference.rs
++++ b/crates/otf-typeset/tests/reference.rs
+@@ -19,7 +19,7 @@ fn files() -> Vec<(&'static str, String)> {
+     vec![
+         ("SUPPORTED.md", s.to_markdown()),
+         ("supported.json", s.to_json()),
+-        ("tree.schema.json", otf_treeframe_nodes::json_schema()),
++        ("tree.schema.json", otf_treeframe_nodes::json_schema(&otf_typeset::fields())),
+     ]
+ }
+ 
+@@ -112,7 +112,7 @@ fn the_json_reads_back() {
+     );
+     let gaps = value["gaps"].as_array().unwrap();
+     assert!(gaps.iter().all(|g| !g["hint"].as_str().unwrap().is_empty()));
+-    let schema: serde_json::Value = serde_json::from_str(&otf_treeframe_nodes::json_schema()).unwrap();
++    let schema: serde_json::Value = serde_json::from_str(&otf_treeframe_nodes::json_schema(&otf_typeset::fields())).unwrap();
+     assert_eq!(schema["$ref"], "#/$defs/node");
+ }
+ 

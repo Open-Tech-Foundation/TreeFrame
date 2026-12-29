@@ -19,8 +19,6 @@ pub enum Limit {
     ImagePixels,
     /// The render options' `max_output_pixels`: pixels of a rendered image.
     OutputPixels,
-    /// The render options' `max_pages`: pages a document breaks into.
-    Pages,
 }
 
 impl Limit {
@@ -34,7 +32,6 @@ impl Limit {
             Self::TextBytes => "max_text_bytes",
             Self::ImagePixels => "max_image_pixels",
             Self::OutputPixels => "max_output_pixels",
-            Self::Pages => "max_pages",
         }
     }
 
@@ -48,7 +45,6 @@ impl Limit {
             Self::TextBytes => format!("more than {max} bytes of text"),
             Self::ImagePixels => format!("images decode to more than {max} pixels"),
             Self::OutputPixels => format!("the output is over {max} pixels"),
-            Self::Pages => format!("the document breaks into more than {max} pages"),
         }
     }
 }
@@ -62,7 +58,7 @@ pub const MAX_DEPTH_CEILING: usize = 1024;
 ///
 /// Every limit has a default suited to the documents TreeFrame is for, and
 /// going over one is an [`ErrorCode::Limit`](crate::ErrorCode::Limit) error
-/// naming it. Later stages (pages, image sizes, decoded pixels) carry their own
+/// naming it. Later stages (image sizes, decoded pixels) carry their own
 /// limits in their own options.
 ///
 /// ```
@@ -85,7 +81,7 @@ pub struct Limits {
     /// Settings above [`MAX_DEPTH_CEILING`] are treated as the ceiling.
     /// Default 128.
     pub max_depth: usize,
-    /// The most nodes in the tree, counting text, placeholders and SVG
+    /// The most nodes in the tree, counting text, fields and SVG
     /// shapes. Default 200,000.
     pub max_nodes: usize,
     /// The most bytes of text across all `#text` nodes. Default 16 MiB.

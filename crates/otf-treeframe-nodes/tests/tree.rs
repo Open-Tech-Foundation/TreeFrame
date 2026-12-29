@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use otf_treeframe_nodes::{
-    Dir, Element, ErrorCode, HeaderScope, Href, Image, ImageSource, Limit, Limits, LineCap,
+    Dir, Element, ErrorCode, Fields, HeaderScope, Href, Image, ImageSource, Limit, Limits, LineCap,
     LineJoin, MAX_DEPTH_CEILING, Node, Paint, Shape, ShapeKind, StyleValue, Tag, Text, Tree,
     Vector, ViewBox, is_language_tag,
 };
@@ -25,7 +25,8 @@ fn plan_example_reads_into_the_same_tree_as_the_builders() {
         { "type": "img", "src": "logo", "className": "h-8" },
         { "type": "PageNumber" },
         { "type": "PageCount" } ] }"##;
-    let tree = read(json).unwrap();
+    let fields = Fields::new(["PageNumber", "PageCount"]);
+    let tree = Tree::from_json_with(json.as_bytes(), &Limits::new(), &fields).unwrap();
     let expected = Element::new(Tag::Div)
         .class_name("flex gap-4 p-6")
         .style("width", 320.0)
@@ -33,8 +34,8 @@ fn plan_example_reads_into_the_same_tree_as_the_builders() {
         .id("totals")
         .child(Node::text("Total"))
         .child(Image::new(ImageSource::Key("logo".into())).class_name("h-8"))
-        .child(Node::page_number())
-        .child(Node::page_count());
+        .child(Node::field("PageNumber"))
+        .child(Node::field("PageCount"));
     assert_eq!(tree.root(), &Node::Element(expected.clone()));
     assert_eq!(Tree::new(expected.into()).unwrap(), tree);
 }
@@ -276,10 +277,7 @@ fn unsupported_input_is_refused_never_dropped() {
             r##"{ "type": "#text", "text": "a", "className": "x" }"##,
             r##"property "className" on <#text>"##,
         ),
-        (
-            r##"{ "type": "PageNumber", "format": "roman" }"##,
-            r##"property "format" on <PageNumber>"##,
-        ),
+        (r##"{ "type": "PageNumber" }"##, r##"tag "PageNumber""##),
         (
             r##"{ "type": "a", "href": "http://x.org" }"##,
             r##"href "http://x.org""##,
@@ -1004,4 +1002,44 @@ fn row_spans() {
     assert!(e.to_string().contains("cannot have a rowSpan"), "{e}");
     let e = Tree::new(Element::new(Tag::Td).row_span(70_000).into()).unwrap_err();
     assert!(e.to_string().contains("not 70000"), "{e}");
+}
+
+#[test]
+fn a_field_is_read_only_by_its_name_and_takes_no_property() {
+    let fields = Fields::new(["Clock", "p"]);
+    let read = |json: &str| Tree::from_json_with(json.as_bytes(), &Limits::new(), &fields);
+    let error = |json: &str| read(json).unwrap_err();
+    assert_eq!(
+        read(r#"{ "type": "Clock" }"#).unwrap().root(),
+        &Node::field("Clock")
+    );
+    // A tag stays a tag, whatever the fields are called.
+    assert_eq!(
+        read(r#"{ "type": "p" }"#).unwrap().root(),
+        &Node::Element(Element::new(Tag::P))
+    );
+    for json in [r#"{ "type": "clock" }"#, r#"{ "type": "PageNumber" }"#] {
+        assert_eq!(error(json).code(), ErrorCode::Unsupported, "{json}");
+    }
+    let e = error(
+        r#"{ "type": "div", "children": [{ "type": "Clock" }, { "type": "Clock", "format": "h" }] }"#,
+    );
+    assert_eq!(e.code(), ErrorCode::Unsupported);
+    let text = e.to_string();
+    assert!(
+        text.contains(r#"property "format" on <Clock> at div > Clock[2]"#),
+        "{text}"
+    );
+    // Not inside an svg.
+    assert!(read(r#"{ "type": "svg", "children": [{ "type": "Clock" }] }"#).is_err());
+}
+
+#[test]
+fn a_built_field_needs_a_name_of_its_own() {
+    assert!(Tree::new(Node::field("Clock")).is_ok());
+    for name in ["", "div", "#text", "img", "svg", "path"] {
+        let tree = Element::new(Tag::Div).child(Node::field(name));
+        let e = Tree::new(tree.into()).unwrap_err();
+        assert_eq!(e.code(), ErrorCode::Invalid, "{name}");
+    }
 }

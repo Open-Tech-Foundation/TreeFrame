@@ -315,11 +315,13 @@ pub(crate) fn before_layout(
             };
             #[cfg(not(feature = "raster"))]
             let sizer = crate::no_raster_sizer;
+            let options =
+                otf_treeframe_layout::LayoutOptions::new(width, height).image_size(&sizer);
             p.extend(otf_treeframe_layout::check(
                 tree,
                 styles,
                 &resources.fonts,
-                &sizer,
+                &options,
             ));
         }
         return Ok(None);
@@ -380,9 +382,9 @@ mod tests {
             .with_subject("x")
             .with_hint(Some("do y"));
         assert_eq!(Diagnostic::from(&e).to_string(), e.to_string());
-        let e = Error::limit_exceeded(Limit::Pages, 3);
+        let e = Error::limit_exceeded(Limit::OutputPixels, 3);
         let d = Diagnostic::from(&e);
         assert_eq!(d.to_string(), e.to_string());
-        assert_eq!(d.limit, Some("max_pages"));
+        assert_eq!(d.limit, Some("max_output_pixels"));
     }
 }

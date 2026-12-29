@@ -16,23 +16,21 @@ use otf_treeframe_style::{ComputedStyle, Length, LineHeight, Styles, VerticalAli
 use crate::block::{Ctx, border, len};
 use crate::boxtree::{BoxKind, BoxNode, Builder, InlineItem, Marker};
 use crate::inline::font_px;
-use crate::{Fonts, PageNumbers};
+use crate::{Fonts, LayoutOptions};
 
 /// Every problem [`layout`](crate::layout) would stop at before measuring
 /// anything, in the order it meets them: the box tree's, in document
-/// order, then the paragraphs' and tables'. `image_size` gives images'
-/// sizes; one that fails is reported and the image is skipped.
+/// order, then the paragraphs' and tables'. An image or a field that
+/// `options` refuses is reported and skipped.
 ///
-/// Empty means layout gets to measuring; what is left (pages past
-/// `max_pages`, a link to an id that lands on no page) needs the layout.
+/// Empty means layout gets to measuring.
 pub fn check(
     tree: &Tree,
     styles: &Styles,
     fonts: &Fonts,
-    image_size: crate::ImageSizer<'_>,
+    options: &LayoutOptions<'_>,
 ) -> Vec<Error> {
-    let numbers = PageNumbers::default();
-    let mut builder = Builder::new(styles, image_size, &numbers);
+    let mut builder = Builder::new(styles, options, None);
     builder.problems = Some(Vec::new());
     let root = builder.root(tree);
     let mut problems = builder.problems.take().unwrap_or_default();
@@ -64,7 +62,7 @@ pub fn node_paths(tree: &Tree) -> Vec<NodePath> {
     struct Frame<'t> {
         children: &'t [Node],
         next: usize,
-        counts: HashMap<&'static str, usize>,
+        counts: HashMap<&'t str, usize>,
         path: NodePath,
     }
     let mut out = Vec::new();
@@ -242,10 +240,8 @@ pub(crate) fn walk(
                         .map_or((b.style, Shift::Px(0.0)), |(s, sh, _)| (*s, *sh));
                     let parent_style = ctx.style(scope_style);
                     match item {
-                        InlineItem::Text {
-                            text, style, slot, ..
-                        } => {
-                            content |= slot.is_some() || is_content(text, ctx.style(*style));
+                        InlineItem::Text { text, style, .. } => {
+                            content |= is_content(text, ctx.style(*style));
                         }
                         InlineItem::Break { .. } => content = true,
                         InlineItem::Open { style, node, .. } => {

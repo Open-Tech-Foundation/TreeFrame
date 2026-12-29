@@ -14,6 +14,8 @@ use otf_treeframe_style::{
     Radius, Styles, TextAlign, TextTransform, VerticalAlign, WhiteSpace, svg_paint,
 };
 
+use crate::{FieldText, ImageSizer, LayoutOptions};
+
 /// A box.
 #[derive(Debug)]
 pub(crate) struct BoxNode {
@@ -75,12 +77,11 @@ pub(crate) enum BoxKind {
 /// One piece of inline content.
 #[derive(Debug)]
 pub(crate) enum InlineItem {
-    /// Text in a style (its parent element's); a page placeholder's
-    /// digits carry which it is.
+    /// Text in a style (its parent element's). A field's says which it is.
     Text {
         text: String,
         style: usize,
-        slot: Option<Slot>,
+        field: Option<FieldId>,
         /// Which of the tree's text nodes it is; `None` for a marker's.
         number: Option<usize>,
     },
@@ -102,13 +103,12 @@ pub(crate) enum InlineItem {
     Break { style: usize },
 }
 
-/// Which page placeholder a piece of text is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Slot {
-    /// The tree's `n`th `<PageNumber/>`, from 0.
-    Number(usize),
-    /// A `<PageCount/>`.
-    Count,
+/// Which field a piece of text is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct FieldId {
+    pub name: String,
+    /// Which of the tree's fields, from 0 in document order.
+    pub number: usize,
 }
 
 /// An `svg`'s intrinsic size (its ratio, when only that is known): its
@@ -135,8 +135,7 @@ fn vector_size(vector: &Vector) -> (f32, f32) {
 /// Pushes shapes with their paths so the first is popped first.
 fn push_shapes<'s>(stack: &mut Vec<(&'s Shape, NodePath)>, shapes: &'s [Shape], at: &NodePath) {
     let start = stack.len();
-    let mut counts: std::collections::HashMap<&'static str, usize> =
-        std::collections::HashMap::new();
+    let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
     for shape in shapes {
         let count = counts.entry(shape.name()).or_insert(0);
         *count += 1;
@@ -173,21 +172,20 @@ enum Part {
     Row,
 }
 
-/// The intrinsic size of an image, in CSS px.
-pub type ImageSize<'a> = &'a dyn Fn(usize, &ImageSource) -> Result<(f32, f32), Error>;
-
 pub(crate) struct Builder<'a> {
     pub styles: Vec<ComputedStyle>,
     /// Each style's language (`lang`), by the same index.
     pub langs: Vec<Option<String>>,
-    image_size: ImageSize<'a>,
+    image_size: ImageSizer<'a>,
     next_id: usize,
     next_style: usize,
     path: NodePath,
-    /// What page placeholders read.
-    numbers: &'a crate::PageNumbers,
-    /// `<PageNumber/>`s met so far.
-    next_number: usize,
+    /// What fields read.
+    field_text: FieldText<'a>,
+    /// The area `fixed` boxes are laid out for, given to `field_text`.
+    area: Option<usize>,
+    /// Fields met so far.
+    next_field: usize,
     /// Stops it between nodes.
     pub cancel: CancelToken,
     /// How many text nodes came before.
@@ -214,22 +212,19 @@ enum Built {
 }
 
 impl<'a> Builder<'a> {
-    pub(crate) fn new(
-        styles: &Styles,
-        image_size: ImageSize<'a>,
-        numbers: &'a crate::PageNumbers,
-    ) -> Self {
+    pub(crate) fn new(styles: &Styles, options: &LayoutOptions<'a>, area: Option<usize>) -> Self {
         Self {
             styles: styles.iter().cloned().collect(),
             langs: (0..styles.len())
                 .map(|i| styles.lang(i).map(str::to_owned))
                 .collect(),
-            image_size,
+            image_size: options.image_size,
             next_id: 0,
             next_style: 0,
             path: NodePath::new(),
-            numbers,
-            next_number: 0,
+            field_text: options.fields,
+            area,
+            next_field: 0,
             next_text: 0,
             anchors: std::collections::HashSet::new(),
             problems: None,
@@ -559,7 +554,7 @@ impl<'a> Builder<'a> {
             kind: BoxKind::Inline(vec![InlineItem::Text {
                 text,
                 style,
-                slot: None,
+                field: None,
                 number: None,
             }]),
             out_of_flow: false,
@@ -577,8 +572,7 @@ impl<'a> Builder<'a> {
         part: Part,
     ) -> Result<Vec<(BoxNode, Span)>, Error> {
         let mut out = Vec::new();
-        let mut counts: std::collections::HashMap<&'static str, usize> =
-            std::collections::HashMap::new();
+        let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
         let holder = match part {
             Part::Table => "a table",
             Part::Group => "a row group",
@@ -735,11 +729,11 @@ impl<'a> Builder<'a> {
         };
         while let Some(n) = stack.pop() {
             match n {
-                // Placeholders count in document order, shown or not.
+                // Fields count in document order, shown or not.
                 Node::Text(text) => {
                     self.next_text += 1;
-                    if *text == Text::PageNumber {
-                        self.next_number += 1;
+                    if let Text::Field(_) = text {
+                        self.next_field += 1;
                     }
                 }
                 Node::Element(e) => {
@@ -755,8 +749,7 @@ impl<'a> Builder<'a> {
     fn children(&mut self, children: &[Node], parent: usize) -> Result<(bool, Vec<Piece>), Error> {
         let mut pieces = Vec::new();
         let mut blocks = false;
-        let mut counts: std::collections::HashMap<&'static str, usize> =
-            std::collections::HashMap::new();
+        let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
         for child in children {
             let count = counts.entry(child.name()).or_insert(0);
             *count += 1;
@@ -764,20 +757,32 @@ impl<'a> Builder<'a> {
                 Node::Text(text) => {
                     let number = Some(self.next_text);
                     self.next_text += 1;
-                    let (text, slot) = match text {
+                    let (text, field) = match text {
                         Text::Literal(s) => (s.clone(), None),
-                        Text::PageNumber => {
-                            let n = self.next_number;
-                            self.next_number += 1;
-                            (self.numbers.number(n).to_string(), Some(Slot::Number(n)))
+                        Text::Field(name) => {
+                            let id = FieldId {
+                                name: name.clone(),
+                                number: self.next_field,
+                            };
+                            self.next_field += 1;
+                            let text = match (self.field_text)(name, id.number, self.area) {
+                                Ok(text) => text,
+                                Err(e) => {
+                                    self.path.push(Segment::child(name, *count));
+                                    let reported = self.report(e);
+                                    self.path.pop();
+                                    reported?;
+                                    String::new()
+                                }
+                            };
+                            (text, Some(id))
                         }
-                        Text::PageCount => (self.numbers.count.to_string(), Some(Slot::Count)),
                         _ => (String::new(), None),
                     };
                     pieces.push(Piece::Inline(InlineItem::Text {
                         text,
                         style: parent,
-                        slot,
+                        field,
                         number,
                     }));
                 }

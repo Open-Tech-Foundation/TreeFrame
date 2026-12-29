@@ -74,7 +74,8 @@ impl Sides {
     }
 }
 
-/// A laid-out page or image.
+/// A laid-out tree: one frame, or what [`fragment`](crate::fragment) cuts
+/// into pieces.
 #[derive(Debug)]
 pub struct Page {
     /// Its width, in CSS px.
@@ -84,11 +85,11 @@ pub struct Page {
     /// The styles fragments point into: the tree's elements in document
     /// order, then the anonymous boxes layout made.
     pub styles: Vec<ComputedStyle>,
-    /// The page area: the page less its margins, where the root element is
-    /// laid out.
+    /// Where the root element is laid out: all of the page box, unless
+    /// [`LayoutOptions::fixed_area`](crate::LayoutOptions) makes that larger.
     pub area: Rect,
-    /// The page box: the whole page, holding the root element's fragment and
-    /// `fixed` boxes.
+    /// The page box: the area `fixed` boxes are placed in, holding them and
+    /// the root element's fragment.
     pub root: Fragment,
 }
 
@@ -117,10 +118,9 @@ pub struct Fragment {
     /// It is positioned (`relative`, `absolute` or `fixed`) and so paints
     /// after its parent's other children.
     pub positioned: bool,
-    /// A `fixed` box: a child of the page box, placed on the whole page and
-    /// repeated on every page.
+    /// A `fixed` box: a child of the page box, placed in all of it.
     pub fixed: bool,
-    /// The box began on an earlier page: this piece has no top border,
+    /// The box began in an earlier piece: this piece has no top border,
     /// padding or corners (`box-decoration-break: slice`; with `clone` the
     /// piece has them, and this is false).
     pub cut_before: bool,
@@ -136,11 +136,11 @@ pub struct Fragment {
     /// pointers. Relative to the border box, which a cell spanning rows
     /// reaches out of.
     pub areas: Vec<Rect>,
-    /// A copy of a box another page has: a `thead` or `tfoot` at a page
-    /// break, or a `fixed` box after the first page. The structure of a PDF
-    /// holds each box once, so what a copy draws is no content.
+    /// A copy of a box another piece has: a `thead` or `tfoot` at a break, or
+    /// a `fixed` box after the first area. A document's structure holds each
+    /// box once, so what a copy draws is no content.
     pub repeated: bool,
-    /// The box goes on to a later page: no bottom border, padding or
+    /// The box goes on to a later piece: no bottom border, padding or
     /// corners on this piece.
     pub cut_after: bool,
 }
@@ -266,11 +266,12 @@ pub struct Text {
     pub boxes: Vec<InlineBox>,
     /// The inline elements that paint as one, each after what encloses it.
     pub groups: Vec<InlineGroup>,
-    /// The lines on this page: all of them, or those a page break left
+    /// The lines in this piece: all of them, or those a break left
     /// here. Lines outside are not drawn.
     pub lines: std::ops::Range<usize>,
-    /// Where `<PageNumber/>` and `<PageCount/>` are in [`text`](Self::text).
-    pub placeholders: Vec<Placeholder>,
+    /// Where the tree's fields are in [`text`](Self::text), those that have
+    /// any.
+    pub fields: Vec<Field>,
 }
 
 /// An inline element whose opacity, blend mode, filter or isolation applies
@@ -307,12 +308,15 @@ pub struct TextSpan {
     pub text: Option<usize>,
 }
 
-/// A page placeholder's place in its paragraph.
+/// A field's place in its paragraph: text the caller filled in
+/// ([`LayoutOptions::fields`](crate::LayoutOptions)).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Placeholder {
-    /// `Some(n)` for the tree's `n`th `<PageNumber/>` (from 0, in document
-    /// order); `None` for a `<PageCount/>`.
-    pub number: Option<usize>,
+pub struct Field {
+    /// Its name.
+    pub name: String,
+    /// Which of the tree's fields it is, from 0 in document order, shown or
+    /// not.
+    pub number: usize,
     /// The text it reads, in the paragraph.
     pub range: std::ops::Range<usize>,
 }

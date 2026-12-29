@@ -15,6 +15,7 @@ mod documents;
 mod support;
 
 use documents::*;
+use otf_treeframe_nodes::Fields;
 use support::{A4, ImageOptions, SvgOptions, render_image, render_svg};
 
 /// US letter, 8.5 × 11 inches, in CSS px.
@@ -303,7 +304,10 @@ fn agree_on(inputs: &[std::path::PathBuf], limits: &Limits) -> (usize, usize) {
     let (mut checked, mut refused) = (0, 0);
     for input in inputs {
         let data = std::fs::read(input).unwrap();
-        let Ok(t) = Tree::from_json_with_limits(&data, limits) else {
+        // Fields as the fuzz targets read them: one is an error, and both
+        // must say so.
+        let fields = Fields::new(["PageNumber", "PageCount"]);
+        let Ok(t) = Tree::from_json_with(&data, limits, &fields) else {
             continue;
         };
         checked += 1;

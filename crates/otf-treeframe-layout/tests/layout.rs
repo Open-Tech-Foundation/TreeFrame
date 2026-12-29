@@ -1472,18 +1472,30 @@ fn captions_go_above_and_below_as_in_chrome() {
 fn a_cancelled_layout_stops_at_the_next_node() {
     use std::cell::Cell;
 
-    use otf_treeframe_layout::layout_pages;
+    use otf_treeframe_layout::layout_fixed;
     use otf_treeframe_nodes::CancelToken;
 
     let img = r#"{"type": "img", "src": "a"}"#;
     let json = format!(
-        r#"{{"type": "div", "children": [{}]}}"#,
+        r#"{{"type": "div", "children": [{{"type": "p", "style": {{"position": "fixed"}},
+            "children": [{{"type": "N"}}]}}, {}]}}"#,
         [img; 50].join(",")
     );
-    let tree = Tree::from_json(json.as_bytes()).unwrap();
+    let names = otf_treeframe_nodes::Fields::new(["N"]);
+    let limits = otf_treeframe_nodes::Limits::new();
+    let tree = Tree::from_json_with(json.as_bytes(), &limits, &names).unwrap();
     let media = Media::new(400.0, 300.0);
     let styles = compute(&tree, &Theme::new(), Base::Browser, media).unwrap();
-    for paginate in [false, true] {
+    let mut fonts = Fonts::new();
+    fonts.add(FONT).unwrap();
+    let text = |_: &str, _: usize, _: Option<usize>| Ok("1".to_owned());
+    let size = |_: usize, _: &ImageSource| Ok((10.0, 10.0));
+    let options = LayoutOptions::new(400.0, 300.0)
+        .fields(&text)
+        .image_size(&size);
+    let page = layout(&tree, &styles, &fonts, &options).unwrap();
+    // The whole tree, and its `fixed` boxes again for another area.
+    for again in [false, true] {
         // Measuring the third image cancels it.
         let token = CancelToken::new();
         let measured = Cell::new(0);
@@ -1496,10 +1508,10 @@ fn a_cancelled_layout_stops_at_the_next_node() {
         };
         let options = LayoutOptions::new(400.0, 300.0)
             .image_size(&sizer)
+            .fields(&text)
             .cancel(token.clone());
-        let fonts = Fonts::new();
-        let e = if paginate {
-            layout_pages(&tree, &styles, &fonts, &options, 10).unwrap_err()
+        let e = if again {
+            layout_fixed(&tree, &styles, &fonts, &options, &page, 1).unwrap_err()
         } else {
             layout(&tree, &styles, &fonts, &options).unwrap_err()
         };

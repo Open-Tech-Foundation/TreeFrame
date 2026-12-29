@@ -244,7 +244,7 @@ fn run(
         /// Index of the last non-text child: it gets no child rules.
         last: Option<usize>,
         /// How many children of each name came before, for paths.
-        counts: HashMap<&'static str, usize>,
+        counts: HashMap<&'t str, usize>,
     }
 
     let mut langs = Vec::new();

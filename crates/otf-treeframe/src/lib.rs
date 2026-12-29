@@ -225,7 +225,8 @@ impl ComposeOptions {
 
 /// Styles `tree`, lays it out and paints it, once.
 ///
-/// `<PageNumber/>` and `<PageCount/>` both read 1: there are no pages here.
+/// Fields ([`otf_treeframe_nodes::Text::Field`]) are for callers of
+/// `otf-treeframe-layout`, which fill them in; here one is an error.
 ///
 /// # Errors
 ///

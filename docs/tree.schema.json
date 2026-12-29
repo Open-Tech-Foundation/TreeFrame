@@ -11,12 +11,6 @@
           "$ref": "#/$defs/text"
         },
         {
-          "$ref": "#/$defs/pageNumber"
-        },
-        {
-          "$ref": "#/$defs/pageCount"
-        },
-        {
           "$ref": "#/$defs/image"
         },
         {
@@ -46,28 +40,6 @@
         },
         "text": {
           "type": "string"
-        }
-      },
-      "additionalProperties": false
-    },
-    "pageNumber": {
-      "description": "The number of the page it lands on, filled in after pagination.",
-      "type": "object",
-      "required": ["type"],
-      "properties": {
-        "type": {
-          "const": "PageNumber"
-        }
-      },
-      "additionalProperties": false
-    },
-    "pageCount": {
-      "description": "The number of pages, filled in after pagination.",
-      "type": "object",
-      "required": ["type"],
-      "properties": {
-        "type": {
-          "const": "PageCount"
         }
       },
       "additionalProperties": false

@@ -10,6 +10,7 @@ use crate::gaps::{self, GapKind};
 use std::collections::HashMap;
 
 use crate::error::Error;
+use crate::fields::Fields;
 use crate::json::Value;
 use crate::node::{
     Element, Href, Image, ImageSource, LineCap, LineJoin, Node, Paint, Props, Shape, ShapeKind,
@@ -25,11 +26,13 @@ const SVG_NAMESPACE: &str = "http://www.w3.org/2000/svg";
 /// grow with depth: a deep tree costs memory, bounded by the limits, never a
 /// stack overflow. Each node is checked before its children, so the first
 /// error in document order is the one reported.
-pub(crate) fn root(value: Value) -> Result<Node, Error> {
+///
+/// `fields` are the `type`s that are fields, besides those there always are.
+pub(crate) fn root(value: Value, fields: &Fields) -> Result<Node, Error> {
     let mut path = NodePath::new();
     path.push(Segment::root(type_name(&value)).with_id(id_of(&value)));
     let mut stack: Vec<Frame> = Vec::new();
-    let mut next = open_node(value).map_err(|e| e.at(&path))?;
+    let mut next = open_node(value, fields).map_err(|e| e.at(&path))?;
     loop {
         match next {
             Opened::Parent(parent, children) => {
@@ -58,7 +61,7 @@ pub(crate) fn root(value: Value) -> Result<Node, Error> {
                 let opened = if frame.parent.takes_shapes() {
                     open_shape(child)
                 } else {
-                    open_node(child)
+                    open_node(child, fields)
                 };
                 next = opened.map_err(|e| e.at(&path))?;
                 break;
@@ -175,11 +178,11 @@ fn child_segments(children: &[Value]) -> Vec<Segment> {
 }
 
 /// A node's properties, taken one by one; what is left over is unsupported.
-struct Fields {
+struct Properties {
     entries: Vec<Option<(String, Value)>>,
 }
 
-impl Fields {
+impl Properties {
     fn new(value: Value, what: &str) -> Result<Self, Error> {
         match value {
             Value::Object(entries) => Ok(Self {
@@ -289,8 +292,8 @@ fn parse_numbers(text: &str) -> Option<Vec<f64>> {
 }
 
 /// Converts one node value, all but its children.
-fn open_node(value: Value) -> Result<Opened, Error> {
-    let mut fields = Fields::new(value, "a node")?;
+fn open_node(value: Value, names: &Fields) -> Result<Opened, Error> {
+    let mut fields = Properties::new(value, "a node")?;
     let name = match fields.take("type") {
         Some(value) => string(value, "type")?,
         None => return Err(Error::invalid("a node needs a \"type\"")),
@@ -302,8 +305,6 @@ fn open_node(value: Value) -> Result<Opened, Error> {
                 .ok_or_else(|| Error::invalid("a #text node needs \"text\""))?;
             Opened::Done(Built::Node(Node::Text(Text::Literal(text))))
         }
-        "PageNumber" => Opened::Done(Built::Node(Node::Text(Text::PageNumber))),
-        "PageCount" => Opened::Done(Built::Node(Node::Text(Text::PageCount))),
         "img" => {
             let props = props(&mut fields)?;
             let src = fields
@@ -327,6 +328,7 @@ fn open_node(value: Value) -> Result<Opened, Error> {
             None if ShapeKind::is_name(other) => {
                 return Err(Error::unsupported(format!("<{other}> outside <svg>")));
             }
+            None if names.has(other) => Opened::Done(Built::Node(Node::field(other))),
             None => {
                 return Err(Error::unsupported(format!("tag \"{other}\""))
                     .with_subject(other)
@@ -338,7 +340,7 @@ fn open_node(value: Value) -> Result<Opened, Error> {
     Ok(opened)
 }
 
-fn props(fields: &mut Fields) -> Result<Props, Error> {
+fn props(fields: &mut Properties) -> Result<Props, Error> {
     let mut props = Props::new();
     if let Some(class_name) = fields.string("className")? {
         props.class_name = class_name;
@@ -372,7 +374,7 @@ fn props(fields: &mut Fields) -> Result<Props, Error> {
     Ok(props)
 }
 
-fn children(fields: &mut Fields) -> Result<Vec<Value>, Error> {
+fn children(fields: &mut Properties) -> Result<Vec<Value>, Error> {
     match fields.take("children") {
         None => Ok(Vec::new()),
         Some(Value::Array(children)) => Ok(children),
@@ -383,7 +385,7 @@ fn children(fields: &mut Fields) -> Result<Vec<Value>, Error> {
     }
 }
 
-fn element(tag: Tag, fields: &mut Fields) -> Result<Element, Error> {
+fn element(tag: Tag, fields: &mut Properties) -> Result<Element, Error> {
     let mut element = Element::new(tag);
     element.props = props(fields)?;
     if tag == Tag::A
@@ -421,7 +423,7 @@ fn element(tag: Tag, fields: &mut Fields) -> Result<Element, Error> {
     Ok(element)
 }
 
-fn paint(fields: &mut Fields) -> Result<Paint, Error> {
+fn paint(fields: &mut Properties) -> Result<Paint, Error> {
     let mut paint = Paint::new();
     paint.fill = fields.string("fill")?;
     paint.stroke = fields.string("stroke")?;
@@ -445,7 +447,7 @@ fn paint(fields: &mut Fields) -> Result<Paint, Error> {
     Ok(paint)
 }
 
-fn vector(fields: &mut Fields) -> Result<Vector, Error> {
+fn vector(fields: &mut Properties) -> Result<Vector, Error> {
     let mut vector = Vector::new();
     vector.props = props(fields)?;
     if let Some(text) = fields.string("viewBox")? {
@@ -474,7 +476,7 @@ fn vector(fields: &mut Fields) -> Result<Vector, Error> {
 
 /// Converts one shape value, all but a group's children.
 fn open_shape(value: Value) -> Result<Opened, Error> {
-    let mut fields = Fields::new(value, "an SVG element")?;
+    let mut fields = Properties::new(value, "an SVG element")?;
     let name = match fields.take("type") {
         Some(value) => string(value, "type")?,
         None => return Err(Error::invalid("an SVG element needs a \"type\"")),

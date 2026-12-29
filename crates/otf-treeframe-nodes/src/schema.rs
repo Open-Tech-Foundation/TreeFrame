@@ -12,7 +12,7 @@
 
 use std::fmt::Write as _;
 
-use crate::Tag;
+use crate::{Fields, Tag};
 
 /// A JSON value to write.
 enum J {
@@ -175,8 +175,9 @@ fn paint_props() -> Vec<(&'static str, J)> {
     PAINT.iter().map(|(k, d)| (*k, r#ref(d))).collect()
 }
 
-/// The schema, as pretty-printed JSON.
-pub fn json_schema() -> String {
+/// The schema, as pretty-printed JSON, of trees that may hold these fields.
+pub fn json_schema(fields: &Fields) -> String {
+    let fields = fields.usable();
     let tags = |pick: fn(Tag) -> bool| -> J {
         obj(vec![(
             "enum",
@@ -190,17 +191,10 @@ pub fn json_schema() -> String {
                 "oneOf",
                 J::Arr(
                     [
-                        "text",
-                        "pageNumber",
-                        "pageCount",
-                        "image",
-                        "svg",
-                        "element",
-                        "link",
-                        "cell",
-                        "header",
+                        "text", "field", "image", "svg", "element", "link", "cell", "header",
                     ]
                     .into_iter()
+                    .filter(|name| *name != "field" || !fields.is_empty())
                     .map(r#ref)
                     .collect(),
                 ),
@@ -213,24 +207,6 @@ pub fn json_schema() -> String {
                 node_type("#text"),
                 &["text"],
                 vec![("text", obj(vec![("type", s("string"))]))],
-            ),
-        ),
-        (
-            "pageNumber",
-            object(
-                "The number of the page it lands on, filled in after pagination.",
-                node_type("PageNumber"),
-                &[],
-                vec![],
-            ),
-        ),
-        (
-            "pageCount",
-            object(
-                "The number of pages, filled in after pagination.",
-                node_type("PageCount"),
-                &[],
-                vec![],
             ),
         ),
         (
@@ -478,6 +454,17 @@ pub fn json_schema() -> String {
             ),
         ));
     }
+    if !fields.is_empty() {
+        defs.push((
+            "field",
+            object(
+                "Text the program that renders the tree fills in.",
+                obj(vec![("enum", strings(fields))]),
+                &[],
+                vec![],
+            ),
+        ));
+    }
     let schema = obj(vec![
         ("$schema", s("https://json-schema.org/draft/2020-12/schema")),
         (
@@ -506,8 +493,16 @@ mod tests {
     use crate::json::{Value, parse};
     use crate::{Limits, Tree};
 
+    fn names() -> Fields {
+        Fields::new(["Clock", "div"])
+    }
+
+    fn read(json: &str) -> Result<Tree, crate::Error> {
+        Tree::from_json_with(json.as_bytes(), &Limits::new(), &names())
+    }
+
     fn schema() -> Value {
-        parse(json_schema().as_bytes(), &Limits::new()).unwrap_or(Value::Null)
+        parse(json_schema(&names()).as_bytes(), &Limits::new()).unwrap_or(Value::Null)
     }
 
     fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
@@ -596,15 +591,7 @@ mod tests {
     fn every_declared_property_is_read_and_others_refused() {
         let schema = schema();
         let mut names: Vec<&str> = vec![
-            "text",
-            "pageNumber",
-            "pageCount",
-            "image",
-            "svg",
-            "element",
-            "link",
-            "cell",
-            "g",
+            "text", "field", "image", "svg", "element", "link", "cell", "g",
         ];
         names.extend(SHAPES.iter().map(|(n, ..)| *n));
         for name in names {
@@ -612,10 +599,7 @@ mod tests {
             let properties = keys(get(def, "properties"));
             assert!(properties.contains(&"type".to_owned()), "{name}");
             let bare = node(def, "");
-            assert!(
-                Tree::from_json(wrap(name, &bare).as_bytes()).is_ok(),
-                "{name}: {bare}"
-            );
+            assert!(read(&wrap(name, &bare)).is_ok(), "{name}: {bare}");
             for property in properties.iter().filter(|p| *p != "type") {
                 if let Some(Value::Array(required)) = get(def, "required")
                     && required
@@ -625,13 +609,13 @@ mod tests {
                     continue;
                 }
                 let json = node(def, &format!(r#""{property}": {}"#, sample(property)));
-                if let Err(e) = Tree::from_json(wrap(name, &json).as_bytes()) {
+                if let Err(e) = read(&wrap(name, &json)) {
                     panic!("{name}.{property}: {json}: {e}");
                 }
             }
             let json = node(def, r#""bogus": 1"#);
             assert!(
-                Tree::from_json(wrap(name, &json).as_bytes()).is_err(),
+                read(&wrap(name, &json)).is_err(),
                 "{name} takes any property"
             );
         }
@@ -665,7 +649,18 @@ mod tests {
 
     #[test]
     fn schema_is_stable() {
-        assert_eq!(json_schema(), json_schema());
-        assert!(json_schema().ends_with("}\n"));
+        assert_eq!(json_schema(&names()), json_schema(&names()));
+        assert!(json_schema(&names()).ends_with("}\n"));
+    }
+
+    #[test]
+    fn fields_are_in_it_when_there_are_any() {
+        let with = schema();
+        let ty = get(def(&with, "field"), "properties").and_then(|p| get(p, "type"));
+        let Some(Value::Array(listed)) = ty.and_then(|t| get(t, "enum")) else {
+            panic!("no names")
+        };
+        assert!(matches!(&listed[..], [Value::String(n)] if n == "Clock"));
+        assert!(!json_schema(&Fields::default()).contains("field"));
     }
 }

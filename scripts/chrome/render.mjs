@@ -51,7 +51,6 @@ const urls = (css, images) =>
 function html(node, images, classes, count, svg = false) {
   if (node.type === '#text') return escape(node.text);
   const index = svg ? undefined : count.n++;
-  if (node.type === 'PageNumber' || node.type === 'PageCount') return '1';
   let out = `<${node.type}`;
   if (index !== undefined) out += ` data-n="${index}"`;
   for (const [key, value] of Object.entries(node)) {

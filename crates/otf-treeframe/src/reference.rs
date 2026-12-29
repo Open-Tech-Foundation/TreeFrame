@@ -249,8 +249,6 @@ impl Supported {
              take `children`. Any other property is an error.\n\n\
              | `type` | What | Its own properties |\n|---|---|---|\n\
              | `#text` | Text | `text` (required) |\n\
-             | `PageNumber` | The page it lands on when the tree is broken into pages; else 1 | none |\n\
-             | `PageCount` | The number of pages; else 1 | none |\n\
              | `img` | An image, by the key its bytes were registered under | `src` (required), `alt` (what it shows; `\"\"` for decoration) |\n\
              | `svg` | Inline SVG | `viewBox`, `width`, `height`, `xmlns`, `alt`, paint |\n\
              | `a` | A link | `href`: `https://…`, `mailto:…`, `tel:…` or `#id` |\n\

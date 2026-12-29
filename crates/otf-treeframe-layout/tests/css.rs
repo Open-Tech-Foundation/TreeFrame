@@ -4,7 +4,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use otf_treeframe_layout::{
-    Content, Fonts, Fragment, LayoutOptions, Page, Rect, Sides, layout, layout_pages,
+    Content, Fonts, Fragment, LayoutOptions, Page, Rect, Sides, fragment, layout,
 };
 use otf_treeframe_nodes::{Error, Tree};
 use otf_treeframe_style::{Base, Media, Styles, Theme, compute};
@@ -23,10 +23,10 @@ fn try_layout<T>(
 
 fn pages(json: &str, h: f32) -> Vec<Fragment> {
     try_layout(json, h, |tree, styles, options| {
-        layout_pages(tree, styles, &fonts(), options, 100)
+        let page = layout(tree, styles, &fonts(), options)?;
+        fragment(&page, h, |_, _| Ok(()))
     })
     .unwrap()
-    .pages
 }
 
 fn lay_with(json: &str, fonts: &Fonts) -> Result<Page, Error> {

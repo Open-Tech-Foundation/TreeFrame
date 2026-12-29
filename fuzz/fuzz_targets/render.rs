@@ -7,11 +7,13 @@
 use libfuzzer_sys::{fuzz_mutator, fuzz_target};
 use otf_treeframe::{
     Base, CancelToken, ColorScheme, ComposeOptions, ErrorCode, Frame, ImageFormat, ImageOptions,
-    Limit, Limits, Resources, Sides, Tree, compose, validate,
+    Limits, Resources, Tree, compose, validate,
 };
 use otf_treeframe_fuzz::{Share, Stage, mutate};
-use otf_treeframe_layout::{Fragment, LayoutOptions, layout_pages, node_paths};
-use otf_treeframe_nodes::NodePath;
+use otf_treeframe_layout::{
+    Fragment, LayoutOptions, Rect, fragment, layout, layout_fixed, node_paths,
+};
+use otf_treeframe_nodes::{Error, Fields, NodePath};
 use otf_treeframe_paint::structure::Structure;
 use otf_treeframe_paint::{ImageSizes, Registry, Tags, element_at, paint, paint_tagged};
 use otf_treeframe_style::{ComputedStyle, Media, compute};
@@ -41,12 +43,21 @@ fn limits() -> Limits {
         .max_text_bytes(4096)
 }
 
+/// Reads a tree that may have fields: `fragments` fills them in, and to
+/// `compose` they are errors.
+fn read(data: &[u8]) -> Result<Tree, Error> {
+    Tree::from_json_with(data, &limits(), &Fields::new(["PageNumber", "PageCount"]))
+}
+
 // One in 32 is cut and spliced as bytes; the `json` target does that more.
 fuzz_mutator!(|data: &mut [u8], size: usize, max_size: usize, seed: u32| {
     mutate(data, size, max_size, seed, 32, |json| {
-        Tree::from_json_with_limits(json, &limits()).is_ok_and(|tree| {
+        read(json).is_ok_and(|tree| {
             let options = ComposeOptions::new((400.0, 300.0)).base(Base::Tailwind);
-            RESOURCES.with(|r| validate(&tree, r, &options).is_empty())
+            RESOURCES.with(|r| {
+                let found = validate(&tree, r, &options);
+                found.iter().all(|d| d.message.starts_with("field "))
+            })
         })
     })
 });
@@ -76,25 +87,55 @@ fn hits(styles: &[ComputedStyle], root: &Fragment, paths: &[NodePath]) -> bool {
     any
 }
 
-/// Breaks a tree that composes into areas, and paints and hit tests each,
-/// plain and tagged. Few areas, so a runaway height stops at the limit
-/// quickly; nothing else may fail. Gives whether any point had an element.
+/// Why `fragments` got no pieces.
+enum Stop {
+    Enough,
+    Failed(Error),
+}
+
+impl From<Error> for Stop {
+    fn from(e: Error) -> Self {
+        Self::Failed(e)
+    }
+}
+
+/// Breaks a tree that composes, but for its fields, into areas inside a
+/// larger one for its `fixed` boxes, and paints and hit tests each, plain and
+/// tagged. Few areas, so a runaway height stops quickly; nothing else may
+/// fail. Gives whether any point had an element.
 fn fragments(tree: &Tree, r: &Resources, options: &ComposeOptions) -> bool {
-    let (w, h) = (options.width, options.height);
-    let margins = Sides::new(h / 10.0, 0.0, h / 10.0, w / 20.0);
-    let (w, h) = (w - margins.horizontal(), h - margins.vertical());
+    const AREAS: usize = 16;
+    let (w, h) = (options.width * 0.95, options.height * 0.8);
+    let sheet = Rect::new(w - options.width, -h / 10.0, options.width, options.height);
     let media = Media::new(w, h).color_scheme(options.color_scheme);
     let styles = compute(tree, &r.theme, options.base, media).expect("it composes");
     // Every image is the one picture.
     let size = |_: usize, _: &_| Ok((2.0, 2.0));
-    let layout = LayoutOptions::new(w, h).image_size(&size).margins(margins);
-    let laid = match layout_pages(tree, &styles, &r.fonts, &layout, 16) {
-        Ok(laid) => laid,
-        Err(e) => {
-            assert_eq!(e.limit(), Some(Limit::Pages), "{e}");
+    let text = |name: &str, n: usize, area: Option<usize>| Ok(format!("{name} {n} {area:?}"));
+    let layout_options = LayoutOptions::new(w, h)
+        .image_size(&size)
+        .fields(&text)
+        .fixed_area(sheet);
+    let page = layout(tree, &styles, &r.fonts, &layout_options).expect("it composes");
+    let mut asked = 0;
+    let cut = fragment(&page, h, |number, _side| {
+        assert_eq!(number, asked, "each piece is asked for once, in order");
+        asked += 1;
+        if number < AREAS {
+            Ok(())
+        } else {
+            Err(Stop::Enough)
+        }
+    });
+    let pieces = match cut {
+        Ok(pieces) => pieces,
+        Err(Stop::Enough) => return false,
+        Err(Stop::Failed(e)) => {
+            assert!(e.message().starts_with("content too tall"), "{e}");
             return false;
         }
     };
+    assert_eq!(pieces.len(), asked);
     let paths = node_paths(tree);
     let cancel = CancelToken::new();
     let sizes = ImageSizes {
@@ -102,14 +143,16 @@ fn fragments(tree: &Tree, r: &Resources, options: &ComposeOptions) -> bool {
         masks: [("a".to_owned(), paths.len())].into(),
     };
     let (mut plain, mut tagged) = (Registry::new(), Registry::new());
-    let structure = Structure::new(tree, &laid.styles, true);
+    let structure = Structure::new(tree, &page.styles, true);
     let mut any = false;
-    for (i, root) in laid.pages.iter().enumerate() {
-        let one = paint(&laid.styles, root, &sizes, &mut plain, &cancel);
+    for (i, mut root) in pieces.into_iter().enumerate() {
+        let fixed = layout_fixed(tree, &styles, &r.fonts, &layout_options, &page, i);
+        root.children.extend(fixed.expect("they were laid out"));
+        let one = paint(&page.styles, &root, &sizes, &mut plain, &cancel);
         let tags = Tags::new(&structure, i == 0);
-        let two = paint_tagged(&laid.styles, root, &sizes, &mut tagged, &cancel, tags);
+        let two = paint_tagged(&page.styles, &root, &sizes, &mut tagged, &cancel, tags);
         assert_eq!(one.is_ok(), two.is_ok(), "tags decide what paints");
-        any |= hits(&laid.styles, root, &paths);
+        any |= hits(&page.styles, &root, &paths);
     }
     any
 }
@@ -132,7 +175,7 @@ fn files(frame: &Frame, pick: usize) {
 
 fuzz_target!(|data: &[u8]| {
     SHARE.input();
-    let Ok(tree) = Tree::from_json_with_limits(data, &limits()) else {
+    let Ok(tree) = read(data) else {
         return;
     };
     SHARE.reached(Stage::Read);
@@ -160,6 +203,14 @@ fuzz_target!(|data: &[u8]| {
             Err(e) => {
                 let first = found.first().map(ToString::to_string);
                 assert_eq!(Some(e.to_string()), first);
+                // Only fields are in the way: the layout crate fills them.
+                if found.iter().all(|d| d.message.starts_with("field ")) {
+                    SHARE.reached(Stage::LaidOut);
+                    SHARE.reached(Stage::Rendered);
+                    if fragments(&tree, r, &options) {
+                        SHARE.reached(Stage::Hit);
+                    }
+                }
             }
             Ok(frame) => {
                 assert!(found.is_empty(), "composed, but {}", found[0]);

@@ -40,6 +40,9 @@ switch() {
         s/otf([-_])typeset[-_]tree/otf\1treeframe\1nodes/g
         s/otf([-_])typeset[-_](style|layout|paint)/otf\1treeframe\1\2/g
         s/ERR_TYPESET_/ERR_TREEFRAME_/g'
+    # Typeset's side of D12 and D13, until it makes the switch itself.
+    cp -r "$root"/scripts/typeset/{src,tests} crates/otf-typeset/
+    git apply "$root/scripts/typeset/switch.patch"
 }
 
 # tests <name> <cargo test arguments>: Typeset's tests in that copy.
@@ -60,7 +63,7 @@ rm -rf "$work"/target-{before,after}/tmp
 tests before --test golden --test pdf --test accessible &
 before=$!
 tests after --lib --test accessible --test cancel --test golden --test hits --test icons \
-    --test pdf --test render --test stack --test style_only --test svg --test tables --test validate &
+    --test pages --test pdf --test render --test stack --test style_only --test svg --test tables --test validate &
 after=$!
 status=0
 wait "$before" || { echo "✗ Typeset on its own crates fails:" >&2; status=1; }

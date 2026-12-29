@@ -101,11 +101,11 @@ fn push_shapes<'a>(stack: &mut Vec<Frame<'a>>, shapes: &'a [Shape], depth: usize
 /// same-named siblings.
 fn push_children<'a>(
     stack: &mut Vec<Frame<'a>>,
-    children: impl Iterator<Item = (Item<'a>, &'static str, Option<&'a str>)>,
+    children: impl Iterator<Item = (Item<'a>, &'a str, Option<&'a str>)>,
     depth: usize,
 ) {
     let start = stack.len();
-    let mut counts: HashMap<&'static str, usize> = HashMap::new();
+    let mut counts: HashMap<&'a str, usize> = HashMap::new();
     for (item, name, id) in children {
         let count = counts.entry(name).or_insert(0);
         *count += 1;
@@ -141,7 +141,13 @@ fn check_node<'a>(
             }
             Ok(())
         }
-        Node::Text(Text::PageNumber | Text::PageCount) => Ok(()),
+        Node::Text(Text::Field(name)) if name.is_empty() => {
+            Err(Error::invalid("a field needs a name"))
+        }
+        Node::Text(Text::Field(name)) if crate::fields::is_node_type(name) => Err(Error::invalid(
+            format!("a field cannot be named \"{name}\", a node's type"),
+        )),
+        Node::Text(Text::Field(_)) => Ok(()),
         Node::Image(image) => match &image.src {
             ImageSource::Key(key) if key.is_empty() => {
                 Err(Error::invalid("<img> \"src\" is empty"))

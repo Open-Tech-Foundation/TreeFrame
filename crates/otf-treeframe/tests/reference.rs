@@ -19,7 +19,10 @@ fn files() -> Vec<(&'static str, String)> {
     vec![
         ("SUPPORTED.md", s.to_markdown()),
         ("supported.json", s.to_json()),
-        ("tree.schema.json", otf_treeframe_nodes::json_schema()),
+        (
+            "tree.schema.json",
+            otf_treeframe_nodes::json_schema(&otf_treeframe_nodes::Fields::default()),
+        ),
     ]
 }
 
@@ -110,8 +113,10 @@ fn the_json_reads_back() {
     );
     let gaps = value["gaps"].as_array().unwrap();
     assert!(gaps.iter().all(|g| !g["hint"].as_str().unwrap().is_empty()));
-    let schema: serde_json::Value =
-        serde_json::from_str(&otf_treeframe_nodes::json_schema()).unwrap();
+    let schema: serde_json::Value = serde_json::from_str(&otf_treeframe_nodes::json_schema(
+        &otf_treeframe_nodes::Fields::default(),
+    ))
+    .unwrap();
     assert_eq!(schema["$ref"], "#/$defs/node");
 }
 

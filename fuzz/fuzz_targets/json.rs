@@ -7,7 +7,7 @@
 use libfuzzer_sys::{fuzz_mutator, fuzz_target};
 use otf_treeframe::{ComposeOptions, Resources, compose};
 use otf_treeframe_fuzz::{Share, Stage, mutate};
-use otf_treeframe_nodes::{Limits, Tree};
+use otf_treeframe_nodes::{Fields, Limits, Tree};
 
 static SHARE: Share = Share::new();
 
@@ -25,6 +25,7 @@ fuzz_mutator!(|data: &mut [u8], size: usize, max_size: usize, seed: u32| {
 
 fuzz_target!(|data: &[u8]| {
     SHARE.input();
+    let fields = Fields::new(["PageNumber", "PageCount"]);
     let small = Limits::new()
         .max_depth(16)
         .max_nodes(64)
@@ -36,7 +37,7 @@ fuzz_target!(|data: &[u8]| {
         SHARE.reached(Stage::Read);
     }
     for limits in [Limits::default(), small.clone()] {
-        match Tree::from_json_with_limits(data, &limits) {
+        match Tree::from_json_with(data, &limits, &fields) {
             Ok(tree) => {
                 let root = tree.into_root();
                 assert!(Tree::with_limits(root, &limits).is_ok());

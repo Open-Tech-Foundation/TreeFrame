@@ -151,7 +151,7 @@ pub struct ImageSizes {
 /// left at the origin.
 ///
 /// `styles` and `root` are a [`Page`](otf_treeframe_layout::Page)'s, or a
-/// [`Pages`](otf_treeframe_layout::Pages)' styles and one of its pages. The
+/// layout's styles and one of the pieces [`fragment`](otf_treeframe_layout::fragment) cuts it into. The
 /// scene's font and image handles are `registry`'s, which gains what the
 /// page is the first to draw. The page has no background: what shows behind
 /// it is the renderer's to say.

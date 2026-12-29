@@ -17,7 +17,7 @@
 //!     "type": "div", "className": "flex gap-4 p-6", "id": "totals",
 //!     "children": [
 //!         { "type": "#text", "text": "Total" },
-//!         { "type": "a", "href": "#totals", "children": [{ "type": "PageNumber" }] }
+//!         { "type": "a", "href": "#totals", "children": [{ "type": "#text", "text": "42" }] }
 //!     ]
 //! }"##)?;
 //! assert_eq!(tree.root().id(), Some("totals"));
@@ -49,7 +49,7 @@
 //! |---|---|
 //! | a [`Tag`] (`div`, `p`, `td`, …) | `className`, `style`, `id`, `children`; `a` also `href`; `th` and `td` also `colSpan` and `rowSpan` |
 //! | `#text` | `text` |
-//! | `PageNumber`, `PageCount` | none |
+//! | a name of the caller's [`Fields`] | none |
 //! | `img` | `src` (a key into the render options' images), `className`, `style`, `id` |
 //! | `svg` | `viewBox`, `width`, `height`, `xmlns`, paint, `className`, `style`, `id`, `children` (shapes) |
 //! | `path`, `rect`, `circle`, `line`, `polyline`, `polygon`, `g` (in `svg` only) | their geometry, paint; `g` also `children` |
@@ -63,6 +63,7 @@
 mod cancel;
 mod convert;
 mod error;
+mod fields;
 pub mod gaps;
 mod json;
 mod limits;
@@ -73,6 +74,7 @@ mod validate;
 
 pub use cancel::CancelToken;
 pub use error::{Error, ErrorCode};
+pub use fields::Fields;
 pub use limits::{Limit, Limits, MAX_DEPTH_CEILING};
 pub use node::{
     Dir, Element, HeaderScope, Href, Image, ImageSource, LineCap, LineJoin, Node, Paint, Props,
@@ -107,8 +109,15 @@ impl Tree {
 
     /// Reads and checks a tree from JSON (UTF-8), under `limits`.
     pub fn from_json_with_limits(input: &[u8], limits: &Limits) -> Result<Self, Error> {
+        Self::from_json_with(input, limits, &Fields::default())
+    }
+
+    /// As [`from_json_with_limits`](Self::from_json_with_limits), and reads a
+    /// `type` that is one of `fields` as a [`Text::Field`]. It takes no other
+    /// property.
+    pub fn from_json_with(input: &[u8], limits: &Limits, fields: &Fields) -> Result<Self, Error> {
         let value = json::parse(input, limits)?;
-        let root = convert::root(value)?;
+        let root = convert::root(value, fields)?;
         Self::with_limits(root, limits)
     }
 

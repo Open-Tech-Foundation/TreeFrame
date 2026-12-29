@@ -26,8 +26,13 @@ Block flow with collapsing margins, inline text set by
 boxes, inline blocks and images on the line), flexbox, grid, tables, and
 `relative`, `absolute` and `fixed` positioning, with list
 markers and either `box-sizing`, in either direction (`dir`).
-`layout_pages` breaks the flow into pages: between lines (orphans and
-widows), table rows and blocks, with `break-*`, repeated `thead`, `tfoot`
-and `fixed` boxes, and page numbers filled in.
+
+`fragment` cuts the flow into pieces of a given height: between lines
+(orphans and widows), table rows and blocks, with `break-*`, and `thead` and
+`tfoot` repeated. It tells you which side (left or right) a break asks for,
+and you say when there are too many. `layout_fixed` gives the `fixed` boxes
+for each piece, and `LayoutOptions::fields` the text of the tree's fields,
+such as page numbers. Pages themselves are
+[Typeset](https://github.com/Open-Tech-Foundation/Typeset)'s.
 
 Part of [TreeFrame](https://github.com/Open-Tech-Foundation/TreeFrame), an [Open Tech Foundation](https://opentechf.org/) project. Licensed under Apache-2.0.

@@ -1,7 +1,7 @@
 //! `compose` and the outputs of its `Frame`, which agree with one another.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use otf_treeframe::{ComposeOptions, ErrorCode, Frame, Resources, Tree, compose, validate};
+use otf_treeframe::{ComposeOptions, ErrorCode, Frame, Limits, Resources, Tree, compose, validate};
 use otf_treeframe_layout::{Content, Fragment};
 
 const FONT: &[u8] = include_bytes!("fonts/Cantarell-VF.otf");
@@ -94,10 +94,9 @@ fn a_bad_size_is_an_error_validate_finds() {
     }
 }
 
-/// There are no pages: content runs on past the bottom, and the page
-/// placeholders both read 1.
+/// There are no pages: content runs on past the bottom.
 #[test]
-fn one_frame_holds_everything_and_placeholders_read_1() {
+fn one_frame_holds_everything() {
     fn texts(f: &Fragment, out: &mut String) {
         if let Content::Text(t) = &f.content {
             out.push_str(&t.text);
@@ -109,14 +108,31 @@ fn one_frame_holds_everything_and_placeholders_read_1() {
     let frame = frame(
         r##"{"type": "div", "children": [
             {"type": "div", "style": {"height": 500, "breakAfter": "page"}},
-            {"type": "p", "children": [{"type": "PageNumber"},
-             {"type": "#text", "text": " of "}, {"type": "PageCount"}]}]}"##,
+            {"type": "p", "children": [{"type": "#text", "text": "below"}]}]}"##,
         (200.0, 100.0),
     );
     let mut text = String::new();
     texts(&frame.layout().root, &mut text);
-    assert_eq!(text, "1 of 1");
+    assert_eq!(text, "below");
     assert_eq!(frame.height(), 100.0);
+}
+
+/// Fields are for callers of the layout crate: here nothing fills them in,
+/// so one is an error, which `validate` finds too.
+#[test]
+fn a_field_is_an_error() {
+    let json = br#"{"type": "p", "children": [{"type": "PageNumber"}]}"#;
+    let e = Tree::from_json(json).unwrap_err();
+    assert_eq!(e.code(), ErrorCode::Unsupported);
+    let fields = otf_treeframe_nodes::Fields::new(["PageNumber"]);
+    let tree = Tree::from_json_with(json, &Limits::new(), &fields).unwrap();
+    let options = ComposeOptions::new((10.0, 10.0));
+    let e = compose(&tree, &resources(), &options).unwrap_err();
+    assert_eq!(e.code(), ErrorCode::Invalid);
+    assert_eq!(e.path().unwrap().to_string(), "p > PageNumber[1]");
+    let found = validate(&tree, &resources(), &options);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].to_string(), e.to_string());
 }
 
 #[cfg(not(feature = "raster"))]

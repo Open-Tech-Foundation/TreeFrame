@@ -3,11 +3,11 @@
 //! like is otf-treeframe's goldens.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use otf_treeframe_layout::{Content, Fonts, Fragment, LayoutOptions, Pages, layout_pages};
-use otf_treeframe_nodes::{CancelToken, ErrorCode, HeaderScope, ImageSource, Tree};
+use otf_treeframe_layout::{Content, Fonts, Fragment, LayoutOptions, fragment, layout};
+use otf_treeframe_nodes::{CancelToken, Error, ErrorCode, HeaderScope, ImageSource, Tree};
 use otf_treeframe_paint::structure::{Attributes, Structure, id};
 use otf_treeframe_paint::{ImageSizes, Registry, Tags, paint, paint_tagged};
-use otf_treeframe_style::{Base, Media, Styles, Theme, compute};
+use otf_treeframe_style::{Base, ComputedStyle, Media, Styles, Theme, compute};
 
 const FONT: &[u8] = include_bytes!("../../otf-treeframe/tests/fonts/Cantarell-VF.otf");
 
@@ -23,13 +23,24 @@ fn read(json: &str) -> (Tree, Styles) {
     (tree, styles)
 }
 
+/// A tree cut into pieces.
+struct Pages {
+    styles: Vec<ComputedStyle>,
+    pages: Vec<Fragment>,
+}
+
 fn pages(tree: &Tree, styles: &Styles) -> Pages {
     let mut fonts = Fonts::new();
     fonts.add(FONT).unwrap();
     let size = |_: usize, _: &ImageSource| Ok((20.0, 10.0));
     let mut options = LayoutOptions::new(200.0, 100.0);
     options.image_size = &size;
-    layout_pages(tree, styles, &fonts, &options, 10).unwrap()
+    let page = layout(tree, styles, &fonts, &options).unwrap();
+    let pages = fragment(&page, 100.0, |_, _| Ok::<_, Error>(())).unwrap();
+    Pages {
+        styles: page.styles,
+        pages,
+    }
 }
 
 /// The sizes of the images `root` draws.

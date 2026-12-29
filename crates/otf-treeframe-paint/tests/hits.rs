@@ -3,9 +3,9 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use otf_treeframe_layout::{
-    Fonts, Fragment, LayoutOptions, Page, Pages, layout, layout_pages, node_paths,
+    Fonts, Fragment, LayoutOptions, Page, fragment, layout, layout_fixed, node_paths,
 };
-use otf_treeframe_nodes::{NodePath, Tree};
+use otf_treeframe_nodes::{Error, NodePath, Tree};
 use otf_treeframe_paint::element_at;
 use otf_treeframe_style::{Base, ComputedStyle, Media, Theme, compute};
 
@@ -599,8 +599,14 @@ fn each_page_has_its_own_elements() {
     )
     .unwrap();
     let options = LayoutOptions::new(400.0, 300.0);
-    let Pages { styles, pages, .. } =
-        layout_pages(&tree, &styles, &Fonts::new(), &options, 5).unwrap();
+    let fonts = Fonts::new();
+    let page = layout(&tree, &styles, &fonts, &options).unwrap();
+    let mut pages = fragment(&page, 300.0, |_, _| Ok::<_, Error>(())).unwrap();
+    for (area, piece) in pages.iter_mut().enumerate() {
+        let fixed = layout_fixed(&tree, &styles, &fonts, &options, &page, area).unwrap();
+        piece.children.extend(fixed);
+    }
+    let styles = page.styles;
     let paths = node_paths(&tree);
     let at = |page: usize, y| find(&styles, &pages[page], &paths, 20.0, y);
     assert_eq!(pages.len(), 2);
