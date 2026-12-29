@@ -20,10 +20,6 @@ allow = [
     "Zlib",
 ]
 exceptions = [
-    # Brotli's allocator traits, under Dropbox's Brotli decoder in
-    # otf-compress, which otf-fonts reads WOFF2 with. As in Fonts;
-    # ES-Runtime allows BSD-3-Clause outright.
-    { crate = "alloc-no-stdlib", allow = ["BSD-3-Clause"] },
     # Noto Sans and its symbol subsets, compiled in by the default
     # `bundled-fonts` feature: font data under the SIL Open Font License
     # 1.1, allowed for that crate only, as in Fonts.

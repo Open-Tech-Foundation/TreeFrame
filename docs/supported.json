@@ -98,6 +98,7 @@
     {"css": "stroke-width", "key": "strokeWidth", "inherited": true, "shorthand": false},
     {"css": "table-layout", "key": "tableLayout", "inherited": false, "shorthand": false},
     {"css": "text-align", "key": "textAlign", "inherited": true, "shorthand": false},
+    {"css": "text-align-last", "key": "textAlignLast", "inherited": true, "shorthand": false},
     {"css": "text-decoration-color", "key": "textDecorationColor", "inherited": false, "shorthand": false},
     {"css": "text-decoration-line", "key": "textDecorationLine", "inherited": false, "shorthand": false},
     {"css": "text-decoration-style", "key": "textDecorationStyle", "inherited": false, "shorthand": false},
@@ -112,6 +113,7 @@
     {"css": "widows", "key": "widows", "inherited": true, "shorthand": false},
     {"css": "width", "key": "width", "inherited": false, "shorthand": false},
     {"css": "word-break", "key": "wordBreak", "inherited": true, "shorthand": false},
+    {"css": "word-spacing", "key": "wordSpacing", "inherited": true, "shorthand": false},
     {"css": "z-index", "key": "zIndex", "inherited": false, "shorthand": false},
     {"css": "padding", "key": "padding", "inherited": false, "shorthand": true},
     {"css": "margin", "key": "margin", "inherited": false, "shorthand": true},
@@ -386,6 +388,7 @@
     {"kind": "layout", "patterns": ["align-text-top", "align-text-bottom"], "hint": "On text, use `align-super`, `align-sub` or a length such as `align-[4px]`; on images and inline blocks they work."},
     {"kind": "layout", "patterns": ["nested align-middle"], "hint": "Put `align-middle` on the outermost inline box only."},
     {"kind": "layout", "patterns": ["misplaced table content"], "hint": "Put cells in rows (`tr`/`table-row`) and rows in the table or a row group: TreeFrame makes no anonymous table boxes, except a `tbody` for rows directly in a `table`."},
+    {"kind": "layout", "patterns": ["a paragraph too large"], "hint": "Split the text into several paragraphs, or nest fewer inline elements around it; or raise the `max_text_work` option."},
     {"kind": "layout", "patterns": ["a table too large"], "hint": "Split it into several tables, or give fewer `colSpan`s."},
     {"kind": "layout", "patterns": ["dashed or dotted collapsed borders"], "hint": "Use `border-separate`, or solid or double borders, in a collapsing table."},
     {"kind": "property", "patterns": ["hyphens"], "hint": "Not supported yet: lines break between words, or anywhere with `overflowWrap: \"anywhere\"`."}

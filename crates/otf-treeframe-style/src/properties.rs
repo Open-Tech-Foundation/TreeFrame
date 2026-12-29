@@ -237,6 +237,15 @@ fn decoration(text: &str) -> Result<Decoration, String> {
     Ok(decoration)
 }
 
+/// `text-align-last`; `None` is `auto`.
+fn text_align_last(text: &str) -> Result<Option<TextAlign>, String> {
+    if text.trim() == "auto" {
+        return Ok(None);
+    }
+    keyword_of(TEXT_ALIGN, "text-align-last")(text).map(Some)
+}
+
+/// `letter-spacing` and `word-spacing`.
 fn letter_spacing(text: &str) -> Result<Length, String> {
     if text.trim() == "normal" {
         return Ok(Length::ZERO);
@@ -329,6 +338,7 @@ properties! {
     FontStyle { field: font_style, ty: FontStyle, css: "font-style", initial: FontStyle::Normal, inherited: true, parse: keyword_of(FONT_STYLE, "font-style") },
     FontSize { field: font_size, ty: Length, css: "font-size", initial: Length::Px(16.0), inherited: true, parse: font_size },
     LineHeight { field: line_height, ty: LineHeight, css: "line-height", initial: LineHeight::Normal, inherited: true, parse: values::line_height },
+    WordSpacing { field: word_spacing, ty: Length, css: "word-spacing", initial: Length::ZERO, inherited: true, parse: letter_spacing },
     LetterSpacing { field: letter_spacing, ty: Length, css: "letter-spacing", initial: Length::ZERO, inherited: true, parse: letter_spacing },
     Direction { field: direction, ty: Direction, css: "direction", initial: Direction::Ltr, inherited: true, parse: keyword_of(DIRECTION, "direction") },
     TextAlign { field: text_align, ty: TextAlign, css: "text-align", initial: TextAlign::Start, inherited: true, parse: keyword_of(TEXT_ALIGN, "text-align") },
@@ -341,6 +351,7 @@ properties! {
     TextDecorationStyle { field: text_decoration_style, ty: DecorationStyle, css: "text-decoration-style", initial: DecorationStyle::Solid, inherited: false, parse: keyword_of(DECORATION_STYLE, "text-decoration-style") },
     TextDecorationThickness { field: text_decoration_thickness, ty: DecorationThickness, css: "text-decoration-thickness", initial: DecorationThickness::Auto, inherited: false, parse: values::decoration_thickness },
     TextTransform { field: text_transform, ty: TextTransform, css: "text-transform", initial: TextTransform::None, inherited: true, parse: keyword_of(TEXT_TRANSFORM, "text-transform") },
+    TextAlignLast { field: text_align_last, ty: Option<TextAlign>, css: "text-align-last", initial: None, inherited: true, parse: text_align_last },
     VerticalAlign { field: vertical_align, ty: VerticalAlign, css: "vertical-align", initial: VerticalAlign::Baseline, inherited: false, parse: values::vertical_align },
     TextOverflow { field: text_overflow, ty: TextOverflow, css: "text-overflow", initial: TextOverflow::Clip, inherited: false, parse: keyword_of(TEXT_OVERFLOW, "text-overflow") },
     WhiteSpace { field: white_space, ty: WhiteSpace, css: "white-space", initial: WhiteSpace::Normal, inherited: true, parse: keyword_of(WHITE_SPACE, "white-space") },

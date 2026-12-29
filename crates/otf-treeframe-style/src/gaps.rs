@@ -609,6 +609,11 @@ pub const GAPS: &[Gap] = &[
          makes no anonymous table boxes, except a `tbody` for rows directly in a `table`.",
     ),
     layout(
+        &["a paragraph too large"],
+        "Split the text into several paragraphs, or nest fewer inline elements around it; or \
+         raise the `max_text_work` option.",
+    ),
+    layout(
         &["a table too large"],
         "Split it into several tables, or give fewer `colSpan`s.",
     ),

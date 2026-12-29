@@ -45,5 +45,16 @@ All notable changes to this project are documented here. The format follows
 - Focus: `Document::set_focus`, passed on by `AccessTree::focus`.
 - `tsr bench:frame`: the time a frame of an interface takes after a small change, with its
   first numbers in `bench/frame.json`.
+- Fonts 0.11, 2D-Engine 0.7 and Pixels 0.10.
+- `white-space`, `word-break` and `overflow-wrap` are each element's own inside a
+  paragraph, `break-spaces` wraps at its spaces, and `word-spacing` and `text-align-last`
+  are new `style` properties (D15).
+- `max_text_work`, an option of `compose` and `layout`: a paragraph that takes more steps
+  to lay out is an `ERR_TREEFRAME_LIMIT` with a hint.
+- An inline element with its own `dir` has its padding, border and margin on the sides its
+  direction puts them when it wraps, and no space before its end widens a line.
+- Fixed: a space after preserved text was dropped; a line of only kept spaces, or of only
+  an empty padded element, had no height; and `overflow-wrap: break-word` made boxes
+  narrower than their longest word.
 - Image output converts only rows that are not opaque to straight alpha, and hands the
   renderer's pixels to the encoder without copying them.

@@ -167,6 +167,7 @@ The `color_scheme` option is `Light` (default) or `Dark`, as CSS's `prefers-colo
 | `stroke-width` | `strokeWidth` | yes |
 | `table-layout` | `tableLayout` | no |
 | `text-align` | `textAlign` | yes |
+| `text-align-last` | `textAlignLast` | yes |
 | `text-decoration-color` | `textDecorationColor` | no |
 | `text-decoration-line` | `textDecorationLine` | no |
 | `text-decoration-style` | `textDecorationStyle` | no |
@@ -181,6 +182,7 @@ The `color_scheme` option is `Light` (default) or `Dark`, as CSS's `prefers-colo
 | `widows` | `widows` | yes |
 | `width` | `width` | no |
 | `word-break` | `wordBreak` | yes |
+| `word-spacing` | `wordSpacing` | yes |
 | `z-index` | `zIndex` | no |
 | `padding` | `padding` | shorthand |
 | `margin` | `margin` | shorthand |
@@ -554,5 +556,6 @@ Each refusal carries the hint below. `*` stands for any text.
 | `align-text-top`, `align-text-bottom` | On text, use `align-super`, `align-sub` or a length such as `align-[4px]`; on images and inline blocks they work. |
 | `nested align-middle` | Put `align-middle` on the outermost inline box only. |
 | `misplaced table content` | Put cells in rows (`tr`/`table-row`) and rows in the table or a row group: TreeFrame makes no anonymous table boxes, except a `tbody` for rows directly in a `table`. |
+| `a paragraph too large` | Split the text into several paragraphs, or nest fewer inline elements around it; or raise the `max_text_work` option. |
 | `a table too large` | Split it into several tables, or give fewer `colSpan`s. |
 | `dashed or dotted collapsed borders` | Use `border-separate`, or solid or double borders, in a collapsing table. |

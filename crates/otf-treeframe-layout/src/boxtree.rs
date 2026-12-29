@@ -541,9 +541,10 @@ impl<'a> Builder<'a> {
         if let Some(s) = self.styles.get_mut(style) {
             // CSS Lists 3 §3.2's rules for `::marker`, and no alignment: the
             // marker's box is as wide as its text.
-            s.white_space = WhiteSpace::Pre;
+            s.white_space = WhiteSpace::Nowrap;
             s.text_transform = TextTransform::None;
             s.text_align = TextAlign::Start;
+            s.text_align_last = None;
         }
         let id = self.id();
         Some(Box::new(Marker::Text(BoxNode {

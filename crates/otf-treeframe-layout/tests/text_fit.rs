@@ -1151,3 +1151,164 @@ fn a_transform_reads_words_across_elements() {
         near(*start, x(at), "an element's box starts at its text");
     }
 }
+
+// ---- each element's own white space and breaks --------------------------
+
+#[test]
+fn a_nowrap_span_stays_whole_inside_a_paragraph() {
+    let inside = |class: &str| {
+        let laid = lay(&p(
+            "w-32",
+            &[
+                t("one two "),
+                el("span", class, &t("three four")),
+                t(" six"),
+            ]
+            .join(","),
+        ));
+        let (_, _, text) = text(&laid.page);
+        let ends: Vec<_> = text.layout.lines.iter().map(|l| l.content.end).collect();
+        ends.iter()
+            .map(|end| text.text[..*end].split_whitespace().count())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(inside(""), [3, 5], "breaks between three and four");
+    assert_eq!(inside("whitespace-nowrap"), [2, 5]);
+}
+
+#[test]
+fn only_the_span_that_says_so_breaks_inside_words() {
+    let long = "Supercalifragilistic";
+    let laid = lay(&p(
+        "w-24",
+        &[t(long), t(" "), el("span", "break-words", &t(long))].join(","),
+    ));
+    let widths: Vec<f32> = lines(&laid.page).iter().map(|l| l.width).collect();
+    assert!(widths[0] > 96.0, "{widths:?}");
+    assert!(widths.len() > 2 && widths[1..].iter().all(|w| *w <= 96.01));
+}
+
+#[test]
+fn break_words_does_not_make_a_box_narrower_than_its_words() {
+    let width = |class: &str| {
+        let word = p(&format!("w-min {class}"), &t("Supercalifragilistic"));
+        rect(&lay(&word).page, 0).width
+    };
+    assert!(width("") > 96.0);
+    near(width("break-words"), width(""), "least width");
+}
+
+#[test]
+fn word_spacing_widens_spaces_and_is_inherited() {
+    let width = |spacing: &str, class: &str| {
+        let inner = el("span", class, &t("a b c"));
+        let json = format!(
+            r#"{{"type": "p", "className": "w-max", "style": {{"wordSpacing": {spacing}}}, "children": [{inner}]}}"#
+        );
+        rect(&lay(&json).page, 0).width
+    };
+    let plain = width("\"normal\"", "");
+    near(width("5", ""), plain + 10.0, "px");
+    near(width("\"0.5em\"", ""), plain + 16.0, "em of its own font");
+    near(width("-1", ""), plain - 2.0, "negative");
+    assert!(try_lay(r#"{"type": "p", "style": {"wordSpacing": "wide"}, "children": []}"#).is_err());
+}
+
+#[test]
+fn spaces_and_empty_boxes_alone_make_a_line() {
+    let height = |inner: &str, class: &str| rect(&lay(&p(class, inner)).page, 0).height;
+    let pad = el("span", "px-2", "");
+    near(height(&pad, ""), 24.0, "padded");
+    near(height(&el("span", "bg-red-500", ""), ""), 0.0, "no edges");
+    near(height(&el("span", "py-2", ""), ""), 0.0, "above and below");
+    near(height(&t("  "), "whitespace-pre"), 24.0, "kept spaces");
+    near(height(&t("  "), ""), 0.0, "collapsed");
+}
+
+// ---- what Fonts 0.11 adds -----------------------------------------------
+
+/// An element with its own `dir` has its start edge on its own start side.
+#[test]
+fn an_inline_boxs_edges_go_by_its_own_direction() {
+    // One that wraps: its left edge is where it ends in right-to-left, and
+    // where it starts in left-to-right.
+    let edges = |paragraph: &str, own: &str| {
+        let span = format!(
+            r#"{{"type": "span", "dir": "{own}", "className": "pl-4 pr-1 bg-red-500", "children": [{}]}}"#,
+            t("one two three four five six")
+        );
+        let laid = lay(&p_with(&format!(r#""dir": "{paragraph}","#), "w-24", &span));
+        let pieces = &boxes(&laid)[0].pieces;
+        assert!(pieces.len() > 1);
+        let (first, last) = (&pieces[0], &pieces[pieces.len() - 1]);
+        [first.left, first.right, last.left, last.right]
+    };
+    for paragraph in ["ltr", "rtl"] {
+        assert_eq!(edges(paragraph, "ltr"), [true, false, false, true]);
+        assert_eq!(edges(paragraph, "rtl"), [false, true, true, false]);
+    }
+}
+
+/// The control after an element with a `dir` keeps no space at a line's end.
+#[test]
+fn a_space_before_an_elements_end_hangs_with_or_without_dir() {
+    let width = |attrs: &str| {
+        let span = format!(r#"{{"type": "span", {attrs} "children": [{}]}}"#, t("one "));
+        rect(&lay(&p("w-max", &span)).page, 0).width
+    };
+    near(width(r#""dir": "ltr","#), width(""), "width");
+}
+
+#[test]
+fn text_align_last_aligns_the_last_line_and_those_before_breaks() {
+    // Where each line starts and ends, in a box 128 px wide.
+    let ends = |align: &str, last: &str| {
+        let json = format!(
+            r#"{{"type": "p", "style": {{"width": 128, "textAlign": "{align}", "textAlignLast": "{last}"}},
+                "children": [{}, {{"type": "br"}}, {}]}}"#,
+            t("one two three four five"),
+            t("six seven")
+        );
+        let laid = lay(&json);
+        let (_, _, text) = text(&laid.page);
+        text.layout
+            .lines
+            .iter()
+            .map(|line| {
+                let glyphs = || line.runs.iter().flat_map(|r| &r.glyphs);
+                let start = glyphs().next().unwrap().x;
+                let last = glyphs().rfind(|g| g.cluster as usize + 1 == line.content.end);
+                let last = last.unwrap();
+                (start < 0.5, last.x + last.advance > 127.5)
+            })
+            .collect::<Vec<_>>()
+    };
+    let (start, end, both) = ((true, false), (false, true), (true, true));
+    assert_eq!(ends("justify", "auto"), [both, start, start]);
+    assert_eq!(ends("justify", "justify"), [both, both, both]);
+    assert_eq!(ends("justify", "end"), [both, end, end]);
+    assert_eq!(ends("left", "auto"), [start, start, start]);
+    assert_eq!(ends("left", "right"), [start, end, end]);
+    let bad = r#"{"type": "p", "style": {"textAlignLast": "middle"}, "children": []}"#;
+    assert_eq!(try_lay(bad).unwrap_err().subject(), Some("textAlignLast"));
+}
+
+#[test]
+fn text_that_takes_too_much_work_is_a_limit_error_with_a_hint() {
+    let tree = Tree::from_json(p("w-32", &t(&"word ".repeat(200))).as_bytes()).unwrap();
+    let media = Media::new(400.0, 300.0);
+    let styles = compute(&tree, &Theme::new(), Base::Tailwind, media).unwrap();
+    let run = |steps: Option<u64>| {
+        let mut options = LayoutOptions::new(400.0, 300.0);
+        if let Some(steps) = steps {
+            options = options.max_text_work(steps);
+        }
+        layout(&tree, &styles, &fonts(), &options)
+    };
+    run(None).unwrap();
+    let error = run(Some(500)).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Limit);
+    assert_eq!(error.limit().map(|l| l.name()), Some("max_text_work"));
+    assert_eq!(error.path().unwrap().to_string(), "p");
+    assert!(error.hint().unwrap().contains("several paragraphs"));
+}

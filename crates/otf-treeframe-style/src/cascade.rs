@@ -1344,6 +1344,7 @@ fn finish(style: &mut ComputedStyle, parent: &ComputedStyle, font_scale: f32, me
         &mut style.border_bottom_width,
         &mut style.border_left_width,
         &mut style.letter_spacing,
+        &mut style.word_spacing,
     ] {
         *length = resolve(*length);
     }

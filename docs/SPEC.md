@@ -161,8 +161,9 @@ numbers (decimal, alpha, roman) are text ending a space before the item.
   what is wrong with an image's own options. The first
   diagnostic is always the error `compose` returns. A test replays the
   fuzz corpus to keep them in step, and the render fuzz target asserts it.
-- Only what needs the painted scene is left to rendering: more layers inside each
-  other than 2D-Engine takes (256), and what SVG 1.1 cannot express.
+- Only what needs the layout or the painted scene is left to rendering: a paragraph past
+  `max_text_work`, more layers inside each other than 2D-Engine takes (256), and what SVG
+  1.1 cannot express.
 
 **Compositing** (CSS Compositing 1, Masking 1, Filter Effects 1):
 - A stacking context is an isolated group. It gets a layer when something in
@@ -189,6 +190,15 @@ positioning, `z-index`, overflow clipping and transforms.
 - **Block and inline:** margins, padding and borders. Text lines come from
   otf-fonts' rich-text layout. Inline images and inline-blocks sit on the
   line as atoms.
+- **Lines:** `white-space`, `word-break`, `overflow-wrap`, `letter-spacing` and
+  `word-spacing` are each element's own; between two elements, the `white-space` of the one
+  around both decides whether a line can end. `text-align-last` aligns a paragraph's last
+  line and each line before a `br`. A line with nothing on it but kept spaces, or an empty
+  inline element with a margin, padding or border at its sides, is still a line.
+- **`dir` on an inline element** isolates its text, and its start edge is on its own start
+  side: the right in right-to-left, on its first line.
+- **Work:** a paragraph takes at most `max_text_work` steps, a few seconds by default;
+  more is `ERR_TREEFRAME_LIMIT`.
 - **Flex:** the full single-line and wrapping algorithm, including `grow`,
   `shrink`, `basis` and `gap`.
 - **Grid (simple):** fixed, `fr` and `auto` tracks; `gap`; column and row

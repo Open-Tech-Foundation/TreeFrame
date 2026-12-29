@@ -199,3 +199,18 @@ fn roles_and_states_change_no_drawing() {
     assert_eq!(plain.fonts().len(), said.fonts().len());
     assert_eq!(said.access().nodes().count(), 1, "nothing but the document");
 }
+
+#[test]
+fn a_paragraph_past_max_text_work_is_a_limit_error() {
+    let words = "word ".repeat(500);
+    let json =
+        format!(r##"{{"type": "p", "children": [{{"type": "#text", "text": "{words}"}}]}}"##);
+    let tree = Tree::from_json(json.as_bytes()).unwrap();
+    let mut options = ComposeOptions::new((200.0, 100.0));
+    compose(&tree, &Resources::new(), &options).unwrap();
+    options.max_text_work = 100;
+    let error = compose(&tree, &Resources::new(), &options).unwrap_err();
+    assert_eq!(error.code().as_str(), "ERR_TREEFRAME_LIMIT");
+    assert!(error.to_string().contains("limit max_text_work"), "{error}");
+    assert!(error.hint().is_some());
+}

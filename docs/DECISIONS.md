@@ -251,6 +251,18 @@ work. Stable identity across updates is M3's.
 *Checked:* the adapter, in `scripts/typeset/` until Typeset switches, gives the PDFs
 Typeset's tests write byte for byte (`tsr typeset:check`).
 
+## D15: Text as Fonts 0.11 lays it out
+2026-12-30.
+
+- **By element, not by paragraph:** `white-space`, `word-break`, `overflow-wrap` and
+  `word-spacing` are each element's own, as Fonts takes them by span.
+- **Lines that Chrome has and we did not:** one of nothing but kept spaces, and one of an
+  empty inline element with a margin, padding or a border at its sides.
+- **`overflow-wrap: break-word`** no longer makes content narrower where its least width
+  counts (CSS Text 3 §5.5).
+- **`max_text_work`** is Fonts' `max_work`, for each paragraph. The default is Fonts': it
+  is over three times what the longest text it shapes needs.
+
 ## Proposed
 
 *None.*

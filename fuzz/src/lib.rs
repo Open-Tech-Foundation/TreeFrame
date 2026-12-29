@@ -173,7 +173,21 @@ const STYLES: &[(&str, &[&str])] = &[
     ),
     ("textDecoration", &["underline wavy red", "line-through"]),
     ("textAlign", &["justify", "right", "center"]),
-    ("whiteSpace", &["nowrap", "pre-wrap", "pre"]),
+    ("textAlignLast", &["justify", "end", "auto"]),
+    ("wordSpacing", &["1em", "-9px", "normal"]),
+    (
+        "whiteSpace",
+        &[
+            "nowrap",
+            "pre-wrap",
+            "pre",
+            "break-spaces",
+            "pre-line",
+            "normal",
+        ],
+    ),
+    ("wordBreak", &["break-all", "keep-all", "normal"]),
+    ("overflowWrap", &["break-word", "normal"]),
     ("verticalAlign", &["middle", "super", "-4px"]),
     (
         "mixBlendMode",

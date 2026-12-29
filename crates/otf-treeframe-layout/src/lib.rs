@@ -95,9 +95,17 @@ pub struct LayoutOptions<'a> {
     /// which it must hold: a page around its content, say. It becomes the
     /// page box ([`Page::root`]). By default the area itself, as in CSS.
     pub fixed_area: Option<Rect>,
+    /// The most steps laying out one paragraph may take, so that no input
+    /// keeps a caller waiting; about a byte of text looked at once each.
+    /// Default [`DEFAULT_MAX_TEXT_WORK`].
+    pub max_text_work: u64,
     /// Stops the layout between boxes.
     pub cancel: CancelToken,
 }
+
+/// [`LayoutOptions::max_text_work`]'s default: a few seconds at most. Ordinary
+/// text takes two to four steps a byte.
+pub const DEFAULT_MAX_TEXT_WORK: u64 = otf_fonts::LayoutOptions::DEFAULT_MAX_WORK;
 
 /// How much of a length rounding may take off.
 const HAIR: f32 = 1e-5;
@@ -119,6 +127,7 @@ impl<'a> LayoutOptions<'a> {
             image_size: &no_images,
             fields: &no_fields,
             fixed_area: None,
+            max_text_work: DEFAULT_MAX_TEXT_WORK,
             cancel: CancelToken::new(),
         }
     }
@@ -127,6 +136,13 @@ impl<'a> LayoutOptions<'a> {
     #[must_use]
     pub fn image_size(mut self, image_size: ImageSizer<'a>) -> Self {
         self.image_size = image_size;
+        self
+    }
+
+    /// Sets the most steps one paragraph may take.
+    #[must_use]
+    pub fn max_text_work(mut self, steps: u64) -> Self {
+        self.max_text_work = steps;
         self
     }
 
@@ -161,8 +177,10 @@ impl<'a> LayoutOptions<'a> {
 /// `ERR_TREEFRAME_UNSUPPORTED` for layout TreeFrame does not do yet,
 /// `ERR_TREEFRAME_INVALID` for an area that is not finite and positive, a
 /// [`fixed_area`](LayoutOptions::fixed_area) that is not finite or does not
-/// hold it, an image or a field the options refuse, or text with no fonts; each with the node's path where there
-/// is one.
+/// hold it, an image or a field the options refuse, or text with no fonts;
+/// `ERR_TREEFRAME_LIMIT` for a paragraph past
+/// [`max_text_work`](LayoutOptions::max_text_work); each with the node's path
+/// where there is one.
 pub fn layout(
     tree: &Tree,
     styles: &Styles,
@@ -220,6 +238,7 @@ pub(crate) fn run(
     {
         let mut ctx = Ctx::new(&styles, &langs, &anchors, fonts);
         ctx.cancel = options.cancel.clone();
+        ctx.max_text_work = options.max_text_work;
         // What the styles and fonts decide, before measuring: the checks
         // `check` reports, stopping at the first.
         if let Some(root) = &root {

@@ -174,6 +174,9 @@ pub struct ComposeOptions {
     /// The most pixels all of a tree's images may decode to. Default
     /// 100 million.
     pub max_image_pixels: u64,
+    /// The most steps laying out one paragraph may take, so that no input
+    /// keeps a caller waiting ([`otf_treeframe_layout::LayoutOptions`]).
+    pub max_text_work: u64,
     /// The styles tags start from. Default [`Base::Browser`].
     pub base: Base,
     /// The colour scheme, CSS's `prefers-color-scheme`: whether `dark:`
@@ -201,6 +204,7 @@ impl ComposeOptions {
             width,
             height,
             max_image_pixels: DEFAULT_MAX_IMAGE_PIXELS,
+            max_text_work: otf_treeframe_layout::DEFAULT_MAX_TEXT_WORK,
             base: Base::default(),
             color_scheme: ColorScheme::default(),
             cancel: None,
@@ -244,7 +248,8 @@ impl ComposeOptions {
 /// `ERR_TREEFRAME_UNSUPPORTED` for tags, classes, properties and layout
 /// TreeFrame does not do; `ERR_TREEFRAME_INVALID` for bad values, a size that
 /// is not finite and above zero, images that do not decode and text with no
-/// fonts; `ERR_TREEFRAME_LIMIT` past [`ComposeOptions::max_image_pixels`]. An
+/// fonts; `ERR_TREEFRAME_LIMIT` past [`ComposeOptions::max_image_pixels`]
+/// or [`ComposeOptions::max_text_work`]. An
 /// error about a node has its path. [`validate`] finds them all at once.
 pub fn compose(
     tree: &Tree,
@@ -276,6 +281,7 @@ fn compose_focused(
     let cancel = options.token();
     let layout_options = LayoutOptions::new(options.width, options.height)
         .image_size(&sizer)
+        .max_text_work(options.max_text_work)
         .cancel(cancel.clone());
     let page = layout(tree, &ready.styles, &resources.fonts, &layout_options)?;
     #[cfg(feature = "raster")]

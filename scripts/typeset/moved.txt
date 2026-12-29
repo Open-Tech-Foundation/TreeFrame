@@ -1,0 +1,2 @@
+# Files of Typeset's tests that these crates write otherwise than Typeset's
+# own did, and why. `scripts/typeset-check.sh --moved` writes the sums anew.

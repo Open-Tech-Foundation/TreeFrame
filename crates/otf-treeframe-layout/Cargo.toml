@@ -18,7 +18,7 @@ otf-treeframe-nodes.workspace = true
 otf-treeframe-style.workspace = true
 otf-fonts.workspace = true
 otf-2d-engine-draw.workspace = true
-otf-fonts-bundled = { version = "0.9.1", optional = true }
+otf-fonts-bundled = { version = "0.11.0", optional = true }
 # Case mappings for `text-transform`; otf-fonts already brings the rest of
 # ICU4X at this version.
 icu_casemap = "2.4.0"
@@ -33,7 +33,7 @@ bundled-fonts = ["dep:otf-fonts-bundled"]
 
 [dev-dependencies]
 # The text-fit check reads Fonts' layout output directly.
-otf-fonts-layout = "0.9.1"
+otf-fonts-layout = "0.11.0"
 
 [lints]
 workspace = true

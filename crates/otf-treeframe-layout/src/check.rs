@@ -11,11 +11,14 @@
 use std::collections::HashMap;
 
 use otf_treeframe_nodes::{Error, Node, NodePath, Segment, Tree};
-use otf_treeframe_style::{ComputedStyle, Length, LineHeight, Styles, VerticalAlign, WhiteSpace};
+use otf_treeframe_style::{
+    ComputedStyle, Length, LengthAuto, LineHeight, Styles, VerticalAlign, WhiteSpace,
+};
 
 use crate::block::{Ctx, border, len};
 use crate::boxtree::{BoxKind, BoxNode, Builder, InlineItem, Marker};
 use crate::inline::font_px;
+use crate::inline::keeps_spaces;
 use crate::{Fonts, LayoutOptions};
 
 /// Every problem [`layout`](crate::layout) would stop at before measuring
@@ -179,21 +182,26 @@ fn shift(
 /// Whether text in `style` gives a paragraph content, as `inline.rs` sees
 /// it after collapsing white space.
 fn is_content(text: &str, style: &ComputedStyle) -> bool {
+    if keeps_spaces(style.white_space) {
+        return !text.is_empty();
+    }
     let keeps_breaks = !matches!(style.white_space, WhiteSpace::Normal | WhiteSpace::Nowrap);
     text.chars()
         .any(|c| !c.is_whitespace() || (keeps_breaks && matches!(c, '\n' | '\t')))
 }
 
-/// Whether an inline box draws anything of its own.
-fn painted(style: &ComputedStyle) -> bool {
-    let b = border(style);
-    !style.background_color.is_transparent()
-        || !style.box_shadow.is_empty()
-        || !matches!(
-            style.background_image,
-            otf_treeframe_style::BackgroundImage::None
-        )
-        || b.horizontal() + b.vertical() > 0.0
+/// Whether an inline box has room at its sides, which makes a line even with
+/// nothing in it.
+fn has_edges(style: &ComputedStyle) -> bool {
+    let margin = |m| match m {
+        LengthAuto::Length(l) => l != Length::ZERO,
+        LengthAuto::Auto => false,
+    };
+    margin(style.margin_left)
+        || margin(style.margin_right)
+        || style.padding_left != Length::ZERO
+        || style.padding_right != Length::ZERO
+        || border(style).horizontal() > 0.0
 }
 
 /// Goes over the boxes in document order, giving each problem to
@@ -246,7 +254,7 @@ pub(crate) fn walk(
                         InlineItem::Break { .. } => content = true,
                         InlineItem::Open { style, node, .. } => {
                             let own = ctx.style(*style);
-                            content |= painted(own);
+                            content |= has_edges(own);
                             if !own.mask_image.is_empty() {
                                 let e = Error::unsupported("a mask on an inline element")
                                     .with_subject("mask-image")
@@ -375,7 +383,9 @@ mod tests {
         assert!(!is_content(" \n\t ", &normal));
         assert!(is_content(" a ", &normal));
         assert!(is_content("\n", &pre));
-        assert!(!is_content("   ", &pre));
+        // Chrome gives a `pre` of nothing but spaces a line.
+        assert!(is_content("   ", &pre));
+        assert!(!is_content("", &pre));
     }
 
     #[test]

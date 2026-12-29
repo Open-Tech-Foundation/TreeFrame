@@ -109,6 +109,8 @@ pub(crate) struct Ctx<'a, 'b> {
     pub styles: &'a [ComputedStyle],
     /// Stops it between boxes.
     pub cancel: CancelToken,
+    /// The most steps one paragraph may take.
+    pub max_text_work: u64,
     /// Each style's language (`lang`), by the same index.
     pub langs: &'a [Option<String>],
     /// Elements that are links or have an `id` (their inline boxes are
@@ -244,6 +246,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
             next_placeholder: 0,
             decorations: Vec::new(),
             cancel: CancelToken::new(),
+            max_text_work: crate::DEFAULT_MAX_TEXT_WORK,
         }
     }
 

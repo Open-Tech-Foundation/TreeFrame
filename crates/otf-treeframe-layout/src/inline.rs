@@ -6,10 +6,10 @@ use std::rc::Rc;
 use crate::case::Stretch;
 use otf_fonts::{
     Align, Atom, BaselineShift, DecorationBreak, Direction, InlineBox as FontBox, InlineEdge,
-    LayoutOptions, LineHeight as FontLineHeight, Span, SpanStyle, WordBreak as FontWordBreak,
-    layout_spans,
+    LayoutOptions, LineHeight as FontLineHeight, OverflowWrap as FontOverflowWrap, Span, SpanStyle,
+    WhiteSpace as FontWhiteSpace, WordBreak as FontWordBreak, layout_spans,
 };
-use otf_treeframe_nodes::Error;
+use otf_treeframe_nodes::{Error, Limit};
 use otf_treeframe_style::{
     BoxDecorationBreak, ComputedStyle, Direction as CssDirection, Length, LineClamp, LineHeight,
     Overflow, OverflowWrap, TextAlign, TextOverflow, TextTransform, VerticalAlign, WhiteSpace,
@@ -37,6 +37,12 @@ pub(crate) fn is_isolate_control(c: char) -> bool {
     matches!(c, LRI | RLI | PDI)
 }
 
+/// A character this module put in a paragraph's text, a bidi control or what
+/// stands for an object.
+pub(crate) fn draws_nothing(c: char) -> bool {
+    c == OBJECT || is_isolate_control(c)
+}
+
 /// A laid-out paragraph.
 pub(crate) struct Para {
     pub height: f32,
@@ -50,9 +56,8 @@ pub(crate) struct Para {
 #[derive(Clone, Copy, PartialEq)]
 enum SpanKind {
     Text,
-    /// A zero-width object standing for an inline box with no content, so
-    /// its edges have a span to sit on.
-    Empty,
+    /// A bidi control this module put there for an element's `dir`.
+    Control,
     /// An atomic inline: index into the paragraph's laid-out atoms.
     Atomic(usize),
     /// Where an absolutely positioned box sits among the text.
@@ -127,6 +132,8 @@ struct Elem {
     shift: Shift,
     offset: (f32, f32),
     group: Option<usize>,
+    /// The inline box around it, in the paragraph's.
+    parent: Option<usize>,
     spans: std::ops::Range<usize>,
     /// Its text is isolated: a control follows it.
     isolated: bool,
@@ -296,8 +303,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     let (bord, pad) = (border(s), padding(s, avail));
                     let left = edge(s.margin_left, bord.left, pad.left);
                     let right = edge(s.margin_right, bord.right, pad.right);
-                    // Fonts puts the start edge on the paragraph's start side.
-                    let (start, end) = match cstyle.direction {
+                    let (start, end) = match s.direction {
                         CssDirection::Ltr => (left, right),
                         CssDirection::Rtl => (right, left),
                     };
@@ -321,6 +327,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     };
                     elems.push(Elem {
                         group,
+                        parent: open.last().copied(),
                         isolated: isolate.is_some(),
                         style: *style,
                         node: *node,
@@ -336,32 +343,6 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 }
                 InlineItem::Close => {
                     let Some(i) = open.pop() else { continue };
-                    let Some(first) = elems.get(i).map(|e| e.spans.start) else {
-                        continue;
-                    };
-                    if specs.len() == first {
-                        // No content: a zero-width object carries the edges.
-                        let (style, shift, offset, group) = elems
-                            .get(i)
-                            .map_or((container, Shift::NONE, (0.0, 0.0), None), |e| {
-                                (e.style, e.shift, e.offset, e.group)
-                            });
-                        let start = text.len();
-                        text.push(OBJECT);
-                        specs.push(SpanSpec {
-                            range: start..text.len(),
-                            style,
-                            kind: SpanKind::Empty,
-                            width: 0.0,
-                            ascent: 0.0,
-                            descent: 0.0,
-                            shift,
-                            offset,
-                            group,
-                            decorations: Vec::new(),
-                            text: None,
-                        });
-                    }
                     boundary = true;
                     if let Some(e) = elems.get_mut(i) {
                         e.spans.end = specs.len();
@@ -476,9 +457,17 @@ impl<'a, 'b> Ctx<'a, 'b> {
             || specs.iter().any(|s| matches!(s.kind, SpanKind::Static(_)))
             || text
                 .chars()
-                .any(|c| !matches!(c, ' ' | OBJECT) && !is_isolate_control(c));
-        let any_painted = elems.iter().any(|e| self.painted(e.style));
-        if !has_content && !any_painted {
+                .any(|c| c != ' ' && !draws_nothing(c))
+            // Kept spaces, and inline boxes with room at their sides, make a
+            // line too (CSS 2 §9.4.2).
+            || specs.iter().any(|s| {
+                let kept = text.get(s.range.clone()).is_some_and(|t| t.starts_with(' '));
+                kept && keeps_spaces(self.style(s.style).white_space)
+            })
+            || elems
+                .iter()
+                .any(|e| !e.start.is_empty() || !e.end.is_empty());
+        if !has_content {
             return Ok(Para {
                 height: 0.0,
                 width: 0.0,
@@ -493,7 +482,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let mut stacks: Vec<Option<Rc<Stack>>> = Vec::with_capacity(specs.len());
         for spec in &specs {
             stacks.push(match spec.kind {
-                SpanKind::Text => Some(
+                SpanKind::Text | SpanKind::Control => Some(
                     self.fonts
                         .stack(self.style(spec.style), &text)
                         .map_err(|e| self.err(e))?,
@@ -505,7 +494,14 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let base_size = font_px(cstyle);
         let base = SpanStyle::new(&base_stack.shapers, base_size)
             .line_height(line_height(cstyle.line_height))
-            .letter_spacing(len(cstyle.letter_spacing, base_size));
+            .letter_spacing(len(cstyle.letter_spacing, base_size))
+            .word_spacing(len(cstyle.word_spacing, base_size));
+        // Breaks inside words that `break-word` allows do not make content
+        // narrower (CSS Text 3 §5.5).
+        let breaks = |s: &ComputedStyle| match measure {
+            true => FontOverflowWrap::Normal,
+            false => overflow_wrap(s.overflow_wrap),
+        };
         let mut spans = Vec::with_capacity(specs.len());
         for (i, (spec, stack)) in specs.iter().zip(&stacks).enumerate() {
             let tag = u32::try_from(i).unwrap_or(u32::MAX);
@@ -516,44 +512,72 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     let mut style = SpanStyle::new(&stack.shapers, size)
                         .line_height(line_height(s.line_height))
                         .letter_spacing(len(s.letter_spacing, size))
+                        .word_spacing(len(s.word_spacing, size))
+                        .white_space(white_space(s.white_space))
+                        .word_break(word_break(s.word_break))
+                        .overflow_wrap(breaks(s))
                         .baseline_shift(spec.shift.to_fonts());
                     style.language = self.lang(spec.style);
                     Span::text(spec.range.clone(), style)
                 }
                 None => Span::atom(
                     spec.range.clone(),
-                    Atom::new(spec.width.max(0.0), spec.ascent, spec.descent)
+                    Atom::new(spec.width, spec.ascent, spec.descent)
                         .baseline_shift(spec.shift.to_fonts()),
                 ),
             }
-            .tag(tag);
+            .tag(tag)
+            .inserted_controls(spec.kind == SpanKind::Control);
             spans.push(span);
         }
-        // The inline boxes that take room, draw or have an area to report,
-        // and which of `elems` each is.
+        // The inline boxes that take room, draw, have an area to report or a
+        // `white-space` of their own, and which of `elems` each is.
         let mut boxed = Vec::new();
-        let mut boxes = Vec::new();
+        let mut boxes: Vec<FontBox> = Vec::new();
         for (i, e) in elems.iter().enumerate() {
+            let s = self.style(e.style);
+            let around = e
+                .parent
+                .and_then(|p| elems.get(p))
+                .map_or(container, |p| p.style);
+            let own_space = s.white_space != self.style(around).white_space;
             if !e.start.is_empty()
                 || !e.end.is_empty()
+                || own_space
                 || self.boxed(e, &specs, avail)
                 || self.anchors.contains(&e.node)
             {
-                boxed.push(i);
-                let decoration = match self.style(e.style).box_decoration_break {
+                let decoration = match s.box_decoration_break {
                     BoxDecorationBreak::Slice => DecorationBreak::Slice,
                     BoxDecorationBreak::Clone => DecorationBreak::Clone,
                 };
-                boxes.push(
-                    FontBox::new(e.range.clone())
-                        .edges(e.start, e.end)
-                        .decoration_break(decoration),
-                );
+                let mut b = FontBox::new(e.range.clone())
+                    .edges(e.start, e.end)
+                    .direction(direction(s.direction))
+                    .decoration_break(decoration);
+                if own_space {
+                    b = b.white_space(white_space(s.white_space));
+                }
+                if e.range.is_empty() {
+                    // Its range does not say which boxes it is in.
+                    let mut up = e.parent;
+                    while let Some(p) = up {
+                        if let Ok(at) = boxed.binary_search(&p) {
+                            b = b.inside(at);
+                            break;
+                        }
+                        up = elems.get(p).and_then(|p| p.parent);
+                    }
+                }
+                boxed.push(i);
+                boxes.push(b);
             }
         }
-        let options = options(cstyle, self.lang(container), width, base_size);
+        let mut options = options(cstyle, self.lang(container), width, base_size);
+        options.overflow_wrap = breaks(cstyle);
+        options.max_work = self.max_text_work;
         let mut layout = layout_spans(&text, &base, &spans, &boxes, &options)
-            .map_err(|e| self.err(Error::invalid(format!("text layout: {e}"))))?;
+            .map_err(|e| self.err(refused(e)))?;
         drop(spans);
         self.round_normal_lines(&mut layout, &specs, &stacks, cstyle, &base_stack);
         if elems.iter().any(|e| e.isolated) {
@@ -705,7 +729,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 range: s.range.clone(),
                 transform: transform(s),
                 lang: self.lang(s.style),
-                transparent: matches!(s.kind, SpanKind::Empty | SpanKind::Static(_)),
+                transparent: matches!(s.kind, SpanKind::Static(_)),
             })
             .collect();
         let marks: Vec<usize> = fields
@@ -908,13 +932,26 @@ impl<'a, 'b> Ctx<'a, 'b> {
 }
 
 /// Adds a bidi control to the text, in a span of its own in `scope`.
+/// The error for text Fonts does not lay out.
+fn refused(error: otf_fonts::LayoutError) -> Error {
+    match error {
+        otf_fonts::LayoutError::TooMuchWork { max } => {
+            let max = usize::try_from(max).unwrap_or(usize::MAX);
+            Error::limit_exceeded(Limit::TextWork, max).with_hint(
+                otf_treeframe_style::gaps::layout_hint("a paragraph too large"),
+            )
+        }
+        other => Error::invalid(format!("text layout: {other}")),
+    }
+}
+
 fn push_control(text: &mut String, specs: &mut Vec<SpanSpec>, control: char, scope: Scope) {
     let start = text.len();
     text.push(control);
     specs.push(SpanSpec {
         range: start..text.len(),
         style: scope.style,
-        kind: SpanKind::Text,
+        kind: SpanKind::Control,
         width: 0.0,
         ascent: 0.0,
         descent: 0.0,
@@ -1101,6 +1138,50 @@ pub(crate) fn content_area(stack: &Stack, size: f32) -> (f32, f32) {
         .map_or((0.8 * size, 0.2 * size), |m| (m.ascent, -m.descent))
 }
 
+fn align(value: TextAlign) -> Align {
+    match value {
+        TextAlign::Start => Align::Start,
+        TextAlign::End => Align::End,
+        TextAlign::Left => Align::Left,
+        TextAlign::Center => Align::Center,
+        TextAlign::Right => Align::Right,
+        TextAlign::Justify => Align::Justify,
+    }
+}
+
+fn direction(value: CssDirection) -> Direction {
+    match value {
+        CssDirection::Ltr => Direction::LeftToRight,
+        CssDirection::Rtl => Direction::RightToLeft,
+    }
+}
+
+fn white_space(value: WhiteSpace) -> FontWhiteSpace {
+    match value {
+        WhiteSpace::Normal => FontWhiteSpace::Normal,
+        WhiteSpace::Nowrap => FontWhiteSpace::NoWrap,
+        WhiteSpace::Pre => FontWhiteSpace::Pre,
+        WhiteSpace::PreLine => FontWhiteSpace::PreLine,
+        WhiteSpace::PreWrap => FontWhiteSpace::PreWrap,
+        WhiteSpace::BreakSpaces => FontWhiteSpace::BreakSpaces,
+    }
+}
+
+fn word_break(value: WordBreak) -> FontWordBreak {
+    match value {
+        WordBreak::Normal => FontWordBreak::Normal,
+        WordBreak::BreakAll => FontWordBreak::BreakAll,
+        WordBreak::KeepAll => FontWordBreak::KeepAll,
+    }
+}
+
+fn overflow_wrap(value: OverflowWrap) -> FontOverflowWrap {
+    match value {
+        OverflowWrap::Normal => FontOverflowWrap::Normal,
+        OverflowWrap::BreakWord => FontOverflowWrap::BreakWord,
+    }
+}
+
 /// The paragraph's layout options from its block's style.
 fn options(
     style: &ComputedStyle,
@@ -1113,35 +1194,21 @@ fn options(
     // resolved by then). Never first-strong detection: a paragraph that
     // starts in Hebrew under `dir="ltr"` is still left to right, as in
     // browsers.
-    options.shape.direction = Some(match style.direction {
-        CssDirection::Ltr => Direction::LeftToRight,
-        CssDirection::Rtl => Direction::RightToLeft,
-    });
+    options.shape.direction = Some(direction(style.direction));
     options.shape.language = lang.map(str::to_owned);
     options.width = width;
-    options.align = match style.text_align {
-        TextAlign::Start => Align::Start,
-        TextAlign::End => Align::End,
-        TextAlign::Left => Align::Left,
-        TextAlign::Center => Align::Center,
-        TextAlign::Right => Align::Right,
-        TextAlign::Justify => Align::Justify,
-    };
+    options.align = align(style.text_align);
+    options.align_last = style.text_align_last.map(align);
     options.line_height = line_height(style.line_height);
-    options.wrap = !matches!(style.white_space, WhiteSpace::Nowrap | WhiteSpace::Pre);
-    options.overflow_wrap = style.overflow_wrap == OverflowWrap::BreakWord;
-    // `word-break` is the paragraph's: layout_spans takes one per layout.
-    options.word_break = match style.word_break {
-        WordBreak::Normal => FontWordBreak::Normal,
-        WordBreak::BreakAll => FontWordBreak::BreakAll,
-        WordBreak::KeepAll => FontWordBreak::KeepAll,
-    };
+    options.white_space = white_space(style.white_space);
+    options.overflow_wrap = overflow_wrap(style.overflow_wrap);
+    options.word_break = word_break(style.word_break);
     options.ellipsis = None;
     if let LineClamp::Lines(n) = style.line_clamp {
         options.max_lines = Some(n as usize);
         options.ellipsis = Some("…".to_owned());
     }
-    if !options.wrap
+    if matches!(style.white_space, WhiteSpace::Nowrap | WhiteSpace::Pre)
         && style.text_overflow == TextOverflow::Ellipsis
         && style.overflow != Overflow::Visible
     {
@@ -1150,18 +1217,26 @@ fn options(
     options
 }
 
+/// Whether spaces are kept as they are.
+pub(crate) fn keeps_spaces(white_space: WhiteSpace) -> bool {
+    matches!(
+        white_space,
+        WhiteSpace::Pre | WhiteSpace::PreWrap | WhiteSpace::BreakSpaces
+    )
+}
+
 /// White-space processing (CSS Text 3 §4), for one piece of text;
 /// `last_space` carries across pieces.
 fn collapse(raw: &str, white_space: WhiteSpace, last_space: &mut bool) -> String {
     let mut out = String::with_capacity(raw.len());
-    let keep_spaces = matches!(
-        white_space,
-        WhiteSpace::Pre | WhiteSpace::PreWrap | WhiteSpace::BreakSpaces
-    );
+    let keep_spaces = keeps_spaces(white_space);
     let keep_newlines = keep_spaces || white_space == WhiteSpace::PreLine;
     for c in raw.chars() {
         let c = if c == '\r' { '\n' } else { c };
         if keep_spaces {
+            // Only a space that collapses takes in the one after it, and a
+            // line starts with none.
+            *last_space = c == '\n';
             out.push(c);
         } else if c == '\n' && keep_newlines {
             // Spaces before a kept newline go.
@@ -1200,5 +1275,12 @@ mod tests {
         assert_eq!(run(&[("  a \n\t b ", n), ("  c", n)]), "a b c");
         assert_eq!(run(&[("a  \n b", WhiteSpace::PreLine)]), "a\nb");
         assert_eq!(run(&[(" a  b ", WhiteSpace::Pre)]), " a  b ");
+        // A kept space does not take in the next one; a kept break does.
+        assert_eq!(
+            run(&[("a ", n), ("b", WhiteSpace::Pre), (" c", n)]),
+            "a b c"
+        );
+        assert_eq!(run(&[("a ", WhiteSpace::Pre), (" c", n)]), "a  c");
+        assert_eq!(run(&[("a\n", WhiteSpace::Pre), (" c", n)]), "a\nc");
     }
 }
