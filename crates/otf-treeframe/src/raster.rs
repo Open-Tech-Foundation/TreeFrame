@@ -3,7 +3,7 @@
 
 use otf_2d_engine_cpu::{CpuRenderer, ImageView, PixelFormat, Pixmap, RenderParams};
 use otf_2d_engine_geom::Affine;
-use otf_pixels::{EncodeOptions, Format};
+use otf_pixels::{ChannelOrder, EncodeOptions, Format, Image};
 use otf_treeframe_nodes::{Error, Limit};
 
 use crate::{Color, Frame};
@@ -185,14 +185,14 @@ impl Frame {
         let (format, encode) = options.encoding()?;
         let (pixmap, width, height) = self.pixels(options)?;
         self.cancel.check()?;
-        // The renderer's own buffer, all the way to the encoder.
-        let mut pixels = pixmap.into_data();
-        if options.format == ImageFormat::Rgba {
-            crate::images::unpremultiply(&mut pixels, width as usize);
-            return Ok(pixels);
-        }
-        let image = crate::images::from_premultiplied(width, height, pixels)
-            .map_err(|e| Error::invalid(format!("encoding: {e}")))?;
+        let image = Image::from_srgb_premultiplied(
+            width,
+            height,
+            width as usize * 4,
+            ChannelOrder::Rgba,
+            &pixmap.into_data(),
+        )
+        .map_err(|e| Error::invalid(format!("encoding: {e}")))?;
         image
             .output(format, encode)
             .bytes()

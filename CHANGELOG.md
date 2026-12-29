@@ -60,5 +60,5 @@ All notable changes to this project are documented here. The format follows
   narrower than their longest word.
 - Mask tiles are drawn where they lie, without the detour that 2D-Engine's SVG output
   needed before 0.7.
-- Image output converts only rows that are not opaque to straight alpha, and hands the
-  renderer's pixels to the encoder without copying them.
+- Image output hands the renderer's pixels to Pixels as they are, which takes sRGB
+  premultiplied by alpha since 0.10; the conversion here is gone.

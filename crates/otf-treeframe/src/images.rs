@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::Arc;
 
-use otf_pixels::{EncodeOptions, Format, Image, ImageDescriptor, Orientation, PixelFormat};
+use otf_pixels::{EncodeOptions, Format, Image, Orientation, PixelFormat};
 use otf_treeframe_nodes::{Error, ImageSource, Limit, Node, NodePath, Segment, Tree};
 
 use crate::{DecodedImage, Resources};
@@ -230,41 +230,10 @@ fn premultiply(rgba: &mut [u8]) {
     }
 }
 
-/// An image from pixels an sRGB scene rendered to, or [`premultiply`] made:
-/// packed RGBA8 rows, given straight alpha again in place.
-pub(crate) fn from_premultiplied(
-    width: u32,
-    height: u32,
-    mut pixels: Vec<u8>,
-) -> otf_pixels::Result<Image> {
-    unpremultiply(&mut pixels, width as usize);
-    Image::from_raw(
-        ImageDescriptor::new(width, height, PixelFormat::Rgba8)?,
-        pixels,
-    )
-}
-
-/// Gives packed RGBA8 rows of `width` pixels straight alpha. An opaque row is
-/// left as it is: there the two are the same.
-pub(crate) fn unpremultiply(pixels: &mut [u8], width: usize) {
-    for row in pixels.chunks_mut(width.max(1) * 4) {
-        let row = row.as_chunks_mut::<4>().0;
-        if row.iter().fold(255, |all, [.., a]| all & a) == 255 {
-            continue;
-        }
-        for [r, g, b, a] in row {
-            let alpha = u32::from(*a);
-            for v in [r, g, b] {
-                *v = (u32::from(*v) * 255 + alpha / 2)
-                    .checked_div(alpha)
-                    .map_or(0, |v| v.min(255) as u8);
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use otf_pixels::ChannelOrder;
+
     use super::*;
 
     #[test]
@@ -279,7 +248,7 @@ mod tests {
                 128, 128, 128, 128, 200, 100, 0, 255, 0, 0, 0, 0, 51, 0, 51, 51
             ]
         );
-        let straight = from_premultiplied(4, 1, p)
+        let straight = Image::from_srgb_premultiplied(4, 1, 16, ChannelOrder::Rgba, &p)
             .unwrap()
             .output(Format::Raw, EncodeOptions::default())
             .bytes()
@@ -292,21 +261,15 @@ mod tests {
         );
     }
 
+    /// Pixels gives back the straight value nearest to what [`premultiply`]
+    /// made, or the renderer.
     #[test]
-    fn opaque_rows_skip_the_division_and_give_the_same_pixels() {
-        // Every value at every alpha it can have, a row for each alpha: 255,
-        // the opaque one, is what dividing would give.
+    fn every_value_at_every_alpha_is_divided_to_the_nearest() {
         let mut rows: Vec<u8> = Vec::new();
         for alpha in 0..=255u8 {
             for v in 0..=255u8 {
                 let v = v.min(alpha);
                 rows.extend([v, alpha - v, v / 2, alpha]);
-            }
-        }
-        // One see-through pixel, first or last, in an opaque row.
-        for odd in [0, 255] {
-            for i in 0..=255u8 {
-                rows.extend([i / 3, 7, 0, if i == odd { 128 } else { 255 }]);
             }
         }
         let divided: Vec<u8> = rows
@@ -321,10 +284,11 @@ mod tests {
                 [one(r), one(g), one(b), a]
             })
             .collect();
-        let mut fast = rows.clone();
-        unpremultiply(&mut fast, 256);
-        assert_eq!(fast, divided);
-        // No pixels at all.
-        unpremultiply(&mut [], 0);
+        let straight = Image::from_srgb_premultiplied(256, 256, 1024, ChannelOrder::Rgba, &rows)
+            .unwrap()
+            .output(Format::Raw, EncodeOptions::default())
+            .bytes()
+            .unwrap();
+        assert_eq!(straight, divided);
     }
 }
