@@ -15,7 +15,6 @@ The tree and its `style` objects are a complete styling system: tags start from 
 - [Base styles](#base-styles)
 - [Colour scheme](#colour-scheme)
 - [Style properties](#style-properties)
-- [Page sizes](#page-sizes)
 - [Limits](#limits)
 - [Checked only when rendering](#checked-only-when-rendering)
 - [Tailwind classes](#tailwind-classes)
@@ -30,8 +29,8 @@ Every node is an object with a `type`. Containers, `img` and `svg` take `style` 
 | `type` | What | Its own properties |
 |---|---|---|
 | `#text` | Text | `text` (required) |
-| `PageNumber` | The page it lands on, filled in after pagination | none |
-| `PageCount` | The number of pages | none |
+| `PageNumber` | The page it lands on when the tree is broken into pages; else 1 | none |
+| `PageCount` | The number of pages; else 1 | none |
 | `img` | An image, by the key its bytes were registered under | `src` (required), `alt` (what it shows; `""` for decoration) |
 | `svg` | Inline SVG | `viewBox`, `width`, `height`, `xmlns`, `alt`, paint |
 | `a` | A link | `href`: `https://…`, `mailto:…`, `tel:…` or `#id` |
@@ -59,7 +58,7 @@ In both, `strong` and `b` are bold, `em`, `i` and `address` italic, `pre` and `c
 
 ## Colour scheme
 
-The `color_scheme` option is `Light` (default) or `Dark`, as CSS's `prefers-color-scheme`. It decides whether `dark:` classes apply, and nothing else: set the page's own colours in both.
+The `color_scheme` option is `Light` (default) or `Dark`, as CSS's `prefers-color-scheme`. It decides whether `dark:` classes apply, and nothing else: set the root's own colours in both.
 
 ## Style properties
 
@@ -195,23 +194,6 @@ The `color_scheme` option is `Light` (default) or `Dark`, as CSS's `prefers-colo
 | `text-decoration` | `textDecoration` | shorthand |
 | `background` | `background` | shorthand |
 
-## Page sizes
-
-The CSS Paged Media 3 keywords, upright; `.landscape()` turns them. `PageSize::custom(width, height, unit)` takes any size in px, pt, mm or in, and a `(width, height)` pair is CSS px.
-
-| `PageSize` | CSS keyword | Size | CSS px |
-|---|---|---|---|
-| `A5` | `A5` | 148 × 210 mm | 559.37 × 793.7 |
-| `A4` | `A4` | 210 × 297 mm | 793.7 × 1122.52 |
-| `A3` | `A3` | 297 × 420 mm | 1122.52 × 1587.4 |
-| `B5` | `B5` | 176 × 250 mm | 665.2 × 944.88 |
-| `B4` | `B4` | 250 × 353 mm | 944.88 × 1334.17 |
-| `JisB5` | `JIS-B5` | 182 × 257 mm | 687.87 × 971.34 |
-| `JisB4` | `JIS-B4` | 257 × 364 mm | 971.34 × 1375.75 |
-| `Letter` | `letter` | 8.5 × 11 in | 816 × 1056 |
-| `Legal` | `legal` | 8.5 × 14 in | 816 × 1344 |
-| `Ledger` | `ledger` | 11 × 17 in | 1056 × 1632 |
-
 ## Limits
 
 Going over one is `ERR_TYPESET_LIMIT`, naming it. Each can be set.
@@ -223,35 +205,15 @@ Going over one is `ERR_TYPESET_LIMIT`, naming it. Each can be set.
 | `max_depth` | 128 | `Limits` | levels of nesting; at most 1024 take effect |
 | `max_nodes` | 200,000 | `Limits` | nodes in the tree |
 | `max_text_bytes` | 16,777,216 | `Limits` | bytes of text in all text nodes |
-| `max_image_pixels` | 100,000,000 | `PageOptions` | pixels of all images, decoded (each key counts once) |
-| `max_pages` | 1,000 | `PageOptions` | pages a document breaks into |
+| `max_image_pixels` | 100,000,000 | `ComposeOptions` | pixels of all images, decoded (each key counts once) |
 | `max_output_pixels` | 64,000,000 | `ImageOptions` | pixels of a rendered image, after scaling |
 
 ## Checked only when rendering
 
-`validate` reports every other problem. These need the layout itself:
+`validate` reports every other problem. These need the painted scene:
 
-- more pages than `max_pages` (`ERR_TYPESET_LIMIT`);
-- an `#id` link whose target lands on no page, such as a `hidden` element (`ERR_TYPESET_INVALID`);
-- with a PDF/A profile, what is drawn: transparency under PDF/A-1, and a character no font has (`ERR_TYPESET_INVALID`).
-
-## Accessible and archival PDF
-
-Every PDF is tagged, so screen readers read it in the order of the tree. The tags decide:
-
-| Tree | In the PDF |
-|---|---|
-| `h1`–`h6` | Headings (and bookmarks) |
-| `p`, `pre`, and text in any other box | Paragraphs |
-| `ul`, `ol`, `li` | Lists, with their markers as labels |
-| `table` and its parts | Tables; a `th` heads its column in a `thead` or in a row of only `th`, else its row, unless `scope` says |
-| `img` with `alt`, `svg` with `alt` | Figures with that text |
-| `img` with `alt: ""`, `svg` without `alt` | Decoration |
-| `a` with `href` | Links |
-| `lang` | The language of the text inside |
-| Backgrounds, borders, shadows, repeated `thead`, `tfoot` and `fixed` boxes | Decoration |
-
-`PdfOptions::profile` holds the document to PDF/UA-1 (accessible) and to one of PDF/A-1a, 1b, 2a, 2b, 2u, 3a, 3b, 3u (archival). What breaks a rule is an `ERR_TYPESET_INVALID` error at the node. PDF/UA-1 needs a title, `lang` on the root, an `alt` on every `img` and `svg`, headings that start at `h1` and skip no level, `th` cells in every table, and rows of equal length. PDF/A-1 needs a page without transparency.
+- more layers inside each other than 2D-Engine takes (256): opacity, blending, masks and filters each make one (`ERR_TYPESET_INVALID`);
+- in SVG, a colour glyph (`ERR_TYPESET_UNSUPPORTED`), and an ID prefix that is not an XML name (`ERR_TYPESET_INVALID`).
 
 ## Tailwind classes
 

@@ -5,7 +5,7 @@
 //! in CSS's painting order. A scene names fonts and images by handle:
 //! [`Registry`] says which faces and images those are, and the pages of a
 //! document share one. Give the scene, the fonts and the images to any
-//! 2D-Engine renderer; `otf-treeframe` does so for PDF, SVG and raster images.
+//! 2D-Engine renderer; `otf-treeframe` does so for SVG and raster images.
 //!
 //! This crate has no output format, no renderer and no image decoder. It
 //! takes images as their sizes alone ([`ImageSizes`]).

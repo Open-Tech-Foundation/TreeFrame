@@ -1,0 +1,131 @@
+//! `compose` and the outputs of its `Frame`, which agree with one another.
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+
+use otf_treeframe::{ComposeOptions, ErrorCode, Frame, Resources, Tree, compose, validate};
+use otf_treeframe_layout::{Content, Fragment};
+
+const FONT: &[u8] = include_bytes!("fonts/Cantarell-VF.otf");
+
+fn resources() -> Resources {
+    let mut r = Resources::new();
+    r.add_font(FONT).unwrap();
+    r
+}
+
+const TREE: &str = r##"{"type": "div", "style": {"padding": 10}, "children": [
+  {"type": "p", "id": "a", "style": {"margin": 0, "height": 30, "backgroundColor": "teal"},
+   "children": [{"type": "#text", "text": "One"}]},
+  {"type": "div", "style": {"position": "absolute", "left": 50, "top": 20, "width": 40, "height": 40,
+   "backgroundColor": "gold"}}]}"##;
+
+fn frame(json: &str, size: (f32, f32)) -> Frame {
+    let tree = Tree::from_json(json.as_bytes()).unwrap();
+    compose(&tree, &resources(), &ComposeOptions::new(size)).unwrap()
+}
+
+/// Each box with an element: its index, and its place in the frame.
+fn boxes(f: &Fragment, x: f32, y: f32, out: &mut Vec<(usize, [f32; 4])>) {
+    let (x, y) = (x + f.rect.x, y + f.rect.y);
+    if let Some(node) = f.node {
+        out.push((node, [x, y, f.rect.width, f.rect.height]));
+    }
+    for c in &f.children {
+        boxes(c, x, y, out);
+    }
+}
+
+#[test]
+fn a_frame_has_its_boxes_scene_and_fonts() {
+    let frame = frame(TREE, (200.0, 100.0));
+    assert_eq!((frame.width(), frame.height()), (200.0, 100.0));
+    assert!(!frame.scene().is_empty());
+    assert_eq!(frame.fonts().len(), 1, "one face sets the text");
+    assert!(frame.images().is_empty());
+    let mut found = Vec::new();
+    boxes(&frame.layout().root, 0.0, 0.0, &mut found);
+    let at = |node| found.iter().find(|(n, _)| *n == node).unwrap().1;
+    assert_eq!(at(1), [10.0, 10.0, 180.0, 30.0]);
+    assert_eq!(at(2), [50.0, 20.0, 40.0, 40.0]);
+}
+
+#[test]
+fn the_element_at_a_point_is_a_box_there() {
+    let frame = frame(TREE, (200.0, 100.0));
+    let path = |x, y| frame.element_at(x, y).map(|hit| hit.path.to_string());
+    assert_eq!(path(20.0, 35.0).as_deref(), Some("div > p#a"));
+    assert_eq!(path(60.0, 35.0).as_deref(), Some("div > div[1]"), "on top");
+    assert_eq!(path(2.0, 2.0).as_deref(), Some("div"));
+    assert_eq!(path(60.0, 90.0), None, "below everything");
+    assert_eq!(path(-1.0, 5.0), None, "outside");
+    let mut found = Vec::new();
+    boxes(&frame.layout().root, 0.0, 0.0, &mut found);
+    for i in 0..200u8 {
+        let (x, y) = (f32::from(i), f32::from(i) / 2.0);
+        let Some(hit) = frame.element_at(x, y) else {
+            continue;
+        };
+        assert_eq!(&frame.paths()[hit.node], hit.path);
+        assert!(
+            found.iter().any(|(n, [left, top, w, h])| {
+                *n == hit.node && x >= *left && x < left + w && y >= *top && y < top + h
+            }),
+            "({x}, {y}): no box of {}",
+            hit.path
+        );
+    }
+}
+
+#[test]
+fn a_bad_size_is_an_error_validate_finds() {
+    let tree = Tree::from_json(TREE.as_bytes()).unwrap();
+    let r = resources();
+    for size in [
+        (0.0, 10.0),
+        (10.0, -1.0),
+        (f32::NAN, 10.0),
+        (10.0, f32::INFINITY),
+    ] {
+        let options = ComposeOptions::new(size);
+        let e = compose(&tree, &r, &options).unwrap_err();
+        assert_eq!(e.code(), ErrorCode::Invalid, "{size:?}");
+        let found = validate(&tree, &r, &options);
+        assert_eq!(found.len(), 1, "{size:?}: {found:?}");
+        assert_eq!(found[0].to_string(), e.to_string());
+    }
+}
+
+/// There are no pages: content runs on past the bottom, and the page
+/// placeholders both read 1.
+#[test]
+fn one_frame_holds_everything_and_placeholders_read_1() {
+    fn texts(f: &Fragment, out: &mut String) {
+        if let Content::Text(t) = &f.content {
+            out.push_str(&t.text);
+        }
+        for c in &f.children {
+            texts(c, out);
+        }
+    }
+    let frame = frame(
+        r##"{"type": "div", "children": [
+            {"type": "div", "style": {"height": 500, "breakAfter": "page"}},
+            {"type": "p", "children": [{"type": "PageNumber"},
+             {"type": "#text", "text": " of "}, {"type": "PageCount"}]}]}"##,
+        (200.0, 100.0),
+    );
+    let mut text = String::new();
+    texts(&frame.layout().root, &mut text);
+    assert_eq!(text, "1 of 1");
+    assert_eq!(frame.height(), 100.0);
+}
+
+#[cfg(not(feature = "raster"))]
+#[test]
+fn an_image_needs_raster() {
+    let tree = Tree::from_json(br#"{"type": "img", "src": "a"}"#).unwrap();
+    let mut r = Resources::new();
+    r.add_image("a", b"x".to_vec());
+    let e = compose(&tree, &r, &ComposeOptions::new((10.0, 10.0))).unwrap_err();
+    assert_eq!(e.code(), ErrorCode::Unsupported);
+    assert!(e.to_string().contains("`raster`"), "{e}");
+}

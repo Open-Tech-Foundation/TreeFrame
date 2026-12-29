@@ -101,8 +101,6 @@ fn the_json_reads_back() {
         .map(|u| u["root"].as_str().unwrap())
         .collect();
     assert!(roots.contains(&"p") && roots.contains(&"bg"), "{roots:?}");
-    assert_eq!(value["pageSizes"][1]["keyword"], "A4");
-    assert_eq!(value["pageSizes"][1]["width"], 210);
     assert!(
         value["limits"]
             .as_array()

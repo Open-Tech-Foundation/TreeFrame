@@ -28,8 +28,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Use it to draw TreeFrame's pages with a renderer of your own. For PDF, SVG and
-image files use [otf-treeframe](https://crates.io/crates/otf-treeframe), which
+Use it to draw a laid-out tree with a renderer of your own. For SVG and image
+files use [otf-treeframe](https://crates.io/crates/otf-treeframe), which
 paints with this crate.
 
 - **Drawing:** backgrounds, borders, shadows, gradients, masks, blend modes,

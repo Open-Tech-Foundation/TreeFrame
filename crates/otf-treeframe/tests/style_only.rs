@@ -1,12 +1,9 @@
-//! Trees with `style` objects only, end to end to PDF, in every build with
-//! the `pdf` feature: what `--no-default-features --features pdf` still does.
-#![cfg(feature = "pdf")]
+//! Trees with `style` objects only, end to end to SVG, in every build with
+//! the `svg` feature: what `--no-default-features --features svg` still does.
+#![cfg(feature = "svg")]
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use otf_pdf::{Document, OpenOptions, TextExtractor};
-use otf_treeframe::{
-    Base, ColorScheme, PageOptions, PdfOptions, Resources, Tree, render_pdf, validate,
-};
+use otf_treeframe::{Base, ColorScheme, ComposeOptions, Error, Resources, Tree, compose, validate};
 
 const FONT: &[u8] = include_bytes!("fonts/Cantarell-VF.otf");
 
@@ -28,42 +25,57 @@ fn tree(json: &str) -> Tree {
     Tree::from_json(json.as_bytes()).unwrap()
 }
 
+fn a4() -> ComposeOptions {
+    ComposeOptions::new((793.7008, 1122.5197))
+}
+
+fn svg(tree: &Tree, r: &Resources, options: &ComposeOptions) -> Result<String, Error> {
+    compose(tree, r, options)?.to_svg()
+}
+
 #[test]
 fn a_style_only_tree_renders() {
     let r = resources();
-    assert_eq!(validate(&tree(DOC), &r, PdfOptions::a4()), []);
-    let pdf = render_pdf(&tree(DOC), &r, &PdfOptions::a4()).unwrap();
-    let doc = Document::open(pdf, OpenOptions::default()).unwrap();
-    let text = TextExtractor::new(&doc).page_text(0).unwrap();
-    let words: Vec<&str> = text.split_whitespace().collect();
-    // Markers read before their items.
-    assert_eq!(words, ["Notes", "1.", "First", "2.", "Second", "A", "link"]);
+    assert_eq!(validate(&tree(DOC), &r, a4()), []);
+    let tree = tree(DOC);
+    let frame = compose(&tree, &r, &a4()).unwrap();
+    // The heading, both items and the link are where a pointer finds them.
+    let found: Vec<String> = (0..200)
+        .flat_map(|y| [(30.0, y as f32), (70.0, y as f32)])
+        .filter_map(|(x, y)| frame.element_at(x, y))
+        .map(|hit| hit.path.to_string())
+        .collect();
+    for path in [
+        "div > h1[1]",
+        "div > ol[1] > li[1]",
+        "div > ol[1] > li[2]",
+        "div > a[1]",
+    ] {
+        assert!(found.iter().any(|f| f == path), "{path}: {found:?}");
+    }
+    // Text is outlines: a glyph each, the two markers' too.
+    let svg = frame.to_svg().unwrap();
+    assert!(svg.contains("<path"), "{svg}");
+    assert_eq!(svg, frame.to_svg().unwrap());
 }
 
 #[test]
 fn the_browser_base_is_the_default() {
-    assert_eq!(PageOptions::new((10.0, 10.0)).base, Base::Browser);
-    assert_eq!(PdfOptions::a4().page.base, Base::Browser);
-    assert_eq!(
-        PdfOptions::a4().base(Base::Tailwind).page.base,
-        Base::Tailwind
-    );
+    assert_eq!(a4().base, Base::Browser);
+    assert_eq!(a4().base(Base::Tailwind).base, Base::Tailwind);
     let r = resources();
-    let render = |o: PdfOptions| render_pdf(&tree(DOC), &r, &o).unwrap();
-    assert_ne!(
-        render(PdfOptions::a4()),
-        render(PdfOptions::a4().base(Base::Tailwind))
-    );
+    let render = |o: ComposeOptions| svg(&tree(DOC), &r, &o).unwrap();
+    assert_ne!(render(a4()), render(a4().base(Base::Tailwind)));
 }
 
 #[cfg(not(feature = "tailwind"))]
 #[test]
 fn a_class_name_is_an_error_with_a_hint() {
     let t = tree(r#"{"type":"div","children":[{"type":"p","className":"p-4"}]}"#);
-    let found = validate(&t, &resources(), PdfOptions::a4());
+    let found = validate(&t, &resources(), a4());
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].hint.as_deref().unwrap().contains("`style`"));
-    let e = render_pdf(&t, &resources(), &PdfOptions::a4()).unwrap_err();
+    let e = svg(&t, &resources(), &a4()).unwrap_err();
     assert_eq!(e.to_string(), found[0].to_string());
     let s = otf_treeframe::reference::supported();
     assert_eq!(s.tailwind, None);
@@ -74,16 +86,13 @@ fn a_class_name_is_an_error_with_a_hint() {
 /// The scheme changes no style of its own: only `dark:` classes read it.
 #[test]
 fn every_output_takes_a_colour_scheme() {
-    assert_eq!(
-        PageOptions::new((10.0, 10.0)).color_scheme,
-        ColorScheme::Light
-    );
-    let dark = PdfOptions::a4().color_scheme(ColorScheme::Dark);
-    assert_eq!(dark.page.color_scheme, ColorScheme::Dark);
+    assert_eq!(a4().color_scheme, ColorScheme::Light);
+    let dark = a4().color_scheme(ColorScheme::Dark);
+    assert_eq!(dark.color_scheme, ColorScheme::Dark);
     let r = resources();
     assert_eq!(
-        render_pdf(&tree(DOC), &r, &dark).unwrap(),
-        render_pdf(&tree(DOC), &r, &PdfOptions::a4()).unwrap()
+        svg(&tree(DOC), &r, &dark).unwrap(),
+        svg(&tree(DOC), &r, &a4()).unwrap()
     );
 }
 
@@ -96,16 +105,16 @@ fn box_shadows_work_in_style_objects() {
         ))
     };
     let r = resources();
-    let render = |shadow: &str| render_pdf(&doc(shadow), &r, &PdfOptions::a4());
+    let render = |shadow: &str| svg(&doc(shadow), &r, &a4());
     let plain = render("none").unwrap();
     for shadow in [
         "0 0 0 2px red",
         "0 4px 6px -1px #0003, inset 0 1px 2px blue",
     ] {
-        assert_eq!(validate(&doc(shadow), &r, PdfOptions::a4()), []);
+        assert_eq!(validate(&doc(shadow), &r, a4()), []);
         assert_ne!(render(shadow).unwrap(), plain, "{shadow}");
     }
-    let found = validate(&doc("0 0 -2px"), &r, PdfOptions::a4());
+    let found = validate(&doc("0 0 -2px"), &r, a4());
     assert_eq!(found[0].code, "ERR_TYPESET_INVALID");
     assert_eq!(
         render("0 0 -2px").unwrap_err().to_string(),

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Open-Tech-Foundation/Typeset/blob/main/docs/tree.schema.json",
-  "title": "Typeset input tree",
-  "description": "The tree otf-typeset renders: what JSX compiles to, as JSON. Generated from otf-typeset-tree's tables.",
+  "$id": "https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/tree.schema.json",
+  "title": "TreeFrame input tree",
+  "description": "The tree otf-treeframe renders: what JSX compiles to, as JSON. Generated from otf-treeframe-nodes's tables.",
   "$ref": "#/$defs/node",
   "$defs": {
     "node": {

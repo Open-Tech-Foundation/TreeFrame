@@ -1,6 +1,5 @@
 //! What TreeFrame supports, as data: the nodes and tags of the input tree,
-//! the `style` properties, the page sizes, the Tailwind classes and variants,
-//! the limits, and the gaps with their hints.
+//! the `style` properties, the Tailwind classes and variants, the limits, and the gaps with their hints.
 //!
 //! It is built from the tables the engine runs on (the class list by asking
 //! the class parser itself), so it cannot claim what TreeFrame does not do.
@@ -31,7 +30,6 @@ use otf_treeframe_style::reference as style;
 use otf_treeframe_style::reference::{Group, StyleProperty};
 
 use crate::validate::json_string;
-use crate::{PageSize, Unit};
 
 /// A limit and its default.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,7 +39,7 @@ pub struct LimitInfo {
     pub name: &'static str,
     /// Its default.
     pub default: u64,
-    /// Where it is set: `Limits`, `PageOptions` or `ImageOptions`.
+    /// Where it is set: `Limits`, `ComposeOptions` or `ImageOptions`.
     pub set_on: &'static str,
     /// What it bounds.
     pub what: &'static str,
@@ -62,8 +60,6 @@ pub struct Supported {
     pub groups: Vec<Group>,
     /// The `style` properties.
     pub properties: Vec<StyleProperty>,
-    /// The page size keywords.
-    pub page_sizes: Vec<PageSize>,
     /// The limits and their defaults.
     pub limits: Vec<LimitInfo>,
     /// The gaps: tags, attributes, classes, variants and properties
@@ -112,14 +108,8 @@ pub fn supported() -> Supported {
         LimitInfo {
             name: Limit::ImagePixels.name(),
             default: crate::DEFAULT_MAX_IMAGE_PIXELS,
-            set_on: "PageOptions",
+            set_on: "ComposeOptions",
             what: "pixels of all images, decoded (each key counts once)",
-        },
-        LimitInfo {
-            name: Limit::Pages.name(),
-            default: crate::DEFAULT_MAX_PAGES as u64,
-            set_on: "PageOptions",
-            what: "pages a document breaks into",
         },
         LimitInfo {
             name: Limit::OutputPixels.name(),
@@ -149,7 +139,6 @@ pub fn supported() -> Supported {
         #[cfg(not(feature = "tailwind"))]
         groups: Vec::new(),
         properties: style::style_properties(),
-        page_sizes: PageSize::KEYWORDS.to_vec(),
         limits,
         gaps,
         #[cfg(feature = "tailwind")]
@@ -181,21 +170,6 @@ const KIND_WORDS: &[(&str, &str)] = &[
     ("arbitrary", "arbitrary values (`[…]`)"),
 ];
 
-fn unit_name(unit: Unit) -> &'static str {
-    match unit {
-        Unit::Px => "px",
-        Unit::Pt => "pt",
-        Unit::Mm => "mm",
-        Unit::In => "in",
-    }
-}
-
-fn number(n: f64) -> String {
-    let rounded = (n * 100.0).round() / 100.0;
-    let text = format!("{rounded}");
-    text
-}
-
 fn thousands(n: u64) -> String {
     let digits = n.to_string();
     let mut out = String::new();
@@ -207,31 +181,6 @@ fn thousands(n: u64) -> String {
     }
     out
 }
-
-/// How tags become a PDF's structure, and the profiles.
-const ACCESSIBLE: &str = "
-## Accessible and archival PDF
-
-Every PDF is tagged, so screen readers read it in the order of the tree. The tags decide:
-
-| Tree | In the PDF |
-|---|---|
-| `h1`–`h6` | Headings (and bookmarks) |
-| `p`, `pre`, and text in any other box | Paragraphs |
-| `ul`, `ol`, `li` | Lists, with their markers as labels |
-| `table` and its parts | Tables; a `th` heads its column in a `thead` or in a row of only `th`, else its row, unless `scope` says |
-| `img` with `alt`, `svg` with `alt` | Figures with that text |
-| `img` with `alt: \"\"`, `svg` without `alt` | Decoration |
-| `a` with `href` | Links |
-| `lang` | The language of the text inside |
-| Backgrounds, borders, shadows, repeated `thead`, `tfoot` and `fixed` boxes | Decoration |
-
-`PdfOptions::profile` holds the document to PDF/UA-1 (accessible) and to one of PDF/A-1a, 1b, \
-2a, 2b, 2u, 3a, 3b, 3u (archival). What breaks a rule is an `ERR_TYPESET_INVALID` error at the \
-node. PDF/UA-1 needs a title, `lang` on the root, an `alt` on every `img` and `svg`, headings \
-that start at `h1` and skip no level, `th` cells in every table, and rows of equal length. \
-PDF/A-1 needs a page without transparency.
-";
 
 impl Supported {
     #[cfg(feature = "tailwind")]
@@ -276,7 +225,6 @@ impl Supported {
             "Base styles",
             "Colour scheme",
             "Style properties",
-            "Page sizes",
             "Limits",
             "Checked only when rendering",
         ]
@@ -301,8 +249,8 @@ impl Supported {
              take `children`. Any other property is an error.\n\n\
              | `type` | What | Its own properties |\n|---|---|---|\n\
              | `#text` | Text | `text` (required) |\n\
-             | `PageNumber` | The page it lands on, filled in after pagination | none |\n\
-             | `PageCount` | The number of pages | none |\n\
+             | `PageNumber` | The page it lands on when the tree is broken into pages; else 1 | none |\n\
+             | `PageCount` | The number of pages; else 1 | none |\n\
              | `img` | An image, by the key its bytes were registered under | `src` (required), `alt` (what it shows; `\"\"` for decoration) |\n\
              | `svg` | Inline SVG | `viewBox`, `width`, `height`, `xmlns`, `alt`, paint |\n\
              | `a` | A link | `href`: `https://…`, `mailto:…`, `tel:…` or `#id` |\n\
@@ -344,7 +292,7 @@ impl Supported {
              ## Colour scheme\n\n\
              The `color_scheme` option is `Light` (default) or `Dark`, as CSS's \
              `prefers-color-scheme`. It decides whether `dark:` classes apply, and nothing \
-             else: set the page's own colours in both.\n"
+             else: set the root's own colours in both.\n"
         );
         let _ = writeln!(
             o,
@@ -370,28 +318,6 @@ impl Supported {
         }
         let _ = writeln!(
             o,
-            "\n## Page sizes\n\n\
-             The CSS Paged Media 3 keywords, upright; `.landscape()` turns them. \
-             `PageSize::custom(width, height, unit)` takes any size in px, pt, mm or in, \
-             and a `(width, height)` pair is CSS px.\n\n\
-             | `PageSize` | CSS keyword | Size | CSS px |\n|---|---|---|---|"
-        );
-        for size in &self.page_sizes {
-            let (w, h, unit) = size.dimensions();
-            let (pw, ph) = size.px();
-            let _ = writeln!(
-                o,
-                "| `{size:?}` | `{}` | {} × {} {} | {} × {} |",
-                size.keyword().unwrap_or(""),
-                number(f64::from(w)),
-                number(f64::from(h)),
-                unit_name(unit),
-                number(f64::from(pw)),
-                number(f64::from(ph)),
-            );
-        }
-        let _ = writeln!(
-            o,
             "\n## Limits\n\n\
              Going over one is `ERR_TYPESET_LIMIT`, naming it. Each can be set.\n\n\
              | Limit | Default | Set on | Bounds |\n|---|---|---|---|"
@@ -409,14 +335,12 @@ impl Supported {
         let _ = writeln!(
             o,
             "\n## Checked only when rendering\n\n\
-             `validate` reports every other problem. These need the layout itself:\n\n\
-             - more pages than `max_pages` (`ERR_TYPESET_LIMIT`);\n\
-             - an `#id` link whose target lands on no page, such as a `hidden` element \
-             (`ERR_TYPESET_INVALID`);\n\
-             - with a PDF/A profile, what is drawn: transparency under PDF/A-1, and a \
-             character no font has (`ERR_TYPESET_INVALID`)."
+             `validate` reports every other problem. These need the painted scene:\n\n\
+             - more layers inside each other than 2D-Engine takes (256): opacity, blending, \
+             masks and filters each make one (`ERR_TYPESET_INVALID`);\n\
+             - in SVG, a colour glyph (`ERR_TYPESET_UNSUPPORTED`), and an ID prefix that is \
+             not an XML name (`ERR_TYPESET_INVALID`)."
         );
-        o.push_str(ACCESSIBLE);
         if let Some(tailwind) = self.tailwind {
             let _ = writeln!(
                 o,
@@ -566,27 +490,6 @@ impl Supported {
                 "\n"
             });
         }
-        o.push_str("  ],\n  \"pageSizes\": [\n");
-        for (i, size) in self.page_sizes.iter().enumerate() {
-            let (w, h, unit) = size.dimensions();
-            let (pw, ph) = size.px();
-            let _ = write!(
-                o,
-                "    {{\"name\": {}, \"keyword\": {}, \"width\": {}, \"height\": {}, \"unit\": {}, \"widthPx\": {}, \"heightPx\": {}}}",
-                q(&format!("{size:?}")),
-                q(size.keyword().unwrap_or("")),
-                number(f64::from(w)),
-                number(f64::from(h)),
-                q(unit_name(unit)),
-                number(f64::from(pw)),
-                number(f64::from(ph)),
-            );
-            o.push_str(if i + 1 < self.page_sizes.len() {
-                ",\n"
-            } else {
-                "\n"
-            });
-        }
         o.push_str("  ],\n  \"limits\": [\n");
         for (i, l) in self.limits.iter().enumerate() {
             let _ = write!(
@@ -652,13 +555,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn thousands_and_numbers() {
+    fn thousands_are_grouped() {
         assert_eq!(thousands(0), "0");
         assert_eq!(thousands(128), "128");
         assert_eq!(thousands(1_000), "1,000");
         assert_eq!(thousands(16_777_216), "16,777,216");
-        assert_eq!(number(793.700_8), "793.7");
-        assert_eq!(number(1123.0), "1123");
     }
 
     #[test]

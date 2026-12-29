@@ -1,17 +1,17 @@
 //! TreeFrame's side of `tsr bench` (bench/run.mjs): renders one tree over and
 //! over, and prints the times and the output's size as JSON.
 //!
-//! `bench <tree.json> <png|pdf> <seconds> <out> <font>...`
+//! `bench <tree.json> <seconds> <out> <font>...`
 
 use std::error::Error;
 use std::time::{Duration, Instant};
 
-use otf_treeframe::{ImageOptions, PdfOptions, Resources, Tree, render_image, render_pdf};
+use otf_treeframe::{ComposeOptions, Resources, Tree, compose};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
     let mut next = || args.next().ok_or("missing argument");
-    let (json, format, seconds, out) = (next()?, next()?, next()?, next()?);
+    let (json, seconds, out) = (next()?, next()?, next()?);
     let json = std::fs::read(json)?;
     let budget = Duration::from_secs_f64(seconds.parse()?);
     let mut resources = Resources::new();
@@ -21,11 +21,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // Reading the JSON counts: the JavaScript libraries are given objects.
     let render = || -> Result<Vec<u8>, otf_treeframe::Error> {
         let tree = Tree::from_json(&json)?;
-        if format == "png" {
-            render_image(&tree, &resources, &ImageOptions::new((1200.0, 630.0)))
-        } else {
-            render_pdf(&tree, &resources, &PdfOptions::a4())
-        }
+        compose(&tree, &resources, &ComposeOptions::new((1200.0, 630.0)))?.to_png()
     };
     // As bench/engine.mjs measures: a warm-up, then at least three renders.
     let start = Instant::now();

@@ -1,118 +1,59 @@
 //! Checking a tree before rendering it: [`validate`] and [`Diagnostic`].
 //!
-//! Rendering and [`validate`] run the same checks, in the same order
-//! ([`before_layout`]): rendering stops at the first problem, [`validate`]
-//! collects them all. So the first diagnostic is the error a render would
-//! return before layout, and an empty list means every check before layout
-//! passes.
+//! [`compose`](crate::compose) and [`validate`] run the same checks, in the
+//! same order ([`before_layout`]): composing stops at the first problem,
+//! [`validate`] collects them all. So the first diagnostic is the error
+//! composing would return before layout, and an empty list means every check
+//! before layout passes.
 
 use std::fmt::Write as _;
 
 use otf_treeframe_nodes::{Error, Limit, Tree};
 use otf_treeframe_style::{Media, Styles};
 
-use crate::{PageOptions, Resources, page};
+use crate::{ComposeOptions, Resources};
 
-/// What [`validate`] checks a tree for: the page it will be laid out on,
-/// and for image output the scale and pixel limit. Every options type
-/// converts into it.
+/// What [`validate`] checks a tree for: how it will be composed and, for
+/// image output, how the image will be written. [`ComposeOptions`] converts
+/// into it.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct ValidateOptions {
-    /// The page.
-    pub page: PageOptions,
-    /// For image output: the scale, and the most pixels the image may have.
-    pub raster: Option<(f32, u64)>,
-    /// For image output: what is wrong with the quality or level.
+    /// How the tree will be composed.
+    pub compose: ComposeOptions,
+    /// For [`Frame::to_image`](crate::Frame::to_image): its options.
     #[cfg(feature = "raster")]
-    pub(crate) encoding: Option<Error>,
-    /// For PDF: the profiles, and what they ask of the options.
-    #[cfg(feature = "pdf")]
-    pub(crate) pdf: Option<crate::pdf::Profiles>,
-}
-
-/// What the kind of output adds to the checks.
-#[derive(Default)]
-pub(crate) struct Output {
-    /// For an image: its scale, and the most pixels it may have.
-    pub raster: Option<(f32, u64)>,
-    /// For PDF: the profiles, and what they ask of the options.
-    #[cfg(feature = "pdf")]
-    pub pdf: Option<crate::pdf::Profiles>,
+    pub image: Option<crate::ImageOptions>,
 }
 
 impl ValidateOptions {
-    /// Checks for laying out on `page`.
-    pub fn new(page: PageOptions) -> Self {
+    /// Checks for composing with `options`.
+    pub fn new(options: ComposeOptions) -> Self {
         Self {
-            page,
-            raster: None,
+            compose: options,
             #[cfg(feature = "raster")]
-            encoding: None,
-            #[cfg(feature = "pdf")]
-            pdf: None,
+            image: None,
         }
     }
-}
 
-impl From<PageOptions> for ValidateOptions {
-    fn from(page: PageOptions) -> Self {
-        Self::new(page)
+    /// Checks for writing the frame as this image too.
+    #[cfg(feature = "raster")]
+    #[must_use]
+    pub fn image(mut self, options: crate::ImageOptions) -> Self {
+        self.image = Some(options);
+        self
     }
 }
 
-impl From<&PageOptions> for ValidateOptions {
-    fn from(page: &PageOptions) -> Self {
-        Self::new(page.clone())
+impl From<ComposeOptions> for ValidateOptions {
+    fn from(options: ComposeOptions) -> Self {
+        Self::new(options)
     }
 }
 
-#[cfg(feature = "raster")]
-impl From<&crate::ImageOptions> for ValidateOptions {
-    fn from(options: &crate::ImageOptions) -> Self {
-        Self {
-            raster: Some((options.scale, options.max_output_pixels)),
-            encoding: options.encoding().err(),
-            ..Self::new(options.page.clone())
-        }
-    }
-}
-
-#[cfg(feature = "raster")]
-impl From<crate::ImageOptions> for ValidateOptions {
-    fn from(options: crate::ImageOptions) -> Self {
-        Self::from(&options)
-    }
-}
-
-#[cfg(feature = "svg")]
-impl From<&crate::SvgOptions> for ValidateOptions {
-    fn from(options: &crate::SvgOptions) -> Self {
-        Self::new(options.page.clone())
-    }
-}
-
-#[cfg(feature = "svg")]
-impl From<crate::SvgOptions> for ValidateOptions {
-    fn from(options: crate::SvgOptions) -> Self {
-        Self::new(options.page)
-    }
-}
-
-#[cfg(feature = "pdf")]
-impl From<&crate::PdfOptions> for ValidateOptions {
-    fn from(options: &crate::PdfOptions) -> Self {
-        Self {
-            pdf: options.profiles(),
-            ..Self::new(options.page.clone())
-        }
-    }
-}
-
-#[cfg(feature = "pdf")]
-impl From<crate::PdfOptions> for ValidateOptions {
-    fn from(options: crate::PdfOptions) -> Self {
-        Self::from(&options)
+impl From<&ComposeOptions> for ValidateOptions {
+    fn from(options: &ComposeOptions) -> Self {
+        Self::new(options.clone())
     }
 }
 
@@ -239,36 +180,34 @@ pub(crate) fn json_string(out: &mut String, text: &str) {
     out.push('"');
 }
 
-/// Every problem rendering `tree` would stop at that the tree, its styles,
-/// the images and the fonts decide, in the order rendering meets them: the
-/// options (quality or compression level, scale, page size, output pixels, margins), then the tree in
-/// document order (within an element: its SVG attributes, its classes as
-/// written, its `style` properties), then its images, then what layout
-/// checks before measuring (table structure and collapsed borders, an
-/// inline element's `lang` and `dir`, `vertical-align` on inline boxes,
-/// masks on inline elements, SVG paint and paths, text with no font).
+/// Every problem composing `tree` would stop at that the tree, its styles,
+/// the images and the fonts decide, in the order composing meets them: the
+/// size, then the tree in document order (within an element: its SVG
+/// attributes, its classes as written, its `style` properties), then its
+/// images, then what layout checks before measuring (table structure and
+/// collapsed borders, an inline element's `lang` and `dir`, `vertical-align`
+/// on inline boxes, masks on inline elements, SVG paint and paths, text with
+/// no font). With [`ValidateOptions::image`], what
+/// [`Frame::to_image`](crate::Frame) would stop at comes last: the quality or
+/// compression level, the scale, the output's pixels.
 ///
-/// The first diagnostic is the error
-/// [`render_image`](crate::render_image), [`render_svg`](crate::render_svg)
-/// or [`render_pdf`](crate::render_pdf) returns with the same options.
-/// Empty means rendering can fail only on what needs the layout: more
-/// pages than `max_pages`, or an `#id` link whose target lands on no
-/// page.
+/// The first diagnostic is the error [`compose`](crate::compose) returns with
+/// the same options. Empty means composing gets through every check made
+/// before layout.
 ///
 /// ```
 /// # #[cfg(feature = "tailwind")] {
-/// use otf_treeframe::{PageOptions, PageSize, Resources, validate};
-/// use otf_treeframe_nodes::Tree;
+/// use otf_treeframe::{ComposeOptions, Resources, Tree, validate};
 ///
 /// let tree = Tree::from_json(br##"{"type": "div", "className": "p-4 float-left",
 ///     "children": [{"type": "p", "className": "hover:underline blur-md"}]}"##)?;
-/// let found = validate(&tree, &Resources::new(), PageOptions::new(PageSize::A4));
+/// let found = validate(&tree, &Resources::new(), ComposeOptions::new((800.0, 600.0)));
 /// let subjects: Vec<_> = found.iter().filter_map(|d| d.subject.as_deref()).collect();
 /// assert_eq!(subjects, ["float-left", "hover:underline", "blur-md"]);
 /// assert_eq!(found[2].path.as_deref(), Some("div > p[1]"));
 /// assert!(found.iter().all(|d| d.hint.is_some()));
 /// # }
-/// # Ok::<(), otf_treeframe_nodes::Error>(())
+/// # Ok::<(), otf_treeframe::Error>(())
 /// ```
 pub fn validate(
     tree: &Tree,
@@ -277,17 +216,14 @@ pub fn validate(
 ) -> Vec<Diagnostic> {
     let options = options.into();
     let mut problems = Vec::new();
-    let output = Output {
-        raster: options.raster,
-        #[cfg(feature = "pdf")]
-        pdf: options.pdf,
-    };
-    #[cfg(feature = "raster")]
-    if options.page.go_on().is_ok() {
-        problems.extend(options.encoding);
-    }
-    if let Err(e) = before_layout(tree, resources, &options.page, &output, Some(&mut problems)) {
+    if let Err(e) = before_layout(tree, resources, &options.compose, Some(&mut problems)) {
         problems.push(e);
+    }
+    #[cfg(feature = "raster")]
+    if let Some(image) = &options.image
+        && options.compose.go_on().is_ok()
+    {
+        problems.extend(image.problems(options.compose.width, options.compose.height));
     }
     problems.iter().map(Diagnostic::from).collect()
 }
@@ -306,83 +242,39 @@ pub fn validate_json(
     }
 }
 
-/// What the checks before layout produce: the page area, the styles and
-/// the decoded images.
+/// What the checks before layout produce: the styles and the decoded images.
 pub(crate) struct Ready {
-    /// The page area: the page less its margins.
-    pub area: (f32, f32),
     pub styles: Styles,
     #[cfg(feature = "raster")]
     pub decoded: crate::images::Decoded,
 }
 
-/// The checks every render makes before layout, in order. With `problems`,
-/// each problem is kept and checking goes on where it can; without, the
-/// first is returned. Either way the order is the same, which is what
-/// keeps [`validate`] and rendering in step.
+/// The checks made before layout, in order. With `problems`, each problem is
+/// kept and checking goes on where it can; without, the first is returned.
+/// Either way the order is the same, which is what keeps [`validate`] and
+/// [`compose`](crate::compose) in step.
 pub(crate) fn before_layout(
     tree: &Tree,
     resources: &Resources,
-    options: &PageOptions,
-    output: &Output,
+    options: &ComposeOptions,
     mut problems: Option<&mut Vec<Error>>,
 ) -> Result<Option<Ready>, Error> {
     options.go_on()?;
-    let report = |e: Error, problems: &mut Option<&mut Vec<Error>>| match problems {
-        Some(p) => {
-            p.push(e);
-            Ok(())
-        }
-        None => Err(e),
-    };
-    let raster = output.raster;
-    let mut page_ok = true;
-    if let Some((scale, _)) = raster
-        && !(scale.is_finite() && scale > 0.0)
-    {
-        report(Error::invalid(format!("scale {scale}")), &mut problems)?;
-        page_ok = false;
+    let (width, height) = (options.width, options.height);
+    if !(width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0) {
+        let e = Error::invalid(format!(
+            "page size {width} × {height} (each side must be finite and above zero)"
+        ));
+        return match problems {
+            Some(p) => {
+                p.push(e);
+                // Nothing below means anything without a size.
+                Ok(None)
+            }
+            None => Err(e),
+        };
     }
-    if let Err(e) = page::check(options.width, options.height) {
-        report(e, &mut problems)?;
-        page_ok = false;
-    }
-    if !page_ok {
-        // Nothing below means anything without a page.
-        return Ok(None);
-    }
-    if let Some((scale, max)) = raster {
-        let width = (f64::from(options.width) * f64::from(scale)).ceil();
-        let height = (f64::from(options.height) * f64::from(scale)).ceil();
-        if width * height > max as f64
-            || width > f64::from(u32::MAX)
-            || height > f64::from(u32::MAX)
-        {
-            report(
-                Error::limit_exceeded(
-                    Limit::OutputPixels,
-                    usize::try_from(max).unwrap_or(usize::MAX),
-                ),
-                &mut problems,
-            )?;
-        }
-    }
-    let m = options.margins;
-    let area = (
-        options.width - m.horizontal(),
-        options.height - m.vertical(),
-    );
-    if !(area.0 > 0.0 && area.1 > 0.0) {
-        report(
-            Error::invalid(format!(
-                "page margins {} {} {} {} leave no page area in {} × {}",
-                m.top, m.right, m.bottom, m.left, options.width, options.height
-            )),
-            &mut problems,
-        )?;
-        return Ok(None);
-    }
-    let media = Media::new(area.0, area.1).color_scheme(options.color_scheme);
+    let media = Media::new(width, height).color_scheme(options.color_scheme);
     let checking = problems.is_some();
     // Checking computes the styles without what failed, to check layout's
     // part as well.
@@ -410,14 +302,8 @@ pub(crate) fn before_layout(
         options,
         problems.as_deref_mut(),
     )?;
-    #[cfg(feature = "pdf")]
-    if let (Some(pdf), Some(styles)) = (&output.pdf, &styles) {
-        for e in pdf.check(tree, styles.as_slice()) {
-            report(e, &mut problems)?;
-        }
-    }
     if checking {
-        // What layout decides before measuring: rendering checks it in
+        // What layout decides before measuring: composing checks it in
         // `otf_treeframe_layout::layout`, in the same order.
         if let (Some(styles), Some(p)) = (&styles, problems) {
             #[cfg(feature = "raster")]
@@ -439,7 +325,6 @@ pub(crate) fn before_layout(
         return Ok(None);
     }
     Ok(styles.map(|styles| Ready {
-        area,
         styles,
         #[cfg(feature = "raster")]
         decoded,

@@ -1,12 +1,13 @@
 //! The deepest tree the default limits allow, in every format, on the stack
 //! a spawned thread gets: 2 MiB in a release build.
-#![cfg(all(feature = "pdf", feature = "raster", feature = "svg"))]
+#![cfg(all(feature = "raster", feature = "svg"))]
 #![allow(clippy::unwrap_used, clippy::panic)]
 
-use otf_treeframe::{
-    ImageOptions, Limits, PdfOptions, Resources, SvgOptions, Tree, render_image, render_pdf,
-    render_svg,
-};
+use otf_treeframe::{Limits, Resources, Tree};
+
+mod support;
+
+use support::{ImageOptions, SvgOptions, render_image, render_svg};
 
 #[test]
 fn the_deepest_tree_renders_on_a_thread() {
@@ -30,7 +31,6 @@ fn the_deepest_tree_renders_on_a_thread() {
             .spawn(move || {
                 let tree = Tree::from_json(json.as_bytes()).unwrap();
                 let (r, size) = (Resources::new(), (200.0, 100.0));
-                render_pdf(&tree, &r, &PdfOptions::new(size)).unwrap();
                 render_svg(&tree, &r, &SvgOptions::new(size)).unwrap();
                 render_image(&tree, &r, &ImageOptions::new(size)).unwrap();
             })

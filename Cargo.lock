@@ -3,6 +3,12 @@
 version = 4
 
 [[package]]
+name = "adler2"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
+
+[[package]]
 name = "alloc-no-stdlib"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -44,6 +50,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfg-if"
+version = "1.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
+
+[[package]]
+name = "crc32fast"
+version = "1.5.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
+dependencies = [
+ "cfg-if",
+]
+
+[[package]]
 name = "displaydoc"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -52,6 +73,26 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
+]
+
+[[package]]
+name = "fdeflate"
+version = "0.3.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c"
+dependencies = [
+ "simd-adler32",
+]
+
+[[package]]
+name = "flate2"
+version = "1.1.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
+dependencies = [
+ "crc32fast",
+ "miniz_oxide 0.9.1",
+ "zlib-rs",
 ]
 
 [[package]]
@@ -234,10 +275,36 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "miniz_oxide"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316"
+dependencies = [
+ "adler2",
+ "simd-adler32",
+]
+
+[[package]]
+name = "miniz_oxide"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
+dependencies = [
+ "adler2",
+ "simd-adler32",
+]
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+
+[[package]]
+name = "otf-2d-engine-cache"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b8aba1d300fc9f5b0f878011d3e93b7445f9b35d377bb3c23771b1e6102825b6"
 
 [[package]]
 name = "otf-2d-engine-color"
@@ -246,14 +313,32 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "78a5264a3d2a66bef5618c4c11ff81d19b28fd8f6d61451b6968300cbf039eb1"
 
 [[package]]
+name = "otf-2d-engine-color"
+version = "0.6.0"
+source = "git+https://github.com/Open-Tech-Foundation/2D-Engine?rev=167c7b37aeff7ea41f272e1fe4234bc01ab53f3f#167c7b37aeff7ea41f272e1fe4234bc01ab53f3f"
+
+[[package]]
+name = "otf-2d-engine-cpu"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1785636dd0dc19301085d935fa592dcd8d84a26f28d2f271f30d654efde43716"
+dependencies = [
+ "otf-2d-engine-cache",
+ "otf-2d-engine-color 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "otf-2d-engine-geom 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "otf-2d-engine-raster 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "otf-2d-engine-scene 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+]
+
+[[package]]
 name = "otf-2d-engine-draw"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c9307e7531034f63daccb221400ef7b0292c8e33dceb04fa0fd21f60ab3858f7"
 dependencies = [
- "otf-2d-engine-color",
- "otf-2d-engine-geom",
- "otf-2d-engine-scene",
+ "otf-2d-engine-color 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "otf-2d-engine-geom 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "otf-2d-engine-scene 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "otf-fonts-core",
  "otf-fonts-layout",
  "otf-fonts-shape",
@@ -266,13 +351,73 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f7e04e76861a905031aa7fa7529d44af8371cc542c99dc658665993015e95804"
 
 [[package]]
+name = "otf-2d-engine-geom"
+version = "0.6.0"
+source = "git+https://github.com/Open-Tech-Foundation/2D-Engine?rev=167c7b37aeff7ea41f272e1fe4234bc01ab53f3f#167c7b37aeff7ea41f272e1fe4234bc01ab53f3f"
+
+[[package]]
+name = "otf-2d-engine-raster"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1fdb65fe41cdcc69e927b5601480a0f692574b548c0f659591e0e37d874060f4"
+dependencies = [
+ "otf-2d-engine-color 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "otf-2d-engine-geom 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "otf-2d-engine-scene 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "otf-fonts-core",
+]
+
+[[package]]
+name = "otf-2d-engine-raster"
+version = "0.6.0"
+source = "git+https://github.com/Open-Tech-Foundation/2D-Engine?rev=167c7b37aeff7ea41f272e1fe4234bc01ab53f3f#167c7b37aeff7ea41f272e1fe4234bc01ab53f3f"
+dependencies = [
+ "otf-2d-engine-color 0.6.0 (git+https://github.com/Open-Tech-Foundation/2D-Engine?rev=167c7b37aeff7ea41f272e1fe4234bc01ab53f3f)",
+ "otf-2d-engine-geom 0.6.0 (git+https://github.com/Open-Tech-Foundation/2D-Engine?rev=167c7b37aeff7ea41f272e1fe4234bc01ab53f3f)",
+ "otf-2d-engine-scene 0.6.0 (git+https://github.com/Open-Tech-Foundation/2D-Engine?rev=167c7b37aeff7ea41f272e1fe4234bc01ab53f3f)",
+ "otf-fonts-core",
+]
+
+[[package]]
 name = "otf-2d-engine-scene"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3155d021547d10dad94c45f8ce358f28d1023d4e24cf2a653245d11682dc0543"
 dependencies = [
- "otf-2d-engine-color",
- "otf-2d-engine-geom",
+ "otf-2d-engine-color 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "otf-2d-engine-geom 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+]
+
+[[package]]
+name = "otf-2d-engine-scene"
+version = "0.6.0"
+source = "git+https://github.com/Open-Tech-Foundation/2D-Engine?rev=167c7b37aeff7ea41f272e1fe4234bc01ab53f3f#167c7b37aeff7ea41f272e1fe4234bc01ab53f3f"
+dependencies = [
+ "otf-2d-engine-color 0.6.0 (git+https://github.com/Open-Tech-Foundation/2D-Engine?rev=167c7b37aeff7ea41f272e1fe4234bc01ab53f3f)",
+ "otf-2d-engine-geom 0.6.0 (git+https://github.com/Open-Tech-Foundation/2D-Engine?rev=167c7b37aeff7ea41f272e1fe4234bc01ab53f3f)",
+]
+
+[[package]]
+name = "otf-2d-engine-svg"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6501c5f587e9ec19c449a6dd43a1fe1dd1f5375cefea9d42f163825e605b10eb"
+dependencies = [
+ "otf-2d-engine-color 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "otf-2d-engine-geom 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "otf-2d-engine-scene 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "otf-fonts-core",
+]
+
+[[package]]
+name = "otf-2d-engine-testing"
+version = "0.6.0"
+source = "git+https://github.com/Open-Tech-Foundation/2D-Engine?rev=167c7b37aeff7ea41f272e1fe4234bc01ab53f3f#167c7b37aeff7ea41f272e1fe4234bc01ab53f3f"
+dependencies = [
+ "otf-2d-engine-raster 0.6.0 (git+https://github.com/Open-Tech-Foundation/2D-Engine?rev=167c7b37aeff7ea41f272e1fe4234bc01ab53f3f)",
+ "png",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -352,6 +497,101 @@ dependencies = [
 ]
 
 [[package]]
+name = "otf-pixels"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a1851ac48fda909c31020d9cf1b7f4823f85cde4126e5da7d3930bce62cc4818"
+dependencies = [
+ "otf-pixels-codec-avif",
+ "otf-pixels-codec-jpeg",
+ "otf-pixels-codec-png",
+ "otf-pixels-codec-raw",
+ "otf-pixels-codec-webp",
+ "otf-pixels-core",
+ "otf-pixels-ops",
+]
+
+[[package]]
+name = "otf-pixels-codec-avif"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a6583dc20ec45a6915bb691d3ae836e448ae6ecc7920ee2fd27fcfe6f322fe4"
+dependencies = [
+ "otf-pixels-core",
+]
+
+[[package]]
+name = "otf-pixels-codec-jpeg"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d4654bb1b4ea77ca64876c0b3daacd6e59186df95d666f0a4fd853ffbcd8f41"
+dependencies = [
+ "otf-pixels-core",
+]
+
+[[package]]
+name = "otf-pixels-codec-png"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "35a19eabb36be25cf8eeca509593b0ea5e98168e58320c66110364d78ee90bcc"
+dependencies = [
+ "otf-compress",
+ "otf-pixels-core",
+ "otf-pixels-ops",
+]
+
+[[package]]
+name = "otf-pixels-codec-raw"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a58b075f1e8a94b9155c21c3bd5388ee3d2c5ccd0aeafa600a87934b6e251503"
+dependencies = [
+ "otf-pixels-core",
+]
+
+[[package]]
+name = "otf-pixels-codec-webp"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3fafdef881ed7a440d2cc42912453e65de990a7393c2f5eaf8b6d156db2cff77"
+dependencies = [
+ "otf-pixels-core",
+]
+
+[[package]]
+name = "otf-pixels-core"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ba96cac0a97378053d8450672c41e490d8a87fe92cb65b345c5bc6785d62db8c"
+
+[[package]]
+name = "otf-pixels-ops"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5f466f8c3b1cda042f93b57b517cd865fc91c27399100569aa65d2168226c07a"
+dependencies = [
+ "otf-pixels-core",
+]
+
+[[package]]
+name = "otf-treeframe"
+version = "0.1.0"
+dependencies = [
+ "otf-2d-engine-color 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "otf-2d-engine-cpu",
+ "otf-2d-engine-geom 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "otf-2d-engine-scene 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "otf-2d-engine-svg",
+ "otf-2d-engine-testing",
+ "otf-pixels",
+ "otf-treeframe-layout",
+ "otf-treeframe-nodes",
+ "otf-treeframe-paint",
+ "otf-treeframe-style",
+ "serde_json",
+]
+
+[[package]]
 name = "otf-treeframe-layout"
 version = "0.1.0"
 dependencies = [
@@ -373,10 +613,10 @@ version = "0.1.0"
 name = "otf-treeframe-paint"
 version = "0.1.0"
 dependencies = [
- "otf-2d-engine-color",
+ "otf-2d-engine-color 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "otf-2d-engine-draw",
- "otf-2d-engine-geom",
- "otf-2d-engine-scene",
+ "otf-2d-engine-geom 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "otf-2d-engine-scene 0.6.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "otf-fonts",
  "otf-treeframe-layout",
  "otf-treeframe-nodes",
@@ -390,6 +630,19 @@ dependencies = [
  "otf-2d-engine-draw",
  "otf-treeframe-nodes",
  "serde_json",
+]
+
+[[package]]
+name = "png"
+version = "0.18.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61"
+dependencies = [
+ "bitflags",
+ "crc32fast",
+ "fdeflate",
+ "flate2",
+ "miniz_oxide 0.8.9",
 ]
 
 [[package]]
@@ -477,6 +730,12 @@ dependencies = [
  "serde_core",
  "zmij",
 ]
+
+[[package]]
+name = "simd-adler32"
+version = "0.3.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
 name = "skrifa"
@@ -647,6 +906,12 @@ dependencies = [
  "quote",
  "syn",
 ]
+
+[[package]]
+name = "zlib-rs"
+version = "0.6.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7e4ed0bf7436019eef56a2c8f4a7a7b420b63852ef94040b93a82877682feb14"
 
 [[package]]
 name = "zmij"

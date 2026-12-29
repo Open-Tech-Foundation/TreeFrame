@@ -1,12 +1,12 @@
-//! `render_image`: a page drawn by 2D-Engine's CPU renderer and encoded by
-//! Pixels.
+//! [`Frame::to_image`]: a frame drawn by 2D-Engine's CPU renderer and encoded
+//! by Pixels.
 
 use otf_2d_engine_cpu::{CpuRenderer, ImageView, PixelFormat, Pixmap, RenderParams};
 use otf_2d_engine_geom::Affine;
 use otf_pixels::{EncodeOptions, Format};
-use otf_treeframe_nodes::{Error, Tree};
+use otf_treeframe_nodes::{Error, Limit};
 
-use crate::{Color, PageOptions, Resources, render_page};
+use crate::{Color, Frame};
 
 /// An image file format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,12 +34,10 @@ pub enum ImageFormat {
     Rgba,
 }
 
-/// How to render a page as an image.
+/// How to write a [`Frame`] as an image.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct ImageOptions {
-    /// The page: its size in CSS px, and its limits.
-    pub page: PageOptions,
     /// The file format. Default PNG.
     pub format: ImageFormat,
     /// How hard PNG output is compressed, 0 (stored) to 9 (smallest); the
@@ -50,19 +48,16 @@ pub struct ImageOptions {
     /// Device pixels per CSS px. Default 1; 2 renders a 1200 × 630 card as
     /// 2400 × 1260 pixels.
     pub scale: f32,
-    /// What the page is drawn on; `None` leaves it transparent. Default
+    /// What the frame is drawn on; `None` leaves it transparent. Default
     /// white.
     pub background: Option<Color>,
     /// The most pixels the output may have. Default 64 million.
     pub max_output_pixels: u64,
 }
 
-impl ImageOptions {
-    /// A PNG of a page of `size` (a [`PageSize`](crate::PageSize), or a
-    /// `(width, height)` pair in CSS px), at scale 1, on white.
-    pub fn new(size: impl Into<crate::PageSize>) -> Self {
+impl Default for ImageOptions {
+    fn default() -> Self {
         Self {
-            page: PageOptions::new(size),
             format: ImageFormat::Png,
             png_compression: None,
             scale: 1.0,
@@ -70,46 +65,12 @@ impl ImageOptions {
             max_output_pixels: crate::DEFAULT_MAX_OUTPUT_PIXELS,
         }
     }
+}
 
-    /// Sets the stylesheet under the tree's own styles: [`Base::Browser`](crate::Base::Browser)
-    /// (the default), or [`Base::Tailwind`](crate::Base::Tailwind) for templates written with
-    /// Tailwind's classes.
-    #[must_use]
-    pub fn base(mut self, base: crate::Base) -> Self {
-        self.page.base = base;
-        self
-    }
-
-    /// Sets the colour scheme the tree is rendered for: in
-    /// [`ColorScheme::Dark`](crate::ColorScheme::Dark), `dark:` classes apply.
-    #[must_use]
-    pub fn color_scheme(mut self, color_scheme: crate::ColorScheme) -> Self {
-        self.page.color_scheme = color_scheme;
-        self
-    }
-
-    /// Lets `cancel` stop the render from another thread: it checks between
-    /// nodes and pages, and returns `ERR_TYPESET_CANCELLED`.
-    #[must_use]
-    pub fn cancel(mut self, cancel: crate::CancelToken) -> Self {
-        self.page.cancel = Some(cancel);
-        self
-    }
-
-    /// Turns the page so its longer side is horizontal, as CSS's
-    /// `landscape`. Already landscape, it stays as it is.
-    #[must_use]
-    pub fn landscape(mut self) -> Self {
-        self.page = self.page.landscape();
-        self
-    }
-
-    /// Turns the page so its longer side is vertical, as CSS's `portrait`.
-    /// Already portrait, it stays as it is.
-    #[must_use]
-    pub fn portrait(mut self) -> Self {
-        self.page = self.page.portrait();
-        self
+impl ImageOptions {
+    /// A PNG at scale 1, on white.
+    pub fn new() -> Self {
+        Self::default()
     }
 
     /// Sets the format.
@@ -164,73 +125,94 @@ impl ImageOptions {
             ImageFormat::Rgba => (Format::Raw, EncodeOptions::default()),
         })
     }
+
+    /// What is wrong with the options for a frame of this size, in order:
+    /// the quality or level, the scale, the output's pixels.
+    pub(crate) fn problems(&self, width: f32, height: f32) -> Vec<Error> {
+        let mut problems: Vec<Error> = self.encoding().err().into_iter().collect();
+        let scale = self.scale;
+        if !(scale.is_finite() && scale > 0.0) {
+            problems.push(Error::invalid(format!("scale {scale}")));
+            return problems;
+        }
+        let (width, height) = output_size(width, height, scale);
+        if width * height > self.max_output_pixels as f64
+            || width > f64::from(u32::MAX)
+            || height > f64::from(u32::MAX)
+        {
+            problems.push(Error::limit_exceeded(
+                Limit::OutputPixels,
+                usize::try_from(self.max_output_pixels).unwrap_or(usize::MAX),
+            ));
+        }
+        problems
+    }
 }
 
-/// Renders `tree` as one page and encodes it.
-///
-/// # Errors
-///
-/// As [`render_scenes`](crate::render_scenes), and `ERR_TYPESET_INVALID` for
-/// a scale that is not finite and positive, a quality outside 1 to 100 or a
-/// PNG compression level above 9;
-/// `ERR_TYPESET_LIMIT` past [`ImageOptions::max_output_pixels`].
-pub fn render_image(
-    tree: &Tree,
-    resources: &Resources,
-    options: &ImageOptions,
-) -> Result<Vec<u8>, Error> {
-    options.page.go_on()?;
-    let (format, encode) = options.encoding()?;
-    let (pixmap, width, height) = render_pixels(tree, resources, options)?;
-    options.page.go_on()?;
-    let image = crate::images::from_premultiplied(width, height, pixmap.data())
-        .map_err(|e| Error::invalid(format!("encoding: {e}")))?;
-    image
-        .output(format, encode)
-        .bytes()
-        .map_err(|e| Error::invalid(format!("encoding: {e}")))
+/// The pixels a frame of this size takes at `scale`.
+fn output_size(width: f32, height: f32, scale: f32) -> (f64, f64) {
+    let pixels = |side: f32| (f64::from(side) * f64::from(scale)).ceil();
+    (pixels(width), pixels(height))
 }
 
-/// Renders `tree` to pixels: RGBA, encoded sRGB premultiplied by alpha.
-pub(crate) fn render_pixels(
-    tree: &Tree,
-    resources: &Resources,
-    options: &ImageOptions,
-) -> Result<(Pixmap, u32, u32), Error> {
-    let scale = options.scale;
-    let page = &options.page;
-    // Scale, page size and output pixels are checked with the rest, in
-    // `validate::before_layout`.
-    let rendered = render_page(
-        tree,
-        resources,
-        page,
-        Some((scale, options.max_output_pixels)),
-    )?;
-    let width = (f64::from(page.width) * f64::from(scale)).ceil() as u32;
-    let height = (f64::from(page.height) * f64::from(scale)).ceil() as u32;
+impl Frame {
+    /// The frame as a PNG, at scale 1, on white.
+    ///
+    /// # Errors
+    ///
+    /// As [`to_image`](Self::to_image).
+    pub fn to_png(&self) -> Result<Vec<u8>, Error> {
+        self.to_image(&ImageOptions::new())
+    }
 
-    // The renderer reads the same `Font`s the shaper did: no second parse.
-    let fonts: Vec<_> = rendered
-        .fonts
-        .iter()
-        .map(|face| face.font.clone())
-        .collect();
-    let views: Vec<ImageView<'_>> = rendered
-        .images
-        .iter()
-        .map(|i| ImageView::new(&i.pixels, i.width, i.height, PixelFormat::Rgba8Premul))
-        .collect();
+    /// The frame drawn and encoded.
+    ///
+    /// # Errors
+    ///
+    /// `ERR_TYPESET_INVALID` for a scale that is not finite and positive, a
+    /// quality outside 1 to 100 or a PNG compression level above 9;
+    /// `ERR_TYPESET_LIMIT` past [`ImageOptions::max_output_pixels`];
+    /// `ERR_TYPESET_CANCELLED` once composing's token is cancelled.
+    pub fn to_image(&self, options: &ImageOptions) -> Result<Vec<u8>, Error> {
+        self.cancel.check()?;
+        if let Some(e) = options
+            .problems(self.width(), self.height())
+            .into_iter()
+            .next()
+        {
+            return Err(e);
+        }
+        let (format, encode) = options.encoding()?;
+        let (pixmap, width, height) = self.pixels(options)?;
+        self.cancel.check()?;
+        let image = crate::images::from_premultiplied(width, height, pixmap.data())
+            .map_err(|e| Error::invalid(format!("encoding: {e}")))?;
+        image
+            .output(format, encode)
+            .bytes()
+            .map_err(|e| Error::invalid(format!("encoding: {e}")))
+    }
 
-    page.go_on()?;
-    let mut pixmap = Pixmap::new(width, height, PixelFormat::Rgba8Premul);
-    let mut params: RenderParams<'_> = RenderParams::new(width, height);
-    params.base_color = options.background.unwrap_or(Color::TRANSPARENT);
-    params.transform = Affine::scale(f64::from(scale));
-    params.fonts = Some(&fonts);
-    params.images = Some(&views);
-    CpuRenderer::new()
-        .render(&rendered.scene, &mut pixmap.as_target(), &params)
-        .map_err(|e| Error::invalid(format!("rendering: {e}")))?;
-    Ok((pixmap, width, height))
+    /// The frame's pixels: RGBA, encoded sRGB premultiplied by alpha.
+    fn pixels(&self, options: &ImageOptions) -> Result<(Pixmap, u32, u32), Error> {
+        let (width, height) = output_size(self.width(), self.height(), options.scale);
+        let (width, height) = (width as u32, height as u32);
+        // The renderer reads the same `Font`s the shaper did: no second parse.
+        let fonts: Vec<_> = self.fonts.iter().map(|face| face.font.clone()).collect();
+        let views: Vec<ImageView<'_>> = self
+            .images
+            .iter()
+            .map(|i| ImageView::new(&i.pixels, i.width, i.height, PixelFormat::Rgba8Premul))
+            .collect();
+        let mut pixmap = Pixmap::new(width, height, PixelFormat::Rgba8Premul);
+        let mut params: RenderParams<'_> = RenderParams::new(width, height);
+        params.base_color = options.background.unwrap_or(Color::TRANSPARENT);
+        params.transform = Affine::scale(f64::from(options.scale));
+        params.fonts = Some(&fonts);
+        params.images = Some(&views);
+        CpuRenderer::new()
+            .render(&self.scene, &mut pixmap.as_target(), &params)
+            .map_err(|e| Error::invalid(format!("rendering: {e}")))?;
+        Ok((pixmap, width, height))
+    }
 }

@@ -1,4 +1,4 @@
-//! `render_image` and `render_scenes` from JSON to encoded images: formats,
+//! `compose` and `Frame::to_image` from JSON to encoded images: formats,
 //! scale, background, images, limits and errors.
 // Written with Tailwind classes; `style`-only trees are tested in every build.
 #![cfg(feature = "tailwind")]
@@ -6,9 +6,13 @@
 
 use otf_pixels::{EncodeOptions, Format, Image, ImageDescriptor, PixelFormat};
 use otf_treeframe::{
-    Base, Color, ColorScheme, ErrorCode, ImageFormat, ImageOptions, Limit, PageOptions, Resources,
-    SvgOptions, Tree, render_image, render_scenes, render_svg,
+    Base, Color, ColorScheme, ComposeOptions, ErrorCode, ImageFormat, Limit, Resources, Tree,
+    compose,
 };
+
+mod support;
+
+use support::{ImageOptions, SvgOptions, render_image, render_svg};
 
 const FONT: &[u8] = include_bytes!("fonts/Cantarell-VF.otf");
 
@@ -209,10 +213,14 @@ fn images_by_key_and_by_bytes() {
     assert_eq!(pixel(&data, 20, 2, 2), [255, 0, 0, 255]);
     assert_eq!(pixel(&data, 20, 2, 6), [255, 255, 255, 255]);
     assert_eq!(pixel(&data, 20, 10, 1), [255, 0, 0, 255]);
-    let scenes =
-        render_scenes(&t, &r, &PageOptions::new((20.0, 20.0)).base(Base::Tailwind)).unwrap();
-    assert_eq!(scenes[0].images.len(), 2);
-    assert_eq!(scenes[0].images[0].width, 4);
+    let frame = compose(
+        &t,
+        &r,
+        &ComposeOptions::new((20.0, 20.0)).base(Base::Tailwind),
+    )
+    .unwrap();
+    assert_eq!(frame.images().len(), 2);
+    assert_eq!(frame.images()[0].width, 4);
     // Bytes in the tree, from Rust.
     use otf_treeframe_nodes::{Image as ImageNode, ImageSource, Node};
     let node = Node::Image(ImageNode::new(ImageSource::Bytes(png(
@@ -259,7 +267,7 @@ fn limits_stop_large_images_and_outputs() {
     r.add_image("big", png(100, 100, [0, 0, 0, 255]));
     let t = tree(r#"{"type": "img", "src": "big"}"#);
     let mut options = ImageOptions::new((20.0, 20.0)).base(Base::Tailwind);
-    options.page.max_image_pixels = 9_999;
+    options.compose.max_image_pixels = 9_999;
     let e = render_image(&t, &r, &options).unwrap_err();
     assert_eq!(e.code(), ErrorCode::Limit);
     assert_eq!(e.limit(), Some(Limit::ImagePixels));
@@ -493,7 +501,7 @@ fn mask_images_are_checked_like_img() {
     // It counts towards the pixel limit.
     r.add_image("half.png", png(4, 4, [0, 0, 0, 255]));
     let mut small = options();
-    small.page.max_image_pixels = 15;
+    small.compose.max_image_pixels = 15;
     let e = render_image(&t, &r, &small).unwrap_err();
     assert_eq!(e.code(), ErrorCode::Limit);
 }
@@ -518,13 +526,13 @@ fn text_draws_in_its_colour() {
         .count();
     assert!(green > 100, "{green} green pixels");
     // Scenes carry the faces their runs use.
-    let scenes = render_scenes(
+    let frame = compose(
         &t,
         &resources(),
-        &PageOptions::new((120.0, 60.0)).base(Base::Tailwind),
+        &ComposeOptions::new((120.0, 60.0)).base(Base::Tailwind),
     )
     .unwrap();
-    assert_eq!(scenes[0].fonts.len(), 1);
+    assert_eq!(frame.fonts().len(), 1);
 }
 
 #[test]

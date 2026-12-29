@@ -1,0 +1,54 @@
+[package]
+name = "otf-treeframe"
+description = "Lay out and paint a tree of HTML-like tags, styled with CSS properties or Tailwind classes, into a 2D scene, an image or SVG. Pure Rust, no unsafe, built for untrusted input."
+readme = "README.md"
+# Only what a dependent builds against: no tests, goldens, fixtures or fonts.
+include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/LICENSE", "/NOTICE"]
+keywords = ["layout", "tailwind", "flexbox", "svg", "image"]
+categories = ["rendering", "graphics"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[features]
+default = ["raster", "svg", "bundled-fonts", "tailwind"]
+## Tailwind v4's classes in `className`, and its default theme. Without it a
+## `className` is an error; the tree and its `style` objects are complete.
+tailwind = ["otf-treeframe-style/tailwind"]
+## Noto Sans and 235 symbols compiled in (about 0.9 MB, SIL Open Font
+## License 1.1): text set where no font was added, and characters no added
+## font covers. Added fonts always win.
+bundled-fonts = ["otf-treeframe-layout/bundled-fonts"]
+## Images: decoding `img` sources and `Frame::to_image`.
+raster = ["dep:otf-2d-engine-cpu", "dep:otf-pixels"]
+## `Frame::to_svg`.
+svg = ["dep:otf-2d-engine-svg"]
+
+[dependencies]
+otf-treeframe-nodes.workspace = true
+otf-treeframe-style.workspace = true
+otf-treeframe-layout.workspace = true
+otf-treeframe-paint.workspace = true
+otf-2d-engine-color.workspace = true
+otf-2d-engine-geom.workspace = true
+otf-2d-engine-scene.workspace = true
+otf-2d-engine-cpu = { workspace = true, optional = true }
+otf-2d-engine-svg = { workspace = true, optional = true }
+otf-pixels = { workspace = true, optional = true }
+
+[dev-dependencies]
+# The golden-image harness: unpublished on purpose, so a git dependency at a
+# commit, which `cargo publish` leaves out.
+otf-2d-engine-testing = { git = "https://github.com/Open-Tech-Foundation/2D-Engine", rev = "167c7b37aeff7ea41f272e1fe4234bc01ab53f3f" }
+# The reference tests read the generated JSON back with a second reader.
+serde_json = "1.0.157"
+
+[[example]]
+name = "bench"
+required-features = ["raster"]
+
+[lints]
+workspace = true

@@ -37,7 +37,7 @@ pub(crate) fn decode(
     tree: &Tree,
     styles: &[otf_treeframe_style::ComputedStyle],
     resources: &Resources,
-    options: &crate::PageOptions,
+    options: &crate::ComposeOptions,
     mut problems: Option<&mut Vec<Error>>,
 ) -> Result<Decoded, Error> {
     let max_pixels = options.max_image_pixels;
@@ -215,7 +215,6 @@ fn decode_one(data: &[u8], total: &mut u64, max_pixels: u64) -> Result<DecodedIm
         height,
         pixels: pixels.into(),
         file: as_stored.then(|| Arc::from(data)),
-        source: Arc::from(data),
     })
 }
 

@@ -26,27 +26,33 @@ JSX ──► tree ──► styles ──► layout ──► paint ──► s
  JS)              per node   positions
 ```
 
-```rust,ignore
-use otf_treeframe::{ComposeOptions, Resources, Tree, compose};
+```rust
+use otf_treeframe::{Base, ComposeOptions, Resources, Tree, compose};
 
-let mut resources = Resources::new();
-resources.add_font(std::fs::read("Inter.ttf")?)?;
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut resources = Resources::new();
+    resources.add_font(std::fs::read("Inter.ttf")?)?;
 
-let card = Tree::from_json(br##"{"type": "div",
-    "className": "flex h-full flex-col justify-between bg-indigo-600 p-16 text-white",
-    "children": [{"type": "h1", "className": "text-7xl font-bold",
-                  "children": [{"type": "#text", "text": "Hello, TreeFrame"}]}]}"##)?;
+    let card = Tree::from_json(br##"{"type": "div",
+        "className": "flex h-full flex-col justify-between bg-indigo-600 p-16 text-white",
+        "children": [{"type": "h1", "className": "text-7xl font-bold",
+                      "children": [{"type": "#text", "text": "Hello, TreeFrame"}]}]}"##)?;
 
-let frame = compose(&card, &resources, &ComposeOptions::new((1200.0, 630.0)))?;
-std::fs::write("card.png", frame.to_png()?)?;      // or frame.to_svg(), or frame.scene()
-let hit = frame.element_at(600.0, 300.0);          // which element is under the pointer
+    // Tailwind's classes are written for its own resets.
+    let options = ComposeOptions::new((1200.0, 630.0)).base(Base::Tailwind);
+    let frame = compose(&card, &resources, &options)?;
+    std::fs::write("card.png", frame.to_png()?)?; // or frame.to_svg()?, or frame.scene()
+    let hit = frame.element_at(600.0, 300.0); // which element is under the pointer
+    assert!(hit.is_some());
+    Ok(())
+}
 ```
 
 > [!NOTE]
 > **Being set up.** The code moves here from
 > [Typeset](https://github.com/Open-Tech-Foundation/Typeset), where it already
 > runs, with its history and tests ([M1](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/PLAN.md#m1-the-move)).
-> The example shows the planned API; names can still change before 0.1.0.
+> Names can still change before 0.1.0.
 
 ## Why TreeFrame
 

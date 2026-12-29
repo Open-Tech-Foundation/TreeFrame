@@ -131,26 +131,13 @@
     {"css": "text-decoration", "key": "textDecoration", "inherited": false, "shorthand": true},
     {"css": "background", "key": "background", "inherited": false, "shorthand": true}
   ],
-  "pageSizes": [
-    {"name": "A5", "keyword": "A5", "width": 148, "height": 210, "unit": "mm", "widthPx": 559.37, "heightPx": 793.7},
-    {"name": "A4", "keyword": "A4", "width": 210, "height": 297, "unit": "mm", "widthPx": 793.7, "heightPx": 1122.52},
-    {"name": "A3", "keyword": "A3", "width": 297, "height": 420, "unit": "mm", "widthPx": 1122.52, "heightPx": 1587.4},
-    {"name": "B5", "keyword": "B5", "width": 176, "height": 250, "unit": "mm", "widthPx": 665.2, "heightPx": 944.88},
-    {"name": "B4", "keyword": "B4", "width": 250, "height": 353, "unit": "mm", "widthPx": 944.88, "heightPx": 1334.17},
-    {"name": "JisB5", "keyword": "JIS-B5", "width": 182, "height": 257, "unit": "mm", "widthPx": 687.87, "heightPx": 971.34},
-    {"name": "JisB4", "keyword": "JIS-B4", "width": 257, "height": 364, "unit": "mm", "widthPx": 971.34, "heightPx": 1375.75},
-    {"name": "Letter", "keyword": "letter", "width": 8.5, "height": 11, "unit": "in", "widthPx": 816, "heightPx": 1056},
-    {"name": "Legal", "keyword": "legal", "width": 8.5, "height": 14, "unit": "in", "widthPx": 816, "heightPx": 1344},
-    {"name": "Ledger", "keyword": "ledger", "width": 11, "height": 17, "unit": "in", "widthPx": 1056, "heightPx": 1632}
-  ],
   "limits": [
     {"name": "max_input_bytes", "default": 16777216, "setOn": "Limits", "what": "bytes of JSON input"},
     {"name": "max_json_values", "default": 2000000, "setOn": "Limits", "what": "JSON values (objects, arrays, strings, numbers…)"},
     {"name": "max_depth", "default": 128, "setOn": "Limits", "what": "levels of nesting; at most 1024 take effect"},
     {"name": "max_nodes", "default": 200000, "setOn": "Limits", "what": "nodes in the tree"},
     {"name": "max_text_bytes", "default": 16777216, "setOn": "Limits", "what": "bytes of text in all text nodes"},
-    {"name": "max_image_pixels", "default": 100000000, "setOn": "PageOptions", "what": "pixels of all images, decoded (each key counts once)"},
-    {"name": "max_pages", "default": 1000, "setOn": "PageOptions", "what": "pages a document breaks into"},
+    {"name": "max_image_pixels", "default": 100000000, "setOn": "ComposeOptions", "what": "pixels of all images, decoded (each key counts once)"},
     {"name": "max_output_pixels", "default": 64000000, "setOn": "ImageOptions", "what": "pixels of a rendered image, after scaling"}
   ],
   "tailwind": "4.3.5",
@@ -397,7 +384,7 @@
     {"kind": "layout", "patterns": ["align-top", "align-bottom"], "hint": "Not supported yet on inline boxes: use `align-middle`, or `flex items-start` / `items-end` on the parent."},
     {"kind": "layout", "patterns": ["align-text-top", "align-text-bottom"], "hint": "On text, use `align-super`, `align-sub` or a length such as `align-[4px]`; on images and inline blocks they work."},
     {"kind": "layout", "patterns": ["nested align-middle"], "hint": "Put `align-middle` on the outermost inline box only."},
-    {"kind": "layout", "patterns": ["misplaced table content"], "hint": "Put cells in rows (`tr`/`table-row`) and rows in the table or a row group: Typeset makes no anonymous table boxes, except a `tbody` for rows directly in a `table`."},
+    {"kind": "layout", "patterns": ["misplaced table content"], "hint": "Put cells in rows (`tr`/`table-row`) and rows in the table or a row group: TreeFrame makes no anonymous table boxes, except a `tbody` for rows directly in a `table`."},
     {"kind": "layout", "patterns": ["a table too large"], "hint": "Split it into several tables, or give fewer `colSpan`s."},
     {"kind": "layout", "patterns": ["dashed or dotted collapsed borders"], "hint": "Use `border-separate`, or solid or double borders, in a collapsing table."},
     {"kind": "property", "patterns": ["hyphens"], "hint": "Not supported yet: lines break between words, or anywhere with `overflowWrap: \"anywhere\"`."}

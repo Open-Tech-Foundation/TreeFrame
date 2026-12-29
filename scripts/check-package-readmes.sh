@@ -41,4 +41,14 @@ for manifest in crates/*/Cargo.toml; do
     echo "✓ $crate"
 done
 
+# The top-level README shows otf-treeframe's example, which is compiled as a
+# doctest there; the two must not drift apart.
+example() { sed -n '/^```rust/,/^```$/p' "$1" | sed -n '1,/^```$/p' | sed '1d'; }
+if ! diff -u <(example crates/otf-treeframe/README.md) <(example README.md) >&2; then
+    echo "✗ README.md: its example is not otf-treeframe's (crates/otf-treeframe/README.md)" >&2
+    status=1
+else
+    echo "✓ README.md example"
+fi
+
 exit "$status"

@@ -19,12 +19,18 @@ run = "cargo fmt --all --check"
 [tasks.clippy]
 run = "cargo clippy --workspace --all-targets"
 
+# `otf-treeframe` without its default features: boxes, scenes and the element
+# at a point only.
+[tasks."clippy:minimal"]
+run = "cargo clippy -p otf-treeframe --no-default-features --lib"
+
 [tasks.test]
 run = "cargo test --workspace --lib --bins --tests --examples"
 
-# Without Tailwind: the tree and its `style` objects stand alone.
+# Without Tailwind: the tree and its `style` objects stand alone. One output,
+# so that build is checked too.
 [tasks."test:css"]
-run = "cargo clippy -p otf-treeframe-paint -p otf-treeframe-layout -p otf-treeframe-style --no-default-features --all-targets && cargo test -p otf-treeframe-paint -p otf-treeframe-layout -p otf-treeframe-style --no-default-features --lib --tests"
+run = "cargo clippy -p otf-treeframe -p otf-treeframe-paint -p otf-treeframe-layout -p otf-treeframe-style --no-default-features --features otf-treeframe/svg --all-targets && cargo test -p otf-treeframe -p otf-treeframe-paint -p otf-treeframe-layout -p otf-treeframe-style --no-default-features --features otf-treeframe/svg --lib --tests"
 
 [tasks."test:doc"]
 run = "cargo test --workspace --doc"
@@ -65,10 +71,43 @@ run = "./scripts/tailwind.sh"
 deps = ["tailwind"]
 run = "git diff --exit-code -- crates/otf-treeframe-style/tests/fixtures crates/otf-treeframe-style/src/generated.rs"
 
+# Fails if docs/supported.json lists a class the pinned Tailwind does not
+# generate: the reference must not promise what a browser would not draw.
+[tasks."reference:tailwind"]
+deps = ["tailwind"]
+run = "node scripts/tailwind/check-reference.mjs"
+
+# Regenerates docs/SUPPORTED.md, docs/supported.json and docs/tree.schema.json
+# from the engine's tables. `tsr ci` fails when they are out of date.
+[tasks.reference]
+run = "env OTF_BLESS=1 cargo test -q -p otf-treeframe --test reference"
+
+# Regenerates otf-treeframe's Lucide icon fixture from the pinned lucide-static
+# (scripts/lucide/package.json). Needs Node; building and testing do not.
+[tasks.lucide]
+run = "./scripts/lucide.sh"
+
+# Fails if the committed Lucide fixture is not what the pinned release gives.
+[tasks."lucide:check"]
+deps = ["lucide"]
+run = "git diff --exit-code -- crates/otf-treeframe/tests/fixtures"
+
+# The golden documents as SVG validate against SVG 1.1, and Chrome renders
+# them like the PNG goldens. Needs xmllint, the W3C DTD and Chrome
+# (scripts/svg-check.sh says how to get them).
+[tasks."svg:check"]
+run = "./scripts/svg-check.sh"
+
+# The golden documents against Chrome's rendering of the same trees as HTML
+# with the pinned Tailwind, and the element at each point of a grid over them
+# against Chrome's. Needs Node and Chrome.
+[tasks."chrome:check"]
+run = "./scripts/chrome-check.sh"
+
 # What a pull request must pass, needing nothing beyond a Rust toolchain.
 # `msrv` and `deny` need extra tools and run as their own CI jobs.
 [tasks.ci]
-deps = ["fmt", "clippy", "readmes", "paint:deps", "test", "test:css", "test:doc", "doc"]
+deps = ["fmt", "clippy", "clippy:minimal", "readmes", "paint:deps", "test", "test:css", "test:doc", "doc"]
 
 # Run before every `cargo publish`: Cargo cannot see this SHA-256 repository,
 # so it neither refuses a dirty tree nor records the commit.

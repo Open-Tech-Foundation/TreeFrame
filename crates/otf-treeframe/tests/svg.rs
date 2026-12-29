@@ -1,4 +1,4 @@
-//! `render_svg`: what the document holds, and how images and IDs are
+//! `Frame::to_svg`: what the document holds, and how images and IDs are
 //! written. The golden documents as SVG are checked in tests/golden.rs and
 //! by `scripts/svg-check.sh`.
 // Written with Tailwind classes; `style`-only trees are tested in every build.
@@ -6,7 +6,11 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use otf_pixels::{EncodeOptions, Format, Image, ImageDescriptor, PixelFormat};
-use otf_treeframe::{Base, ErrorCode, Resources, SvgOptions, Tree, render_scenes, render_svg};
+use otf_treeframe::{Base, ComposeOptions, ErrorCode, Resources, Tree, compose};
+
+mod support;
+
+use support::{SvgOptions, render_svg};
 
 const FONT: &[u8] = include_bytes!("fonts/Cantarell-VF.otf");
 
@@ -117,14 +121,14 @@ fn other_images_go_in_as_png() {
     let turned = picture(Format::Jpeg, Some(orientation(6)));
     let mut r = resources();
     r.add_image("pic", turned.clone());
-    let scenes = render_scenes(
+    let frame = compose(
         &Tree::from_json(IMG.as_bytes()).unwrap(),
         &r,
-        &otf_treeframe::PageOptions::new((100.0, 50.0)).base(Base::Tailwind),
+        &ComposeOptions::new((100.0, 50.0)).base(Base::Tailwind),
     )
     .unwrap();
     // Turned a quarter: 4 × 6, and no file to pass through.
-    let image = &scenes[0].images[0];
+    let image = &frame.images()[0];
     assert_eq!(
         (image.width, image.height, image.file.is_some()),
         (4, 6, false)

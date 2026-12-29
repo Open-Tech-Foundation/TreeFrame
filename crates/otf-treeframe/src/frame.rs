@@ -1,0 +1,88 @@
+//! [`Frame`]: what [`compose`](crate::compose) returns.
+
+use std::sync::Arc;
+
+use otf_2d_engine_scene::Scene;
+use otf_treeframe_layout::{Face, Page};
+#[cfg(any(feature = "raster", feature = "svg"))]
+use otf_treeframe_nodes::CancelToken;
+use otf_treeframe_nodes::NodePath;
+use otf_treeframe_paint::{Hit, element_at};
+
+/// A tree laid out and painted, with every output.
+#[derive(Debug)]
+pub struct Frame {
+    pub(crate) scene: Scene,
+    pub(crate) fonts: Vec<Face>,
+    pub(crate) images: Vec<DecodedImage>,
+    pub(crate) page: Page,
+    pub(crate) paths: Vec<NodePath>,
+    /// Stops the outputs, as it stopped composing.
+    #[cfg(any(feature = "raster", feature = "svg"))]
+    pub(crate) cancel: CancelToken,
+}
+
+impl Frame {
+    /// The width, in CSS px.
+    pub fn width(&self) -> f32 {
+        self.page.width
+    }
+
+    /// The height, in CSS px.
+    pub fn height(&self) -> f32 {
+        self.page.height
+    }
+
+    /// The scene, in CSS px, [`width`](Self::width) × [`height`](Self::height),
+    /// for any 2D-Engine renderer or writer. Its handles name
+    /// [`fonts`](Self::fonts) and [`images`](Self::images).
+    pub fn scene(&self) -> &Scene {
+        &self.scene
+    }
+
+    /// The faces glyph runs use: the scene's `FontRef::new(i)` is `fonts[i]`.
+    pub fn fonts(&self) -> &[Face] {
+        &self.fonts
+    }
+
+    /// The images drawn: the scene's `ImageRef::new(i)` is `images[i]`.
+    pub fn images(&self) -> &[DecodedImage] {
+        &self.images
+    }
+
+    /// The boxes: each with its element, position and size, from
+    /// [`Page::root`] down.
+    pub fn layout(&self) -> &Page {
+        &self.page
+    }
+
+    /// Each element's path in the tree, by the index boxes and
+    /// [`element_at`](Self::element_at) name it with.
+    pub fn paths(&self) -> &[NodePath] {
+        &self.paths
+    }
+
+    /// The topmost element at (`x`, `y`), in CSS px from the top left, as
+    /// browsers' `document.elementFromPoint`; `None` where there is none, or
+    /// outside the frame. See [`otf_treeframe_paint::element_at`].
+    pub fn element_at(&self, x: f32, y: f32) -> Option<Hit<'_>> {
+        element_at(&self.page.styles, &self.page.root, &self.paths, x, y)
+    }
+}
+
+/// An image, decoded.
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub struct DecodedImage {
+    /// Its width, in pixels.
+    pub width: u32,
+    /// Its height, in pixels.
+    pub height: u32,
+    /// RGBA, 8 bits a channel, each encoded sRGB value multiplied by alpha:
+    /// the form 2D-Engine's `Rgba8Premul` images take in an sRGB scene, as
+    /// TreeFrame's are.
+    pub pixels: Arc<[u8]>,
+    /// The file it came from, when that is a PNG or JPEG that displays as
+    /// stored (no EXIF turn): vector output can embed it unchanged.
+    pub file: Option<Arc<[u8]>>,
+}

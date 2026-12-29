@@ -4,7 +4,11 @@
 #![cfg(feature = "tailwind")]
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
-use otf_treeframe::{Base, ImageFormat, ImageOptions, Resources, Tree, render_image};
+use otf_treeframe::{Base, ImageFormat, Resources, Tree};
+
+mod support;
+
+use support::{ImageOptions, render_image};
 
 const LUCIDE: &str = include_str!("fixtures/lucide.json");
 

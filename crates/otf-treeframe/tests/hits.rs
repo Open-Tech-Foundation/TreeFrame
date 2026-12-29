@@ -15,7 +15,7 @@ mod documents;
 
 use documents::*;
 
-/// What pointers can get wrong, in one page of `style` objects.
+/// What pointers can get wrong, in one frame of `style` objects.
 const POINTERS: &str = r##"{"type": "div", "style": {"position": "relative", "height": 720, "fontSize": 16, "lineHeight": "24px"}, "children": [
   {"type": "div", "style": {"position": "absolute", "left": 10, "top": 10, "width": 100, "height": 60, "zIndex": 2, "backgroundColor": "tomato"}},
   {"type": "div", "style": {"position": "absolute", "left": 60, "top": 30, "width": 100, "height": 60, "zIndex": 1, "backgroundColor": "gold"}, "children": [
