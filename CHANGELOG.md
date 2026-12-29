@@ -43,6 +43,7 @@ All notable changes to this project are documented here. The format follows
   `Frame::node_id`, `access_node` and `access_id` give. `LiveTree` in
   `otf-treeframe-nodes` is the tree by itself.
 - Focus: `Document::set_focus`, passed on by `AccessTree::focus`.
-- `tsr bench:frame`: the time a frame of an interface takes after a small change.
+- `tsr bench:frame`: the time a frame of an interface takes after a small change, with its
+  first numbers in `bench/frame.json`.
 - Image output converts only rows that are not opaque to straight alpha, and hands the
   renderer's pixels to the encoder without copying them.

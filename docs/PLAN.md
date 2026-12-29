@@ -11,7 +11,7 @@ pass. Tick a task in the same change that finishes it.
 | [M0](#m0-foundations) | Repository and checks | — |
 | [M1](#m1-the-move) | The four crates and the front door, moved from Typeset with their history | — |
 | [M2](#m2-accessibility-tree) | The accessibility tree as an output | Done |
-| [M3](#m3-document-and-apply) | `Document` and `apply`, same output as `compose` | — |
+| [M3](#m3-document-and-apply) | `Document` and `apply`, same output as `compose` | Done |
 | [M4](#m4-first-release) | First release, in the org's release round | — |
 | [Later](#later) | Live use: reusing work across updates, layers, damage | — |
 
@@ -90,7 +90,7 @@ tests above pass.
       removed and moved) and `compose`
 - [x] A test of random edits: after each edit, the outputs equal a fresh
       `compose` of the same tree, byte for byte
-- [ ] A frame benchmark: a typical interface screen with one small change, timing
+- [x] A frame benchmark: a typical interface screen with one small change, timing
       update, layout and paint. It reports; it sets no target yet
 
 **Done when:** the random-edit test passes over at least 10,000 edits, and the
