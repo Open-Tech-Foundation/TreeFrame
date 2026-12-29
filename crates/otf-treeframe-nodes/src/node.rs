@@ -143,6 +143,15 @@ impl Node {
         }
     }
 
+    pub(crate) fn props_mut(&mut self) -> Option<&mut Props> {
+        match self {
+            Self::Element(element) => Some(&mut element.props),
+            Self::Image(image) => Some(&mut image.props),
+            Self::Vector(vector) => Some(&mut vector.props),
+            Self::Text(_) => None,
+        }
+    }
+
     /// The node's `id`, if it has one.
     pub fn id(&self) -> Option<&str> {
         self.props().and_then(|props| props.id.as_deref())

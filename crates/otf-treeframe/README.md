@@ -37,6 +37,9 @@ has every output:
 - `to_png()` and `to_image(options)`: PNG, JPEG, WebP or AVIF, or raw RGBA;
 - `to_svg()`: an SVG 1.1 document, text as outlines and images inline.
 
+A `Document` keeps a tree that changes: `apply` takes a list of changes, each node
+keeps its identity, and `compose` gives the frame a new tree would.
+
 What is not supported is an error that names the node, never dropped;
 `validate` lists every problem in a tree at once
 ([what is supported](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/SUPPORTED.md)).

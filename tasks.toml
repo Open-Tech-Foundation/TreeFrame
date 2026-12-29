@@ -116,6 +116,12 @@ run = "cargo build --release -p otf-treeframe --example bench && npm ci --prefix
 [tasks."bench:stages"]
 run = "cargo build --release -p otf-treeframe --example stages && npm ci --prefix bench --no-audit --no-fund && node bench/stages.mjs"
 
+# The time a new frame of an interface takes after a small change: the update,
+# styles, layout and paint. Writes bench/frame.json. About 30 seconds, on a
+# quiet machine.
+[tasks."bench:frame"]
+run = "cargo build --release -p otf-treeframe --example frame && node bench/frame.mjs"
+
 # Fails if the README's speed table is not what bench/results.json gives.
 [tasks."bench:check"]
 run = "node bench/run.mjs --check"

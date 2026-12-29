@@ -366,6 +366,24 @@ impl Aria {
         }
         Ok(())
     }
+
+    /// Takes over what `from` has for one of [`NAMES`](Self::NAMES); whether
+    /// it is one.
+    pub(crate) fn take(&mut self, name: &str, from: Self) -> bool {
+        match name {
+            "aria-label" => self.label = from.label,
+            "aria-description" => self.description = from.description,
+            "aria-hidden" => self.hidden = from.hidden,
+            "aria-disabled" => self.disabled = from.disabled,
+            "aria-checked" => self.checked = from.checked,
+            "aria-expanded" => self.expanded = from.expanded,
+            "aria-selected" => self.selected = from.selected,
+            "aria-pressed" => self.pressed = from.pressed,
+            "aria-current" => self.current = from.current,
+            _ => return false,
+        }
+        true
+    }
 }
 
 fn wrong(name: &str, takes: &str, value: &str) -> Error {

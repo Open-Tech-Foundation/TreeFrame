@@ -40,6 +40,9 @@
 //! # Ok::<(), otf_treeframe_nodes::Error>(())
 //! ```
 //!
+//! A [`LiveTree`] keeps a tree that changes: its nodes have an identity, a
+//! [`NodeId`], that every [`Change`] leaves as it is.
+//!
 //! # JSON
 //!
 //! A node is an object with a `type` and the properties that type takes;
@@ -71,6 +74,7 @@ mod fields;
 pub mod gaps;
 mod json;
 mod limits;
+mod live;
 mod node;
 mod path;
 mod schema;
@@ -81,6 +85,7 @@ pub use cancel::CancelToken;
 pub use error::{Error, ErrorCode};
 pub use fields::Fields;
 pub use limits::{Limit, Limits, MAX_DEPTH_CEILING};
+pub use live::{Change, LiveTree, NodeId};
 pub use node::{
     Dir, Element, HeaderScope, Href, Image, ImageSource, LineCap, LineJoin, Node, Paint, Props,
     Shape, ShapeKind, StyleValue, Tag, Text, Vector, ViewBox, is_language_tag,

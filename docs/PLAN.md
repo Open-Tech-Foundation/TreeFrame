@@ -84,11 +84,11 @@ tests above pass.
 
 ## M3: Document and apply
 
-- [ ] Stable node identity across updates
-- [ ] Focus, set through `Document` and passed on by the accessibility tree
-- [ ] `Document::new`, `apply(changes)` (text, attributes, styles, children added,
+- [x] Stable node identity across updates
+- [x] Focus, set through `Document` and passed on by the accessibility tree
+- [x] `Document::new`, `apply(changes)` (text, attributes, styles, children added,
       removed and moved) and `compose`
-- [ ] A test of random edits: after each edit, the outputs equal a fresh
+- [x] A test of random edits: after each edit, the outputs equal a fresh
       `compose` of the same tree, byte for byte
 - [ ] A frame benchmark: a typical interface screen with one small change, timing
       update, layout and paint. It reports; it sets no target yet

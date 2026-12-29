@@ -54,5 +54,9 @@ required-features = ["raster"]
 name = "stages"
 required-features = ["raster"]
 
+[[example]]
+name = "frame"
+required-features = ["tailwind", "bundled-fonts"]
+
 [lints]
 workspace = true

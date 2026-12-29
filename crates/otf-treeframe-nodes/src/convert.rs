@@ -235,14 +235,7 @@ impl Properties {
     fn finish(self, name: &str) -> Result<(), Error> {
         match self.entries.into_iter().flatten().next() {
             None => Ok(()),
-            Some((key, _)) => {
-                let hint = gaps::hint(gaps::GAPS, GapKind::Attribute, &key);
-                Err(
-                    Error::unsupported(format!("property \"{key}\" on <{name}>"))
-                        .with_subject(key)
-                        .with_hint(hint),
-                )
-            }
+            Some((key, _)) => Err(unsupported(key, name)),
         }
     }
 }
@@ -560,6 +553,98 @@ fn open_shape(value: Value) -> Result<Opened, Error> {
     let paint = paint(&mut fields)?;
     fields.finish(&name)?;
     Ok(Opened::Done(Built::Shape(Shape { kind, paint })))
+}
+
+/// Sets one attribute of a node from its text, read as JSON's is, or takes
+/// it away.
+pub(crate) fn set_attribute(
+    node: &mut Node,
+    name: &str,
+    value: Option<String>,
+) -> Result<(), Error> {
+    if matches!(name, "style" | "children" | "type" | "text") {
+        return Err(Error::invalid(format!(
+            "\"{name}\" is not set as an attribute; there is a change of its own for style, text \
+             and children, and a tag stays what it is"
+        )));
+    }
+    let entry = value.map(|text| Some((name.to_owned(), Value::String(text))));
+    let mut fields = Properties {
+        entries: entry.into_iter().collect(),
+    };
+    let tag = node.name().to_owned();
+    // A node with this attribute alone, which it is taken over from.
+    match node {
+        Node::Text(_) => {
+            return Err(Error::invalid(format!("{tag} has no attributes")));
+        }
+        Node::Element(to) => {
+            let from = element(to.tag, &mut fields)?;
+            match name {
+                "href" if to.tag == Tag::A => to.href = from.href,
+                "colSpan" | "colspan" if to.tag.has_col_span() => to.col_span = from.col_span,
+                "rowSpan" | "rowspan" if to.tag.has_col_span() => to.row_span = from.row_span,
+                "scope" if to.tag == Tag::Th => to.scope = from.scope,
+                _ => take_prop(&mut to.props, name, from.props, &tag)?,
+            }
+        }
+        Node::Image(to) => {
+            let from = props(&mut fields)?;
+            match name {
+                "src" => {
+                    let src = fields.string("src")?;
+                    to.src =
+                        ImageSource::Key(src.ok_or_else(|| Error::invalid("<img> needs \"src\""))?);
+                }
+                "alt" => to.alt = fields.string("alt")?,
+                _ => take_prop(&mut to.props, name, from, &tag)?,
+            }
+        }
+        Node::Vector(to) => {
+            let from = vector(&mut fields)?;
+            match name {
+                "viewBox" => to.view_box = from.view_box,
+                "alt" => to.alt = from.alt,
+                "width" => to.width = from.width,
+                "height" => to.height = from.height,
+                "xmlns" => {}
+                "fill" => to.paint.fill = from.paint.fill,
+                "stroke" => to.paint.stroke = from.paint.stroke,
+                "strokeWidth" | "stroke-width" => to.paint.stroke_width = from.paint.stroke_width,
+                "strokeLinecap" | "stroke-linecap" => {
+                    to.paint.stroke_linecap = from.paint.stroke_linecap;
+                }
+                "strokeLinejoin" | "stroke-linejoin" => {
+                    to.paint.stroke_linejoin = from.paint.stroke_linejoin;
+                }
+                _ => take_prop(&mut to.props, name, from.props, &tag)?,
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Takes over an attribute every element has. Any other has the error it has
+/// in JSON, also when it is to be taken away.
+fn take_prop(to: &mut Props, name: &str, from: Props, tag: &str) -> Result<(), Error> {
+    match name {
+        "className" => to.class_name = from.class_name,
+        "id" => to.id = from.id,
+        "dir" => to.dir = from.dir,
+        "lang" => to.lang = from.lang,
+        "role" => to.role = from.role,
+        _ if to.aria.take(name, from.aria) => {}
+        _ => return Err(unsupported(name.to_owned(), tag)),
+    }
+    Ok(())
+}
+
+/// The error for a property an element does not take.
+fn unsupported(key: String, tag: &str) -> Error {
+    let hint = gaps::hint(gaps::GAPS, GapKind::Attribute, &key);
+    Error::unsupported(format!("property \"{key}\" on <{tag}>"))
+        .with_subject(key)
+        .with_hint(hint)
 }
 
 #[cfg(test)]

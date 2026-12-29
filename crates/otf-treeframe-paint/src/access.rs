@@ -117,11 +117,20 @@ pub struct AccessTree {
     /// The marker of each list item that has one, by its element.
     markers: HashMap<usize, AccessId>,
     undescribed: Vec<usize>,
+    /// The element with the focus.
+    focus: Option<usize>,
 }
 
 impl AccessTree {
     /// What `tree` means. `styles` are its elements', in document order.
     pub fn new(tree: &Tree, styles: &[ComputedStyle]) -> Self {
+        Self::with_focus(tree, styles, None)
+    }
+
+    /// As [`new`](Self::new), with the focus on an element, by its index in
+    /// document order. That one has a node even if it would mean nothing
+    /// without the focus.
+    pub fn with_focus(tree: &Tree, styles: &[ComputedStyle], focus: Option<usize>) -> Self {
         let nodes = arena(tree);
         let lang = tree.lang().map(str::to_owned);
         let mut root = blank(Role::Document, None, 0);
@@ -137,6 +146,7 @@ impl AccessTree {
                 texts: HashMap::new(),
                 markers: HashMap::new(),
                 undescribed: Vec::new(),
+                focus,
             },
         };
         walk.flow(0, &[0], ROOT, false, false);
@@ -186,6 +196,12 @@ impl AccessTree {
     /// as [`TextSpan::text`](otf_treeframe_layout::TextSpan::text) has it.
     pub fn of_text(&self, number: usize) -> Option<AccessId> {
         self.texts.get(&number).copied()
+    }
+
+    /// The node with the focus; `None` also if its element is not shown or
+    /// is hidden from assistive technology.
+    pub fn focus(&self) -> Option<AccessId> {
+        self.of(self.focus?)
     }
 
     /// The marker of a list item, by its element's index.
@@ -555,12 +571,13 @@ impl<'t> Walk<'_, 't> {
                 }
                 let outer = self.enter(item.node);
                 let own_lang = e.props.lang.is_some() && self.lang != outer;
+                let focused = self.out.focus == Some(item.index);
                 let role = self
                     .role(i, e, holder)
                     // A list or table laid out as text is none, as browsers
                     // have it, unless its attribute says so.
                     .filter(|r| e.props.role.is_some() || !is_table_or_list(*r))
-                    .or(own_lang.then_some(Role::Generic));
+                    .or((own_lang || focused).then_some(Role::Generic));
                 match role {
                     Some(role) => {
                         let id = self.element_node(i, item.index, e, role, holder);
@@ -672,11 +689,12 @@ impl<'t> Walk<'_, 't> {
         let Some(props) = item.node.props() else {
             return;
         };
-        let words = label(&props.aria).is_some();
+        // With the focus on it, it is there whatever it says of itself.
+        let shown = label(&props.aria).is_some() || self.out.focus == Some(item.index);
         let role = match props.role {
-            Some(Role::Presentation) if !words => return,
+            Some(Role::Presentation) if !shown => return,
             Some(role) if role != Role::Presentation => role,
-            _ if words || is_described(item.node) => Role::Image,
+            _ if shown || is_described(item.node) => Role::Image,
             _ => {
                 if alt(item.node).flatten().is_none() && matches!(item.node, Node::Vector(_)) {
                     self.out.undescribed.push(item.index);
@@ -760,7 +778,10 @@ impl<'t> Walk<'_, 't> {
         };
         let mut said = e.props.aria.clone();
         said.hidden = None;
-        role.or((said != Aria::default()).then_some(Role::Generic))
+        let focused = self
+            .item(i)
+            .is_some_and(|item| self.out.focus == Some(item.index));
+        role.or((focused || said != Aria::default()).then_some(Role::Generic))
     }
 
     /// Whether an element is in a part of the page with a meaning of its own.

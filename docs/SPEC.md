@@ -282,11 +282,28 @@ laid-out boxes, so they always agree.
 
 - **`compose(tree, resources, options)`:** style, lay out and paint once, and
   return the outputs, as a `Frame`. For documents, images and anything static.
-- **`Document`** (M3): keeps the tree. `apply(changes)` updates it (text, attributes,
-  children), and `compose` returns the outputs again.
+- **`Document`:** keeps the tree. `apply(changes)` updates it, and `compose` returns the
+  outputs again.
 
 Both run the same code. **The outputs after any `apply` are exactly those of a
 fresh `compose` of the same tree.** A test of random edits holds this.
+
+**`Document`:**
+- **Identity:** every node, text included, has a `NodeId`. It stays the same through
+  every change, moves too, and is never given to another node. A `Frame` says which node
+  each box and each part of the accessibility tree is (`node_id`, `access_node`,
+  `access_id`).
+- **Changes:** set a text node's text; set or take away an attribute, from its text as in
+  JSON, or one `style` property; insert a node with all it holds, before a child or last;
+  remove one; move one. A tag cannot change. An `svg`'s shapes are not nodes: insert a new
+  `svg`.
+- **All or none:** `apply` makes a list of changes in order. The tree they leave is
+  checked by the rules and limits a new one is; on an error it is as it was. Classes and
+  `style` values are checked by `compose` and `validate`, as for a new tree.
+- **Focus:** `set_focus` puts it on an element, and `access().focus()` passes it on. It
+  changes no drawing. It moves with its element, and is lost when that is removed. The
+  element is in the accessibility tree even if it would mean nothing otherwise, unless it
+  is not displayed or is `aria-hidden`.
 
 **Rules that keep live use possible** (60 frames a second is later work, not a
 feature of the first release):

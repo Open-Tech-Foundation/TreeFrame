@@ -29,6 +29,11 @@
 //! What is not supported is an `ERR_TREEFRAME_UNSUPPORTED` error that names the
 //! node, never dropped. [`validate`] lists every problem at once.
 //!
+//! # A tree that changes
+//!
+//! [`compose`] lays a tree out once. A [`Document`] keeps one: it takes
+//! [`Change`]s, and its nodes keep their identity from frame to frame.
+//!
 //! # Styling
 //!
 //! Tags start from the base styles the options pick: [`Base::Browser`] (the
@@ -72,6 +77,7 @@
 //! at a point; an `img` is an error without `raster`.
 #![forbid(unsafe_code)]
 
+mod document;
 mod frame;
 #[cfg(feature = "raster")]
 mod images;
@@ -85,6 +91,7 @@ mod validate;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use crate::frame::Ids;
 use otf_treeframe_layout::{LayoutOptions, layout, node_paths};
 use otf_treeframe_paint::{ImageSizes, Registry, paint};
 
@@ -92,11 +99,13 @@ pub use otf_2d_engine_color::Color;
 pub use otf_2d_engine_scene::Scene;
 pub use otf_treeframe_layout::{Face, Fonts, Page, Sides};
 pub use otf_treeframe_nodes::{
-    Aria, CancelToken, Current, Error, ErrorCode, Limit, Limits, Role, Toggle, Tree,
+    Aria, CancelToken, Change, Current, Error, ErrorCode, Limit, Limits, Node, NodeId, Role,
+    StyleValue, Toggle, Tree,
 };
 pub use otf_treeframe_paint::{AccessId, AccessNode, AccessTree, Hit, Places};
 pub use otf_treeframe_style::{Base, ColorScheme, Theme};
 
+pub use crate::document::Document;
 pub use crate::frame::{DecodedImage, Frame};
 #[cfg(feature = "raster")]
 pub use crate::raster::{ImageFormat, ImageOptions};
@@ -242,6 +251,16 @@ pub fn compose(
     resources: &Resources,
     options: &ComposeOptions,
 ) -> Result<Frame, Error> {
+    compose_focused(tree, resources, options, None)
+}
+
+/// [`compose`], with the focus on an element, by its index.
+fn compose_focused(
+    tree: &Tree,
+    resources: &Resources,
+    options: &ComposeOptions,
+    focus: Option<usize>,
+) -> Result<Frame, Error> {
     let ready = validate::before_layout(tree, resources, options, None)?
         .ok_or_else(|| Error::invalid("page: nothing to lay out"))?;
     #[cfg(feature = "raster")]
@@ -270,7 +289,7 @@ pub fn compose(
     };
     #[cfg(not(feature = "raster"))]
     let sizes = ImageSizes::default();
-    let access = AccessTree::new(tree, ready.styles.as_slice());
+    let access = AccessTree::with_focus(tree, ready.styles.as_slice(), focus);
     let mut registry = Registry::new();
     let scene = paint(&page.styles, &page.root, &sizes, &mut registry, &cancel)?;
     #[cfg(feature = "raster")]
@@ -288,6 +307,7 @@ pub fn compose(
         page,
         paths: node_paths(tree),
         access,
+        ids: Ids::default(),
         #[cfg(any(feature = "raster", feature = "svg"))]
         cancel,
     })

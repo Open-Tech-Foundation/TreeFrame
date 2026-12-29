@@ -51,9 +51,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 > [!NOTE]
 > **Not released yet.** The code comes from
 > [Typeset](https://github.com/Open-Tech-Foundation/Typeset), with its history and
-> tests. `Document`, for updates, is
-> [planned](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/PLAN.md) and not built yet.
-> Names can still change before 0.1.0.
+> tests. Names can still change before 0.1.0.
 
 ## Why TreeFrame
 

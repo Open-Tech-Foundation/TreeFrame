@@ -1,13 +1,25 @@
 //! [`Frame`]: what [`compose`](crate::compose) returns.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use otf_2d_engine_scene::Scene;
 use otf_treeframe_layout::{Face, Page};
 #[cfg(any(feature = "raster", feature = "svg"))]
 use otf_treeframe_nodes::CancelToken;
-use otf_treeframe_nodes::NodePath;
-use otf_treeframe_paint::{AccessTree, Hit, Places, element_at};
+use otf_treeframe_nodes::{NodeId, NodePath};
+use otf_treeframe_paint::{AccessId, AccessTree, Hit, Places, element_at};
+
+/// Which of a [`Document`](crate::Document)'s nodes a frame's are.
+#[derive(Debug, Default)]
+pub(crate) struct Ids {
+    /// Each element's, by its index.
+    pub elements: Vec<NodeId>,
+    /// Each accessibility node's; a marker, a run and the root have none.
+    pub access: Vec<Option<NodeId>>,
+    /// The accessibility node of each.
+    pub nodes: HashMap<NodeId, AccessId>,
+}
 
 /// A tree laid out and painted, with every output.
 #[derive(Debug)]
@@ -18,6 +30,7 @@ pub struct Frame {
     pub(crate) page: Page,
     pub(crate) paths: Vec<NodePath>,
     pub(crate) access: AccessTree,
+    pub(crate) ids: Ids,
     /// Stops the outputs, as it stopped composing.
     #[cfg(any(feature = "raster", feature = "svg"))]
     pub(crate) cancel: CancelToken,
@@ -61,6 +74,26 @@ impl Frame {
     /// [`element_at`](Self::element_at) name it with.
     pub fn paths(&self) -> &[NodePath] {
         &self.paths
+    }
+
+    /// The [`Document`](crate::Document)'s node an element is, by the index
+    /// boxes and [`element_at`](Self::element_at) name it with. `None` in a
+    /// frame of [`compose`](crate::compose), whose tree has no identities.
+    pub fn node_id(&self, element: usize) -> Option<NodeId> {
+        self.ids.elements.get(element).copied()
+    }
+
+    /// The [`Document`](crate::Document)'s node a node of
+    /// [`access`](Self::access) is for. The root, a list item's marker and a
+    /// run of text have none of their own.
+    pub fn access_node(&self, id: AccessId) -> Option<NodeId> {
+        self.ids.access.get(id.index()).copied().flatten()
+    }
+
+    /// The node of [`access`](Self::access) for a
+    /// [`Document`](crate::Document)'s node, if it means something.
+    pub fn access_id(&self, node: NodeId) -> Option<AccessId> {
+        self.ids.nodes.get(&node).copied()
     }
 
     /// The topmost element at (`x`, `y`), in CSS px from the top left, as

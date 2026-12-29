@@ -76,6 +76,16 @@ updates comes later.
 *Rejected:* separate static and live engines, which would draw the same tree
 differently over time.
 
+As built in M3 (2026-12-29):
+- **Changes are data,** not calls on nodes, so they can come from another thread or
+  process, and are made all or none.
+- **On an error the changes are taken back** one by one. A copy of the tree to fall back
+  on would cost as much as the tree for each update.
+- **A place is "before this child",** as in the DOM. An index would mean another place
+  after each change in the same list.
+- **Every `apply` checks the whole tree,** and every `compose` does all the work again.
+  `tsr bench:frame` says what that costs; reusing work is for later (D9).
+
 ## D9: Live use at 60 frames a second is designed for, built later
 2026-12-26. The rules in SPEC §7 (stable node identity, cacheable layout, layers,
 damage) hold from the first release. Dirty tracking, caches across updates and
