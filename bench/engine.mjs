@@ -32,23 +32,6 @@ const engines = {
     const { node } = await fromJsx(toElements(tree));
     return () => renderer.render(node, { width: 1200, height: 630, format: "png" });
   },
-  async "takumi-pdf"() {
-    const { render } = await import("takumi-pdf");
-    const element = toElements(tree);
-    return () => render(element, { size: "a4", margin: 0, fonts });
-  },
-  async "react-pdf"() {
-    const { createElement: h } = await import("react");
-    const { Document, Font, Page, Text, View, renderToBuffer } = await import("@react-pdf/renderer");
-    Font.register({ family: "Noto Sans", fonts: weights.map((w) => ({ src: file(w).pathname, fontWeight: w })) });
-    const convert = (node, key) =>
-      "text" in node
-        ? h(Text, { key, style: node.style }, node.text)
-        : h(View, { key, style: node.style }, node.children.map(convert));
-    // Its lengths are points: a page of A4's CSS px keeps the layout the same.
-    const size = [(210 / 25.4) * 96, (297 / 25.4) * 96];
-    return () => renderToBuffer(h(Document, null, h(Page, { size, style: { fontFamily: "Noto Sans" } }, convert(tree, 0))));
-  },
 };
 
 const render = await engines[engine]();

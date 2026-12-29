@@ -3,7 +3,6 @@
 
 const box = (style, ...children) => ({ style, children });
 const text = (style, value) => ({ style, text: value });
-const money = (cents) => `$${(cents / 100).toFixed(2)}`;
 
 function card() {
   return box(
@@ -22,39 +21,13 @@ function card() {
   );
 }
 
-const COLUMNS = [90, 300, 100, 100];
-
-function row(cells, style) {
-  return box(
-    { display: "flex", flexDirection: "row", paddingTop: 6, paddingBottom: 6, borderBottomWidth: 1, borderBottomStyle: "solid", borderBottomColor: "#e2e8f0", ...style },
-    ...cells.map((cell, i) => text({ width: COLUMNS[i], fontSize: 12, textAlign: i > 1 ? "right" : "left" }, cell)),
-  );
-}
-
-function table(title, rows) {
-  return box(
-    { padding: 48, color: "#0f172a" },
-    text({ fontSize: 28, fontWeight: 700, marginBottom: 16 }, title),
-    row(["Date", "Description", "Amount", "Balance"], { fontWeight: 700, backgroundColor: "#f1f5f9" }),
-    ...Array.from({ length: rows }, (_, i) =>
-      row([
-        `2026-${String(1 + (i % 12)).padStart(2, "0")}-${String(1 + (i % 28)).padStart(2, "0")}`,
-        `Card payment, reference ${100000 + i * 37}`,
-        money(500 + ((i * 7919) % 90000)),
-        money(100000 + ((i * 104729) % 900000)),
-      ])),
-  );
-}
-
 export const templates = {
-  card: { name: "Social card, 1200 × 630", format: "png", tree: card() },
-  invoice: { name: "Invoice, 1 page", format: "pdf", tree: table("Invoice 2026-001", 20) },
-  statement: { name: "Statement, 1,200 rows", format: "pdf", tree: table("Statement of account", 1200) },
+  card: { name: "Social card, 1200 × 630", tree: card() },
 };
 
-/// The tree as Typeset's JSON.
-export function toTypeset(node) {
-  const children = "text" in node ? [{ type: "#text", text: node.text }] : node.children.map(toTypeset);
+/// The tree as TreeFrame's JSON.
+export function toTreeFrame(node) {
+  const children = "text" in node ? [{ type: "#text", text: node.text }] : node.children.map(toTreeFrame);
   return { type: "div", style: node.style, children };
 }
 

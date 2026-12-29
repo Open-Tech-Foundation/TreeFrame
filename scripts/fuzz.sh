@@ -5,8 +5,8 @@
 #
 # Each target counts how far its inputs get, and fails if under 20% of them
 # are rendered: a clean run whose inputs stop at the reader says nothing
-# about layout. For `render` as many must have an element at some point of
-# their pages, too. Needs cargo-fuzz and a nightly toolchain.
+# about layout. For `render` as many must have an element found at some
+# point, too. Needs cargo-fuzz and a nightly toolchain.
 #
 #   scripts/fuzz.sh [seconds-per-target]   (default 30)
 #

@@ -5,7 +5,7 @@
 #![no_main]
 
 use libfuzzer_sys::{fuzz_mutator, fuzz_target};
-use otf_treeframe::{PageOptions, Resources, render_scenes};
+use otf_treeframe::{ComposeOptions, Resources, compose};
 use otf_treeframe_fuzz::{Share, Stage, mutate};
 use otf_treeframe_nodes::{Limits, Tree};
 
@@ -50,17 +50,10 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     RESOURCES.with(|r| {
-        let options = PageOptions::new((400.0, 300.0)).max_pages(4);
-        match render_scenes(&tree, r, &options) {
-            Ok(_) => {
-                SHARE.reached(Stage::LaidOut);
-                SHARE.reached(Stage::Rendered);
-            }
-            // Only the layout knows how many pages there are.
-            Err(e) if e.limit() == Some(otf_treeframe::Limit::Pages) => {
-                SHARE.reached(Stage::LaidOut);
-            }
-            Err(_) => {}
+        let options = ComposeOptions::new((400.0, 300.0));
+        if compose(&tree, r, &options).is_ok() {
+            SHARE.reached(Stage::LaidOut);
+            SHARE.reached(Stage::Rendered);
         }
     });
 });

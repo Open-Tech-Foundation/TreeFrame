@@ -49,3 +49,50 @@ jobs:
           tool: cargo-deny
       - uses: ./.github/actions/setup-tsr
       - run: tsr deny
+
+  fuzz:
+    name: fuzz
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
+      - uses: ./.github/actions/setup-tsr
+      - run: tsr fuzz
+
+  svg:
+    name: svg output (SVG 1.1, Chrome)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/setup-tsr
+      # Chrome is on GitHub's Ubuntu images; xmllint and the DTD are not.
+      - run: sudo apt-get update && sudo apt-get install -y libxml2-utils sgml-data
+      - run: tsr svg:check
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: tsr chrome:check
+
+  # The committed Tailwind and Lucide fixtures must be what the pinned
+  # releases give, and the README's table what the benchmark wrote.
+  tailwind:
+    name: tailwind fixture
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: ./.github/actions/setup-tsr
+      - run: tsr tailwind:check
+      - run: tsr reference:tailwind
+      - run: tsr lucide:check
+      - run: tsr bench:check

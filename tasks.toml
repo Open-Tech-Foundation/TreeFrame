@@ -104,8 +104,29 @@ run = "./scripts/svg-check.sh"
 [tasks."chrome:check"]
 run = "./scripts/chrome-check.sh"
 
+# Times TreeFrame against Satori and Takumi on the same template, and writes
+# bench/results.json and the README's table from it. Needs Node. Run it on a
+# quiet machine.
+[tasks.bench]
+run = "cargo build --release -p otf-treeframe --example bench && npm ci --prefix bench --no-audit --no-fund && node bench/run.mjs"
+
+# Fails if the README's speed table is not what bench/results.json gives.
+[tasks."bench:check"]
+run = "node bench/run.mjs --check"
+
+# A short run per target: a regression gate, not a discovery campaign. Needs
+# cargo-fuzz and nightly.
+[tasks.fuzz]
+run = "./scripts/fuzz.sh"
+
+# Builds the Typeset next to this repository on these crates, in a copy, and
+# fails unless its PNG, SVG and PDF goldens are the bytes it writes without
+# them. `OTF_TYPESET` says where Typeset is.
+[tasks."typeset:check"]
+run = "./scripts/typeset-check.sh"
+
 # What a pull request must pass, needing nothing beyond a Rust toolchain.
-# `msrv` and `deny` need extra tools and run as their own CI jobs.
+# `msrv`, `deny` and `fuzz` need extra tools and run as their own CI jobs.
 [tasks.ci]
 deps = ["fmt", "clippy", "clippy:minimal", "readmes", "paint:deps", "test", "test:css", "test:doc", "doc"]
 

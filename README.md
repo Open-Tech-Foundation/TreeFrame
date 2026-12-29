@@ -49,9 +49,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 > [!NOTE]
-> **Being set up.** The code moves here from
-> [Typeset](https://github.com/Open-Tech-Foundation/Typeset), where it already
-> runs, with its history and tests ([M1](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/PLAN.md#m1-the-move)).
+> **Not released yet.** The code comes from
+> [Typeset](https://github.com/Open-Tech-Foundation/Typeset), with its history and
+> tests. The accessibility tree and `Document` are
+> [planned](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/PLAN.md) and not built yet.
 > Names can still change before 0.1.0.
 
 ## Why TreeFrame
@@ -88,8 +89,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | **For interfaces** | Hit-testing, accessibility tree, updatable `Document` | — |
 
 Each Satori entry links to the part of its own documentation it comes from;
-— means that documentation does not cover it. Measured speed comes with the
-benchmarks, which move here from Typeset in M1.
+— means that documentation does not cover it.
+
+### Speed
+
+<!-- bench:start (written by `tsr bench`; do not edit) -->
+| Template | Library | Median time | File |
+| --- | --- | ---: | ---: |
+| Social card, 1200 × 630 | **TreeFrame** | 63.2 ms | 44 kB |
+|  | Takumi 2.23.2 | 2.90 ms | 33 kB |
+|  | Satori 0.67.1 + resvg-js 2.6.2 | 19.8 ms | 36 kB |
+
+Measured 2026-12-29 on Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz, Node v26.15.0.
+<!-- bench:end -->
+
+The same template in every library, from its tree to a PNG file, each in a
+process of its own, with its default settings and fonts loaded once
+beforehand. TreeFrame is called from Rust and its time includes reading the
+tree from JSON; the others are called from Node.
+[bench/](https://github.com/Open-Tech-Foundation/TreeFrame/tree/main/bench) has
+the template and the script; run it yourself with `tsr bench`.
 
 ## What it does
 
@@ -117,7 +136,7 @@ cargo add otf-treeframe
 ```
 
 Requires Rust 1.98.1+, as the other OTF graphics crates (2D-Engine, Fonts,
-Pixels, PDF, Typeset) do. Planned features:
+Pixels, PDF, Typeset) do. All features are on by default:
 
 | Feature | Adds |
 | --- | --- |
@@ -169,7 +188,8 @@ tsr fuzz      # a short run of every fuzz target (nightly + cargo-fuzz)
 ```
 
 Tasks are defined in `tasks.toml` and run with [tsr](https://tsr.opentechf.org).
-The Tailwind, SVG and Chrome checks and the benchmarks arrive with the code in M1.
+`tsr --list` shows the rest: the Tailwind, SVG and Chrome checks, the benchmark and
+the check against Typeset.
 
 ## License
 

@@ -21,7 +21,7 @@ otf-treeframe-nodes = { path = "../crates/otf-treeframe-nodes" }
 otf-treeframe-style = { path = "../crates/otf-treeframe-style" }
 otf-treeframe-layout = { path = "../crates/otf-treeframe-layout" }
 otf-treeframe-paint = { path = "../crates/otf-treeframe-paint" }
-otf-treeframe = { path = "../crates/otf-treeframe", default-features = false, features = ["raster", "svg", "pdf", "tailwind", "bundled-fonts"] }
+otf-treeframe = { path = "../crates/otf-treeframe", default-features = false, features = ["raster", "svg", "tailwind", "bundled-fonts"] }
 
 [[bin]]
 name = "json"

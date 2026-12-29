@@ -18,3 +18,8 @@ All notable changes to this project are documented here. The format follows
   Typeset's `otf-typeset`, less pages and PDF.
 - Errors have `ERR_TREEFRAME_*` codes: `UNSUPPORTED`, `INVALID`, `LIMIT` and `CANCELLED`
   (Typeset's were `ERR_TYPESET_*`).
+- Fuzz targets for the JSON reader and for everything after it, and checks against
+  Tailwind, Lucide, the SVG 1.1 DTD and Chrome, from Typeset.
+- `tsr bench`: times a social card against Satori and Takumi, and writes the README's table.
+- `tsr typeset:check`: runs Typeset's tests on these crates, in a copy, and compares its
+  PNG, SVG and PDF files with those it writes without them.

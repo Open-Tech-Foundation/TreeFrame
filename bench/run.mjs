@@ -1,4 +1,4 @@
-// `tsr bench`: times Typeset and other libraries on the same templates,
+// `tsr bench`: times TreeFrame and other libraries on the same templates,
 // writes bench/results.json, and writes the README's table from it.
 //
 //   node run.mjs            measure, then write both
@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { fileURLToPath } from "node:url";
-import { templates, toTypeset } from "./templates.mjs";
+import { templates, toTreeFrame } from "./templates.mjs";
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 const RESULTS = at("./results.json");
@@ -17,17 +17,13 @@ const OUT = at("../target/bench/");
 const SECONDS = "1";
 const ROUNDS = 3;
 const RUNS = {
-  card: ["typeset", "takumi", "satori"],
-  invoice: ["typeset", "takumi-pdf", "react-pdf"],
-  statement: ["typeset", "takumi-pdf", "react-pdf"],
+  card: ["treeframe", "takumi", "satori"],
 };
 const pins = JSON.parse(readFileSync(at("./package.json"), "utf8")).dependencies;
 const NAMES = {
-  typeset: "Typeset",
+  treeframe: "TreeFrame",
   takumi: `Takumi ${pins["@takumi-rs/core"]}`,
-  "takumi-pdf": `takumi-pdf ${pins["takumi-pdf"]}`,
   satori: `Satori ${pins.satori} + resvg-js ${pins["@resvg/resvg-js"]}`,
-  "react-pdf": `react-pdf ${pins["@react-pdf/renderer"]}`,
 };
 
 /// The share of the machine other programs are using.
@@ -46,7 +42,7 @@ function measure() {
   const runs = [];
   for (const [template, engines] of Object.entries(RUNS)) {
     const json = `${OUT}${template}.json`;
-    writeFileSync(json, JSON.stringify(toTypeset(templates[template].tree)));
+    writeFileSync(json, JSON.stringify(toTreeFrame(templates[template].tree)));
     for (const engine of engines) runs.push({ template, engine, json, times: [] });
   }
   // Rounds, so that a slow moment does not fall on one library alone.
@@ -58,23 +54,20 @@ function measure() {
     }
     for (const run of runs) {
       const { template, engine, json } = run;
-      const { format } = templates[template];
-      run.out = `${OUT}${template}-${engine}.${format}`;
+      run.out = `${OUT}${template}-${engine}.png`;
       const [command, args] =
-        engine === "typeset"
-          ? [at("../target/release/examples/bench"), [json, format, SECONDS, run.out, ...fonts]]
+        engine === "treeframe"
+          ? [at("../target/release/examples/bench"), [json, SECONDS, run.out, ...fonts]]
           : [process.execPath, [at("./engine.mjs"), engine, template, SECONDS, run.out]];
       const { times, bytes } = JSON.parse(execFileSync(command, args, { encoding: "utf8", maxBuffer: 1 << 28 }));
       run.times.push(...times);
       run.bytes = bytes;
     }
   }
-  const rows = runs.map(({ template, engine, times, bytes, out }) => {
-    const { name, format } = templates[template];
+  const rows = runs.map(({ template, engine, times, bytes }) => {
+    const { name } = templates[template];
     times.sort((a, b) => a - b);
-    const info = () => execFileSync("pdfinfo", [out], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-    const pages = format === "pdf" ? Number(/^Pages:\s+(\d+)/m.exec(info())[1]) : 1;
-    const row = { template: name, engine: NAMES[engine], ms: Number(times[times.length >> 1].toPrecision(3)), renders: times.length, bytes, pages };
+    const row = { template: name, engine: NAMES[engine], ms: Number(times[times.length >> 1].toPrecision(3)), renders: times.length, bytes };
     console.log(JSON.stringify(row));
     return row;
   });
@@ -83,17 +76,17 @@ function measure() {
     process.exit(0);
   }
   const version = /^version = "(.*)"/m.exec(readFileSync(at("../Cargo.toml"), "utf8"))[1];
-  const machine = { cpu: cpus()[0].model.trim(), node: process.version, typeset: version, date: new Date().toISOString().slice(0, 10) };
+  const machine = { cpu: cpus()[0].model.trim(), node: process.version, treeframe: version, date: new Date().toISOString().slice(0, 10) };
   writeFileSync(RESULTS, `${JSON.stringify({ machine, rows }, null, 2)}\n`);
 }
 
 function block({ machine, rows }) {
   const ms = (v) => (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.round(v).toLocaleString("en"));
-  const lines = ["| Template | Library | Median time | Pages | File |", "| --- | --- | ---: | ---: | ---: |"];
+  const lines = ["| Template | Library | Median time | File |", "| --- | --- | ---: | ---: |"];
   let last;
   for (const r of rows) {
-    const name = r.engine === "Typeset" ? "**Typeset**" : r.engine;
-    lines.push(`| ${r.template === last ? "" : r.template} | ${name} | ${ms(r.ms)} ms | ${r.pages} | ${Math.round(r.bytes / 1000).toLocaleString("en")} kB |`);
+    const name = r.engine === "TreeFrame" ? "**TreeFrame**" : r.engine;
+    lines.push(`| ${r.template === last ? "" : r.template} | ${name} | ${ms(r.ms)} ms | ${Math.round(r.bytes / 1000).toLocaleString("en")} kB |`);
     last = r.template;
   }
   lines.push("", `Measured ${machine.date} on ${machine.cpu}, Node ${machine.node}.`);
