@@ -1,0 +1,38 @@
+[package]
+name = "otf-treeframe-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Its own workspace: cargo-fuzz builds on nightly with sanitizer flags, which
+# must not leak into the main workspace's build.
+[workspace]
+
+[dependencies]
+# Dev-only fuzzing runtime, never shipped.
+libfuzzer-sys = "0.4.13"
+# The mutator edits inputs as JSON values.
+serde_json = "1.0.157"
+otf-treeframe-nodes = { path = "../crates/otf-treeframe-nodes" }
+# Hit testing, on the pages otf-treeframe would paint.
+otf-treeframe-style = { path = "../crates/otf-treeframe-style" }
+otf-treeframe-layout = { path = "../crates/otf-treeframe-layout" }
+otf-treeframe-paint = { path = "../crates/otf-treeframe-paint" }
+otf-treeframe = { path = "../crates/otf-treeframe", default-features = false, features = ["raster", "svg", "pdf", "tailwind", "bundled-fonts"] }
+
+[[bin]]
+name = "json"
+path = "fuzz_targets/json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "render"
+path = "fuzz_targets/render.rs"
+test = false
+doc = false
+bench = false

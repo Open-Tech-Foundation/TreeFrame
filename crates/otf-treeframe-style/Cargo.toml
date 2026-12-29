@@ -1,0 +1,32 @@
+[package]
+name = "otf-treeframe-style"
+description = "TreeFrame styling: base styles, CSS style objects and computed styles, with Tailwind v4 classes as an optional layer."
+readme = "README.md"
+# Only what a dependent builds against: no tests, goldens, fixtures or fonts
+# (src/fixture.rs is a test module over the excluded Tailwind fixture).
+include = ["/src/**/*.rs", "!/src/fixture.rs", "/Cargo.toml", "/README.md", "/LICENSE", "/NOTICE"]
+keywords = ["layout", "tailwind", "css", "svg"]
+categories = ["text-processing", "rendering"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[features]
+default = ["tailwind"]
+## `className`: Tailwind v4's classes, and its default theme.
+tailwind = []
+
+[dependencies]
+otf-treeframe-nodes.workspace = true
+# Colour parsing, shared with painting.
+otf-2d-engine-draw.workspace = true
+
+[dev-dependencies]
+# Reads the Tailwind fixture in tests only.
+serde_json = "1.0.157"
+
+[lints]
+workspace = true

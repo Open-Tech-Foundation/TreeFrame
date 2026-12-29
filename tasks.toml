@@ -22,6 +22,10 @@ run = "cargo clippy --workspace --all-targets"
 [tasks.test]
 run = "cargo test --workspace --lib --bins --tests --examples"
 
+# Without Tailwind: the tree and its `style` objects stand alone.
+[tasks."test:css"]
+run = "cargo clippy -p otf-treeframe-paint -p otf-treeframe-layout -p otf-treeframe-style --no-default-features --all-targets && cargo test -p otf-treeframe-paint -p otf-treeframe-layout -p otf-treeframe-style --no-default-features --lib --tests"
+
 [tasks."test:doc"]
 run = "cargo test --workspace --doc"
 
@@ -44,10 +48,27 @@ run = "cargo deny check"
 [tasks.readmes]
 run = "./scripts/check-package-readmes.sh"
 
+# Fails if otf-treeframe-paint depends on a PDF or SVG writer, a renderer or an
+# image decoder: it makes scenes, and callers bring their own.
+[tasks."paint:deps"]
+run = "./scripts/check-paint-deps.sh"
+
+# Regenerates the Tailwind fixture and the generated theme and property order
+# from the pinned Tailwind release (scripts/tailwind/package.json). Needs Node;
+# building and testing do not. Run after changing the pin or the generator.
+[tasks.tailwind]
+run = "./scripts/tailwind.sh"
+
+# Fails if the committed fixture and generated code are not what the pinned
+# Tailwind gives.
+[tasks."tailwind:check"]
+deps = ["tailwind"]
+run = "git diff --exit-code -- crates/otf-treeframe-style/tests/fixtures crates/otf-treeframe-style/src/generated.rs"
+
 # What a pull request must pass, needing nothing beyond a Rust toolchain.
 # `msrv` and `deny` need extra tools and run as their own CI jobs.
 [tasks.ci]
-deps = ["fmt", "clippy", "readmes", "test", "test:doc", "doc"]
+deps = ["fmt", "clippy", "readmes", "paint:deps", "test", "test:css", "test:doc", "doc"]
 
 # Run before every `cargo publish`: Cargo cannot see this SHA-256 repository,
 # so it neither refuses a dirty tree nor records the commit.

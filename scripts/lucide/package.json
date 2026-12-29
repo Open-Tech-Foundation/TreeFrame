@@ -1,0 +1,12 @@
+{
+  "name": "otf-treeframe-lucide-fixture",
+  "private": true,
+  "description": "Dev-only: generates the Lucide icon fixture for otf-treeframe's tests.",
+  "type": "module",
+  "scripts": {
+    "generate": "node generate.mjs"
+  },
+  "devDependencies": {
+    "lucide-static": "1.92.0"
+  }
+}
