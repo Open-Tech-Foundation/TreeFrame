@@ -169,11 +169,87 @@ file, works on layout's private parts, and the browser would need its own to pri
 
 ## Proposed
 
-*None.*
+## D14: The accessibility tree's API
+Proposed 2026-12-29, answers [Q3](#q3-the-accessibility-trees-api).
+
+**Two parts: what the tree means, and where it is.** Both in `otf-treeframe-paint`.
+
+```rust
+/// From the tree and its styles, before layout: a caller can check it alone.
+let access = AccessTree::new(&tree, &styles);
+access.root();                       // AccessId: an index, parents before children
+access.node(id) -> &AccessNode;
+access.walk()                        // Enter(id) and Leave(id), in reading order
+access.name(id) -> Cow<str>;         // alt, or the text inside for roles named by it
+access.of(node) -> Option<AccessId>; // by the element index `Fragment` and `Hit` use
+
+/// From one frame, or one piece of a fragmented one: the walk that paints.
+let places = Places::new(&access, &page.styles, &fragment);
+places.bounds(id) -> Option<Rect>;   // CSS px, transforms applied; None: not here
+places.text(id) -> Option<&str>;     // as laid out, fields filled in
+
+struct AccessNode {
+    role: Role,
+    parent: Option<AccessId>, children: Vec<AccessId>,
+    node: usize,                     // the tree's element it is for
+    lang: Option<String>,            // where it differs from its parent's
+    alt: Option<String>,
+    href: Option<Href>,
+    scope: Option<HeaderScope>, row_span: Option<u32>, col_span: Option<u32>,
+}
+```
+
+`Frame` gives both: `access()` and `places()`.
+
+- **Roles** are WAI-ARIA's, as an enum: `Heading(1..=6)`, `Paragraph`, `List`,
+  `ListItem`, `Table`, `Caption`, `RowGroup(Head | Body | Foot)`, `Row`, `Cell`,
+  `ColumnHeader`, `RowHeader`, `Link`, `Image`, `Figure`, `Code`, `Blockquote`,
+  `Article`, `Region`, `Navigation`, `Complementary`, `Main`, `Banner`, `ContentInfo`,
+  `Separator`. Three are not ARIA's: `Text`, one text node; `Marker`, a list item's
+  number or bullet; and `Run`, text beside boxes with no element of its own, which a
+  reader takes as one paragraph.
+- **What is left out:** `display: none`, images that say they are decoration
+  (`alt=""`), and drawings without `alt`, which `undescribed()` lists for a caller's
+  checks. An element with no role (`div`, `span`) has no node; what it holds is its
+  parent's.
+- **Order** is the tree's, never painting's. A box that repeats (`thead` at a break, a
+  `fixed` box) is one node; copies have no bounds.
+- **Tagging content:** `paint_tagged` takes a function from a node to the scene's tag,
+  so PDF's names leave this repository. Typeset's adapter makes PDF's elements from the
+  roles: `H1`, `P` for `Paragraph` and `Run`, `Lbl` and `LBody` for a list item, `Span`
+  between other elements, no row groups in PDF/A-1.
+
+**Roles, labels and states a caller sets.** HTML's elements above have no states, and
+the tree has no way to say "button" or "checked". The browser and app frameworks need
+one, so nodes get an optional `access` property: `role`, `label`, `description`,
+`hidden`, and the states `disabled`, `checked` (yes, no, mixed), `expanded`, `selected`,
+`pressed`, `current` and `focused`. A `role` replaces the element's, adding `Button`,
+`Checkbox`, `Radio`, `TextBox`, `Tab`, `Dialog` and the like. TreeFrame passes states
+on; it never acts on them.
+
+*Why:* Typeset checks a document's structure without laying it out, so meaning cannot
+wait for the walk. Bounds can only come from it, and there is one set for each piece.
+This narrows [D6](#d6-outputs-layout-scene-hit-testing-accessibility-tree)'s "one walk":
+position comes from it, meaning does not. ARIA's names are the ones the browser maps
+from already.
+
+*Rejected:* PDF's types as roles, as now: there is no button in PDF, and `LBody` means
+nothing to a screen reader. One tree with bounds in it: it would need a layout first,
+and a copy for each page. A callback for each node in place of a tree: an operating
+system asks for any node at any time.
+
+*Left for later:* relations by `id` (`labelledby`, `controls`), live announcements, and
+places of single characters for carets and selection, which come with the browser's
+work. Stable identity across updates is M3's.
+
+*Risk:* `Lbl`, `LBody` and `Span` move to Typeset's adapter, so its tagged PDFs could
+change. `tsr typeset:check` compares them byte for byte, with the adapter in
+`scripts/typeset/` as for D13.
 
 ## Open questions
 
 ### Q3: The accessibility tree's API
+Proposed: [D14](#d14-the-accessibility-trees-api).
 Its shape (roles, names, states, relations, bounds, how a caller walks it) is
 proposed in M2, from what Typeset's PDF tagging and the browser's screen reader
 work (its M10) need.
