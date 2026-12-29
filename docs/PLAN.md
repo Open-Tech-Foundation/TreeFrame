@@ -24,14 +24,16 @@ link from Typeset's crates to these after M1.
 ## M0: Foundations
 
 - [x] Licence (Apache-2.0), `README.md`, `AGENTS.md`, `CHANGELOG.md`, `docs/`
-- [ ] Workspace: edition 2024, `rust-version = "1.98.1"`, `unsafe_code = "forbid"`,
+- [x] Workspace: edition 2024, `rust-version = "1.98.1"`, `unsafe_code = "forbid"`,
       `missing_docs = "deny"`, the org's clippy and rustfmt settings, as in Typeset
-- [ ] `tasks.toml` with `fmt`, `clippy`, `test`, `doc`, `deny`, `msrv`, `fuzz` and
-      `ci`; CI runs `tsr ci`
-- [ ] `deny.toml` allowing only the dependencies of D11
+- [x] `tasks.toml` with `fmt`, `clippy`, `test`, `doc`, `deny`, `msrv` and `ci`; CI
+      runs `tsr ci`
+- [ ] The `fuzz` task, which comes with the fuzz targets (M1)
+- [x] `deny.toml` allowing only the dependencies of D11
 - [x] `otf-treeframe-*` in `../scripts/link-local.sh`
 
-**Done when:** `tsr ci` passes on an empty workspace.
+**Done when:** `tsr ci` passes on an empty workspace: one crate with no code, as
+Cargo refuses a workspace with no members.
 
 ## M1: The move
 

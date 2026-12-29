@@ -9,3 +9,4 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - The project's specification, plan and decisions.
+- The workspace, its tasks (`tasks.toml`), CI and the licence and advisory gate.

@@ -1,0 +1,17 @@
+[package]
+name = "otf-treeframe"
+description = "Lay out and paint a tree of HTML-like tags, styled with CSS properties or Tailwind classes, into a 2D scene, an image or SVG. Pure Rust, no unsafe, built for untrusted input."
+readme = "README.md"
+# Only what a dependent builds against: no tests, goldens, fixtures or fonts.
+include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/LICENSE", "/NOTICE"]
+keywords = ["layout", "tailwind", "flexbox", "svg", "image"]
+categories = ["rendering", "graphics"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
