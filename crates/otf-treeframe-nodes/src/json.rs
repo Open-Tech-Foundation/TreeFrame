@@ -451,7 +451,7 @@ mod tests {
     fn syntax_errors_say_where() {
         assert_eq!(
             message("{\n  \"a\": 1,\n  \"b\" 2}"),
-            "ERR_TYPESET_INVALID: JSON: expected ':' at line 3, column 7"
+            "ERR_TREEFRAME_INVALID: JSON: expected ':' at line 3, column 7"
         );
         for (input, expected) in [
             ("", "unexpected end of input"),
@@ -492,7 +492,7 @@ mod tests {
         let error = parse(b"\"a\xff\"", &Limits::default()).unwrap_err();
         assert_eq!(
             error.to_string(),
-            "ERR_TYPESET_INVALID: JSON: not UTF-8 at byte 2"
+            "ERR_TREEFRAME_INVALID: JSON: not UTF-8 at byte 2"
         );
     }
 

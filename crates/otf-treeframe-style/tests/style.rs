@@ -208,7 +208,7 @@ fn style_object_wins_over_classes() {
     assert_eq!(d.border_left_width, Length::ZERO);
     let e = error(r##"{"type":"div","style":{"borderTop":"2px 3px"}}"##);
     assert!(
-        e.starts_with("ERR_TYPESET_INVALID: style property \"borderTop\""),
+        e.starts_with("ERR_TREEFRAME_INVALID: style property \"borderTop\""),
         "{e}"
     );
 }
@@ -257,7 +257,7 @@ fn theme_overrides_reach_classes_and_fonts() {
     .unwrap_err();
     assert_eq!(
         e.to_string(),
-        "ERR_TYPESET_UNSUPPORTED: class \"text-brand\" at div"
+        "ERR_TREEFRAME_UNSUPPORTED: class \"text-brand\" at div"
     );
 }
 
@@ -267,7 +267,7 @@ fn unsupported_input_fails_loudly_with_its_path() {
     let e = error(json);
     assert!(
         e.starts_with(
-            "ERR_TYPESET_UNSUPPORTED: class \"float-left\" at div#invoice > p[2]. Hint: "
+            "ERR_TREEFRAME_UNSUPPORTED: class \"float-left\" at div#invoice > p[2]. Hint: "
         ),
         "{e}"
     );
@@ -284,14 +284,14 @@ fn unsupported_input_fails_loudly_with_its_path() {
     let e = error(r##"{"type":"div","style":{"cursor":"pointer"}}"##);
     assert_eq!(
         e,
-        "ERR_TYPESET_UNSUPPORTED: style property \"cursor\" at div. Hint: It has no effect on a page: remove it."
+        "ERR_TREEFRAME_UNSUPPORTED: style property \"cursor\" at div. Hint: It has no effect on a page: remove it."
     );
     // zIndex is supported, in the style object as in classes.
     let s = styles(r##"{"type":"div","style":{"zIndex":"-2"}}"##);
     assert_eq!(s.get(0).unwrap().z_index, ZIndex::Index(-2));
     let e = error(r##"{"type":"div","style":{"width":"wide"}}"##);
     assert!(
-        e.starts_with("ERR_TYPESET_INVALID: style property \"width\""),
+        e.starts_with("ERR_TREEFRAME_INVALID: style property \"width\""),
         "{e}"
     );
     let mut theme = Theme::new();
@@ -500,7 +500,7 @@ fn lang_is_inherited() {
 fn rtl_variants_and_logical_classes_check_against_their_parse() {
     // Unknown direction variants are still unsupported.
     let e = error(r#"{"type": "div", "className": "rtl-only:p-1"}"#);
-    assert!(e.starts_with("ERR_TYPESET_UNSUPPORTED"), "{e}");
+    assert!(e.starts_with("ERR_TREEFRAME_UNSUPPORTED"), "{e}");
     // Colours starting with s or e are not logical sides.
     let s = dir_styles(
         r#"{"type": "div", "dir": "rtl", "className": "border-2 border-slate-500 border-emerald-500 rounded-sm"}"#,
@@ -566,12 +566,15 @@ fn table_classes_set_layout_and_spacing() {
     // Columns are not supported yet.
     for class in ["table-column", "table-column-group"] {
         let json = format!(r#"{{"type": "div", "className": "{class}"}}"#);
-        assert!(error(&json).contains("ERR_TYPESET_UNSUPPORTED"), "{class}");
+        assert!(
+            error(&json).contains("ERR_TREEFRAME_UNSUPPORTED"),
+            "{class}"
+        );
     }
     // Negative spacing is no class.
     assert!(
         error(r#"{"type": "div", "className": "-border-spacing-2"}"#)
-            .contains("ERR_TYPESET_UNSUPPORTED")
+            .contains("ERR_TREEFRAME_UNSUPPORTED")
     );
 }
 
@@ -591,7 +594,7 @@ fn orphans_and_widows_are_whole_line_counts() {
             r##"{{"type":"div","style":{{"orphans":{bad}}}}}"##
         ));
         assert!(
-            e.starts_with("ERR_TYPESET_INVALID: style property \"orphans\""),
+            e.starts_with("ERR_TREEFRAME_INVALID: style property \"orphans\""),
             "{bad}: {e}"
         );
     }
@@ -621,7 +624,7 @@ fn box_decoration_slices_or_clones() {
     }
     let e = error(r##"{"type":"div","style":{"boxDecorationBreak":"both"}}"##);
     assert!(
-        e.starts_with("ERR_TYPESET_INVALID: style property \"boxDecorationBreak\""),
+        e.starts_with("ERR_TREEFRAME_INVALID: style property \"boxDecorationBreak\""),
         "{e}"
     );
     // Recto and verso come from `style`; Tailwind has no class for them.
@@ -738,9 +741,9 @@ fn table_displays_in_style_objects_and_classes() {
         let e = error(&format!(
             r#"{{"type":"div","style":{{"display":"{value}"}}}}"#
         ));
-        assert!(e.contains("ERR_TYPESET_"), "{value}: {e}");
+        assert!(e.contains("ERR_TREEFRAME_"), "{value}: {e}");
         let e = error(&format!(r#"{{"type":"div","className":"{value}"}}"#));
-        assert!(e.contains("ERR_TYPESET_UNSUPPORTED"), "{value}: {e}");
+        assert!(e.contains("ERR_TREEFRAME_UNSUPPORTED"), "{value}: {e}");
     }
 }
 
@@ -818,7 +821,7 @@ fn radial_gradient_classes() {
         let e = error(&format!(
             r#"{{"type":"div","className":"{class} from-red-500"}}"#
         ));
-        assert!(e.contains("ERR_TYPESET_UNSUPPORTED"), "{class}: {e}");
+        assert!(e.contains("ERR_TREEFRAME_UNSUPPORTED"), "{class}: {e}");
     }
 }
 

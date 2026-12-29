@@ -647,7 +647,7 @@ fn the_page_count_is_limited() {
     assert_eq!(err.limit(), Some(Limit::Pages));
     assert_eq!(
         err.to_string(),
-        "ERR_TYPESET_LIMIT: the document breaks into more than 3 pages (limit max_pages)"
+        "ERR_TREEFRAME_LIMIT: the document breaks into more than 3 pages (limit max_pages)"
     );
     let err = try_paginate(&json, Sides::default(), 0).unwrap_err();
     assert_eq!(err.limit(), Some(Limit::Pages));

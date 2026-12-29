@@ -62,8 +62,8 @@ impl From<&ComposeOptions> for ValidateOptions {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Diagnostic {
-    /// The stable code: `ERR_TYPESET_UNSUPPORTED`, `ERR_TYPESET_INVALID` or
-    /// `ERR_TYPESET_LIMIT`; `ERR_TYPESET_CANCELLED` last, if checking was
+    /// The stable code: `ERR_TREEFRAME_UNSUPPORTED`, `ERR_TREEFRAME_INVALID` or
+    /// `ERR_TREEFRAME_LIMIT`; `ERR_TREEFRAME_CANCELLED` last, if checking was
     /// stopped.
     pub code: &'static str,
     /// The node at fault, as `div#invoice > p[2]`; `None` for problems
@@ -76,7 +76,7 @@ pub struct Diagnostic {
     /// What to do instead, where TreeFrame has an alternative; or that there
     /// is none yet.
     pub hint: Option<String>,
-    /// For `ERR_TYPESET_LIMIT`, the limit's option name, such as
+    /// For `ERR_TREEFRAME_LIMIT`, the limit's option name, such as
     /// `max_depth`.
     pub limit: Option<&'static str>,
 }
@@ -118,7 +118,7 @@ impl Diagnostic {
     /// (`null` where there is nothing):
     ///
     /// ```json
-    /// {"code":"ERR_TYPESET_UNSUPPORTED","path":"div > p[2]","subject":"float-left",
+    /// {"code":"ERR_TREEFRAME_UNSUPPORTED","path":"div > p[2]","subject":"float-left",
     ///  "message":"class \"float-left\"","hint":"Floats are not supported: …","limit":null}
     /// ```
     pub fn to_json(&self) -> String {
@@ -353,7 +353,7 @@ mod tests {
     #[test]
     fn json_escapes_and_nulls() {
         let d = Diagnostic {
-            code: "ERR_TYPESET_INVALID",
+            code: "ERR_TREEFRAME_INVALID",
             path: None,
             subject: Some("a\"b\\c\n\u{1}".into()),
             message: "m".into(),
@@ -362,7 +362,7 @@ mod tests {
         };
         assert_eq!(
             d.to_json(),
-            r#"{"code":"ERR_TYPESET_INVALID","path":null,"subject":"a\"b\\c\n\u0001","message":"m","hint":null,"limit":null}"#
+            r#"{"code":"ERR_TREEFRAME_INVALID","path":null,"subject":"a\"b\\c\n\u0001","message":"m","hint":null,"limit":null}"#
         );
         assert!(known(d.code));
         assert_eq!(Diagnostic::list_to_json(&[]), "[]");

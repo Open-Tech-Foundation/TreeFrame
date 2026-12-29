@@ -89,7 +89,7 @@ impl Fonts {
     ///
     /// # Errors
     ///
-    /// `ERR_TYPESET_INVALID` if the bytes are not a font, or are a web font
+    /// `ERR_TREEFRAME_INVALID` if the bytes are not a font, or are a web font
     /// that is damaged or unpacks to more than 300 MiB.
     pub fn add(&mut self, data: impl Into<Arc<[u8]>>) -> Result<usize, Error> {
         let mut data = data.into();

@@ -52,9 +52,9 @@ impl Frame {
     ///
     /// # Errors
     ///
-    /// `ERR_TYPESET_INVALID` for an ID prefix that is not an XML name;
-    /// `ERR_TYPESET_UNSUPPORTED` for what SVG 1.1 cannot express (a colour
-    /// glyph); `ERR_TYPESET_CANCELLED` once composing's token is cancelled.
+    /// `ERR_TREEFRAME_INVALID` for an ID prefix that is not an XML name;
+    /// `ERR_TREEFRAME_UNSUPPORTED` for what SVG 1.1 cannot express (a colour
+    /// glyph); `ERR_TREEFRAME_CANCELLED` once composing's token is cancelled.
     pub fn to_svg_with(&self, options: &SvgOptions) -> Result<String, Error> {
         self.cancel.check()?;
         let fonts: Vec<_> = self.fonts.iter().map(|face| face.font.clone()).collect();

@@ -9,7 +9,7 @@ use crate::{Error, ErrorCode};
 /// give one to the render's options, and call [`cancel`](Self::cancel).
 ///
 /// The render checks between nodes and pages and returns
-/// `ERR_TYPESET_CANCELLED`. A cancelled token stays cancelled, so each
+/// `ERR_TREEFRAME_CANCELLED`. A cancelled token stays cancelled, so each
 /// render that is to be stopped alone needs its own.
 ///
 /// ```

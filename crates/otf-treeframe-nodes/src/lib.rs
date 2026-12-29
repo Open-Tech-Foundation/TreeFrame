@@ -34,7 +34,7 @@
 //!     .unwrap_err();
 //! assert!(error
 //!     .to_string()
-//!     .starts_with(r#"ERR_TYPESET_UNSUPPORTED: tag "form" at div > form[1]. Hint: "#));
+//!     .starts_with(r#"ERR_TREEFRAME_UNSUPPORTED: tag "form" at div > form[1]. Hint: "#));
 //! assert_eq!(error.subject(), Some("form"));
 //! assert!(error.hint().is_some_and(|h| h.contains("not interactive")));
 //! # Ok::<(), otf_treeframe_nodes::Error>(())

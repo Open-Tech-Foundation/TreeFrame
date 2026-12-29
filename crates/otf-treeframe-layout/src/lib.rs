@@ -15,7 +15,7 @@
 //! breaks to a left or right page), `thead` and `tfoot` repeated, `fixed`
 //! boxes on every sheet, and `<PageNumber/>` and `<PageCount/>` filled in.
 //!
-//! What is not supported is an `ERR_TYPESET_UNSUPPORTED` error, never
+//! What is not supported is an `ERR_TREEFRAME_UNSUPPORTED` error, never
 //! dropped.
 //!
 //! Layout recurses once per level of nesting: about 2.5 to 4.5 KB of stack
@@ -167,8 +167,8 @@ impl PageNumbers {
 ///
 /// # Errors
 ///
-/// `ERR_TYPESET_UNSUPPORTED` for layout TreeFrame does not do yet,
-/// `ERR_TYPESET_INVALID` for a page area that is not finite and positive,
+/// `ERR_TREEFRAME_UNSUPPORTED` for layout TreeFrame does not do yet,
+/// `ERR_TREEFRAME_INVALID` for a page area that is not finite and positive,
 /// margins that are not finite and non-negative, an image the sizer
 /// refuses, or text with no fonts; each with the node's path where there
 /// is one.

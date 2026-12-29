@@ -134,8 +134,8 @@ impl Styles {
 ///
 /// # Errors
 ///
-/// `ERR_TYPESET_UNSUPPORTED` for a class, variant or `style` property TreeFrame
-/// does not have, and `ERR_TYPESET_INVALID` for a value it cannot read, each
+/// `ERR_TREEFRAME_UNSUPPORTED` for a class, variant or `style` property TreeFrame
+/// does not have, and `ERR_TREEFRAME_INVALID` for a value it cannot read, each
 /// with the node's path.
 pub fn compute(tree: &Tree, theme: &Theme, base: Base, media: Media) -> Result<Styles, Error> {
     compute_cancellable(tree, theme, base, media, &CancelToken::new())

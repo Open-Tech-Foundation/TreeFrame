@@ -26,7 +26,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
-//! What is not supported is an `ERR_TYPESET_UNSUPPORTED` error that names the
+//! What is not supported is an `ERR_TREEFRAME_UNSUPPORTED` error that names the
 //! node, never dropped. [`validate`] lists every problem at once.
 //!
 //! # Styling
@@ -135,7 +135,7 @@ impl Resources {
     ///
     /// # Errors
     ///
-    /// `ERR_TYPESET_INVALID` if it is not a font.
+    /// `ERR_TREEFRAME_INVALID` if it is not a font.
     pub fn add_font(&mut self, data: impl Into<Arc<[u8]>>) -> Result<usize, Error> {
         self.fonts.add(data)
     }
@@ -214,7 +214,7 @@ impl ComposeOptions {
     }
 
     /// Lets `cancel` stop the work from another thread: it checks between
-    /// nodes and images, and returns `ERR_TYPESET_CANCELLED`. The frame's
+    /// nodes and images, and returns `ERR_TREEFRAME_CANCELLED`. The frame's
     /// outputs check it too.
     #[must_use]
     pub fn cancel(mut self, cancel: CancelToken) -> Self {
@@ -229,10 +229,10 @@ impl ComposeOptions {
 ///
 /// # Errors
 ///
-/// `ERR_TYPESET_UNSUPPORTED` for tags, classes, properties and layout
-/// TreeFrame does not do; `ERR_TYPESET_INVALID` for bad values, a size that
+/// `ERR_TREEFRAME_UNSUPPORTED` for tags, classes, properties and layout
+/// TreeFrame does not do; `ERR_TREEFRAME_INVALID` for bad values, a size that
 /// is not finite and above zero, images that do not decode and text with no
-/// fonts; `ERR_TYPESET_LIMIT` past [`ComposeOptions::max_image_pixels`]. An
+/// fonts; `ERR_TREEFRAME_LIMIT` past [`ComposeOptions::max_image_pixels`]. An
 /// error about a node has its path. [`validate`] finds them all at once.
 pub fn compose(
     tree: &Tree,

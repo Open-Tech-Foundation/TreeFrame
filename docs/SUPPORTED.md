@@ -2,7 +2,7 @@
 
 <!-- Generated from the engine's own tables by `tsr reference`. Do not edit: a test fails when this file is out of date. -->
 
-The reference for writing TreeFrame templates, by hand or as an AI agent. Anything not listed here is refused with `ERR_TYPESET_UNSUPPORTED`, never dropped, and the error names the node and, where there is one, a supported alternative. `validate` (Rust) lists every problem in a tree at once, as JSON-ready diagnostics.
+The reference for writing TreeFrame templates, by hand or as an AI agent. Anything not listed here is refused with `ERR_TREEFRAME_UNSUPPORTED`, never dropped, and the error names the node and, where there is one, a supported alternative. `validate` (Rust) lists every problem in a tree at once, as JSON-ready diagnostics.
 
 The same data is in [`supported.json`](supported.json), and the input tree's shape in [`tree.schema.json`](tree.schema.json) (JSON Schema 2020-12).
 
@@ -196,7 +196,7 @@ The `color_scheme` option is `Light` (default) or `Dark`, as CSS's `prefers-colo
 
 ## Limits
 
-Going over one is `ERR_TYPESET_LIMIT`, naming it. Each can be set.
+Going over one is `ERR_TREEFRAME_LIMIT`, naming it. Each can be set.
 
 | Limit | Default | Set on | Bounds |
 |---|---|---|---|
@@ -212,8 +212,8 @@ Going over one is `ERR_TYPESET_LIMIT`, naming it. Each can be set.
 
 `validate` reports every other problem. These need the painted scene:
 
-- more layers inside each other than 2D-Engine takes (256): opacity, blending, masks and filters each make one (`ERR_TYPESET_INVALID`);
-- in SVG, a colour glyph (`ERR_TYPESET_UNSUPPORTED`), and an ID prefix that is not an XML name (`ERR_TYPESET_INVALID`).
+- more layers inside each other than 2D-Engine takes (256): opacity, blending, masks and filters each make one (`ERR_TREEFRAME_INVALID`);
+- in SVG, a colour glyph (`ERR_TREEFRAME_UNSUPPORTED`), and an ID prefix that is not an XML name (`ERR_TREEFRAME_INVALID`).
 
 ## Tailwind classes
 

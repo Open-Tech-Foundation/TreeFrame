@@ -72,7 +72,7 @@ pub struct Pages {
 ///
 /// # Errors
 ///
-/// As [`layout`](crate::layout), and `ERR_TYPESET_LIMIT` (`max_pages`) for
+/// As [`layout`](crate::layout), and `ERR_TREEFRAME_LIMIT` (`max_pages`) for
 /// a document that breaks into more than `max_pages` pages.
 pub fn layout_pages(
     tree: &Tree,

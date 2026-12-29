@@ -25,13 +25,13 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    /// The code as it appears in messages, such as `ERR_TYPESET_UNSUPPORTED`.
+    /// The code as it appears in messages, such as `ERR_TREEFRAME_UNSUPPORTED`.
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::Unsupported => "ERR_TYPESET_UNSUPPORTED",
-            Self::Invalid => "ERR_TYPESET_INVALID",
-            Self::Limit => "ERR_TYPESET_LIMIT",
-            Self::Cancelled => "ERR_TYPESET_CANCELLED",
+            Self::Unsupported => "ERR_TREEFRAME_UNSUPPORTED",
+            Self::Invalid => "ERR_TREEFRAME_INVALID",
+            Self::Limit => "ERR_TREEFRAME_LIMIT",
+            Self::Cancelled => "ERR_TREEFRAME_CANCELLED",
         }
     }
 }
@@ -48,8 +48,8 @@ impl fmt::Display for ErrorCode {
 /// node at fault, and where there is one a hint: a supported alternative.
 ///
 /// ```text
-/// ERR_TYPESET_UNSUPPORTED: tag "form" at div > form[1]
-/// ERR_TYPESET_UNSUPPORTED: class "float-left" at div > p[2]. Hint: lay it out with `flex` …
+/// ERR_TREEFRAME_UNSUPPORTED: tag "form" at div > form[1]
+/// ERR_TREEFRAME_UNSUPPORTED: class "float-left" at div > p[2]. Hint: lay it out with `flex` …
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Error {
@@ -182,7 +182,7 @@ mod tests {
         let error = Error::unsupported("tag \"form\"").at(&path);
         assert_eq!(
             error.to_string(),
-            "ERR_TYPESET_UNSUPPORTED: tag \"form\" at div > form[1]"
+            "ERR_TREEFRAME_UNSUPPORTED: tag \"form\" at div > form[1]"
         );
         assert_eq!(error.code(), ErrorCode::Unsupported);
         assert_eq!(error.message(), "tag \"form\"");
@@ -202,7 +202,7 @@ mod tests {
         assert_eq!(error.hint(), Some("use `flex`"));
         assert_eq!(
             error.to_string(),
-            "ERR_TYPESET_UNSUPPORTED: class \"float-left\" at div. Hint: use `flex`"
+            "ERR_TREEFRAME_UNSUPPORTED: class \"float-left\" at div. Hint: use `flex`"
         );
         // No hint keeps the one there was.
         assert_eq!(error.with_hint(None::<String>).hint(), Some("use `flex`"));
@@ -212,9 +212,9 @@ mod tests {
     #[test]
     fn omits_a_missing_or_empty_path() {
         let error = Error::invalid("bad");
-        assert_eq!(error.to_string(), "ERR_TYPESET_INVALID: bad");
+        assert_eq!(error.to_string(), "ERR_TREEFRAME_INVALID: bad");
         let error = error.at(&NodePath::new());
-        assert_eq!(error.to_string(), "ERR_TYPESET_INVALID: bad");
+        assert_eq!(error.to_string(), "ERR_TREEFRAME_INVALID: bad");
     }
 
     #[test]
@@ -224,7 +224,7 @@ mod tests {
         assert_eq!(error.limit(), Some(Limit::Nodes));
         assert_eq!(
             error.to_string(),
-            "ERR_TYPESET_LIMIT: more than 10 nodes (limit max_nodes)"
+            "ERR_TREEFRAME_LIMIT: more than 10 nodes (limit max_nodes)"
         );
     }
 }

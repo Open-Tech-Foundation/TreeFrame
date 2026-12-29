@@ -169,10 +169,10 @@ impl Frame {
     ///
     /// # Errors
     ///
-    /// `ERR_TYPESET_INVALID` for a scale that is not finite and positive, a
+    /// `ERR_TREEFRAME_INVALID` for a scale that is not finite and positive, a
     /// quality outside 1 to 100 or a PNG compression level above 9;
-    /// `ERR_TYPESET_LIMIT` past [`ImageOptions::max_output_pixels`];
-    /// `ERR_TYPESET_CANCELLED` once composing's token is cancelled.
+    /// `ERR_TREEFRAME_LIMIT` past [`ImageOptions::max_output_pixels`];
+    /// `ERR_TREEFRAME_CANCELLED` once composing's token is cancelled.
     pub fn to_image(&self, options: &ImageOptions) -> Result<Vec<u8>, Error> {
         self.cancel.check()?;
         if let Some(e) = options

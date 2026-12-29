@@ -211,27 +211,27 @@ fn errors_name_the_node_by_path() {
                 { "type": "p" }, { "type": "span" },
                 { "type": "p", "children": [{ "type": "#text", "text": "a" }, { "type": "float" }] } ] }"##
         ),
-        r##"ERR_TYPESET_UNSUPPORTED: tag "float" at div > p[2] > float[1]"##
+        r##"ERR_TREEFRAME_UNSUPPORTED: tag "float" at div > p[2] > float[1]"##
     );
     // A node with an id is named by it.
     assert_eq!(
         error(
             r##"{ "type": "div", "id": "invoice", "children": [{ "type": "p", "class": "x" }] }"##
         ),
-        r##"ERR_TYPESET_UNSUPPORTED: property "class" on <p> at div#invoice > p[1]. Hint: Use `className`."##
+        r##"ERR_TREEFRAME_UNSUPPORTED: property "class" on <p> at div#invoice > p[1]. Hint: Use `className`."##
     );
     // Shapes have paths too.
     assert_eq!(
         error(
             r##"{ "type": "svg", "children": [{ "type": "g", "children": [{ "type": "text" }] }] }"##
         ),
-        r##"ERR_TYPESET_UNSUPPORTED: SVG element "text" at svg > g[1] > text[1]"##
+        r##"ERR_TREEFRAME_UNSUPPORTED: SVG element "text" at svg > g[1] > text[1]"##
     );
     assert_eq!(
         error(
             r##"{ "type": "svg", "children": [{ "type": "g", "children": [{ "type": "ellipse" }] }] }"##
         ),
-        r##"ERR_TYPESET_INVALID: <ellipse> needs "rx" at svg > g[1] > ellipse[1]"##
+        r##"ERR_TREEFRAME_INVALID: <ellipse> needs "rx" at svg > g[1] > ellipse[1]"##
     );
 }
 
@@ -239,7 +239,7 @@ fn errors_name_the_node_by_path() {
 fn the_first_error_in_document_order_wins() {
     assert_eq!(
         error(r##"{ "type": "div", "children": [{ "type": "dialog" }, { "type": "menu" }] }"##),
-        r##"ERR_TYPESET_UNSUPPORTED: tag "dialog" at div > dialog[1]. Hint: Send only the content to draw: a tree of `div`, `p`, `span` and the other supported tags. Styles go in `className` or `style`."##
+        r##"ERR_TREEFRAME_UNSUPPORTED: tag "dialog" at div > dialog[1]. Hint: Send only the content to draw: a tree of `div`, `p`, `span` and the other supported tags. Styles go in `className` or `style`."##
     );
 }
 
@@ -464,11 +464,11 @@ fn ids_are_unique_and_links_land() {
         error(
             r##"{ "type": "div", "children": [{ "type": "p", "id": "a" }, { "type": "span", "id": "a" }] }"##
         ),
-        r##"ERR_TYPESET_INVALID: id "a" is used twice at div > span#a"##
+        r##"ERR_TREEFRAME_INVALID: id "a" is used twice at div > span#a"##
     );
     assert_eq!(
         error(r##"{ "type": "div", "children": [{ "type": "a", "href": "#nowhere" }] }"##),
-        r##"ERR_TYPESET_INVALID: link to "#nowhere" matches no id at div > a[1]"##
+        r##"ERR_TREEFRAME_INVALID: link to "#nowhere" matches no id at div > a[1]"##
     );
     // A link may come before its target.
     assert!(read(r##"{ "type": "div", "children": [{ "type": "a", "href": "#end" }, { "type": "p", "id": "end" }] }"##).is_ok());
@@ -652,7 +652,7 @@ fn limit_input_bytes() {
     assert_eq!(
         error.to_string(),
         format!(
-            "ERR_TYPESET_LIMIT: input is over {} bytes (limit max_input_bytes)",
+            "ERR_TREEFRAME_LIMIT: input is over {} bytes (limit max_input_bytes)",
             json.len() - 1
         )
     );
@@ -679,7 +679,7 @@ fn limit_nodes() {
         Tree::from_json_with_limits(json.as_bytes(), &Limits::new().max_nodes(9)).unwrap_err();
     assert_eq!(
         error.to_string(),
-        "ERR_TYPESET_LIMIT: more than 9 nodes (limit max_nodes) at div > p[9]"
+        "ERR_TREEFRAME_LIMIT: more than 9 nodes (limit max_nodes) at div > p[9]"
     );
     // Shapes and text count.
     let icon = Vector::new()
@@ -699,7 +699,7 @@ fn limit_depth() {
     assert_eq!(error.limit(), Some(Limit::Depth));
     assert_eq!(
         error.to_string(),
-        "ERR_TYPESET_LIMIT: nested deeper than 5 levels (limit max_depth) at div > div[1] > div[1] > div[1] > div[1] > div[1]"
+        "ERR_TREEFRAME_LIMIT: nested deeper than 5 levels (limit max_depth) at div > div[1] > div[1] > div[1] > div[1] > div[1]"
     );
     // Far too deep: refused while reading, before any node exists.
     let error = Tree::from_json_with_limits(deep_json(50).as_bytes(), &limits).unwrap_err();
@@ -742,7 +742,7 @@ fn limit_text_bytes() {
         Tree::from_json_with_limits(json.as_bytes(), &Limits::new().max_text_bytes(5)).unwrap_err();
     assert_eq!(
         error.to_string(),
-        "ERR_TYPESET_LIMIT: more than 5 bytes of text (limit max_text_bytes) at p > #text[2]"
+        "ERR_TREEFRAME_LIMIT: more than 5 bytes of text (limit max_text_bytes) at p > #text[2]"
     );
 }
 
@@ -787,10 +787,10 @@ fn dir_and_lang_read_from_json_and_match_the_builders() {
 #[test]
 fn bad_dir_and_lang_are_invalid() {
     let e = error(r#"{"type": "div", "dir": "RTL"}"#);
-    assert!(e.starts_with("ERR_TYPESET_INVALID"), "{e}");
+    assert!(e.starts_with("ERR_TREEFRAME_INVALID"), "{e}");
     assert!(e.contains(r#"dir "RTL""#), "{e}");
     let e = error(r#"{"type": "div", "dir": 1}"#);
-    assert!(e.starts_with("ERR_TYPESET_INVALID"), "{e}");
+    assert!(e.starts_with("ERR_TREEFRAME_INVALID"), "{e}");
     for lang in [
         "",
         "e",
@@ -805,7 +805,7 @@ fn bad_dir_and_lang_are_invalid() {
         let e = error(&format!(
             r#"{{"type": "div", "children": [{{"type": "p", "lang": "{lang}"}}]}}"#
         ));
-        assert!(e.starts_with("ERR_TYPESET_INVALID"), "{lang:?}: {e}");
+        assert!(e.starts_with("ERR_TREEFRAME_INVALID"), "{lang:?}: {e}");
         assert!(e.contains("BCP 47"), "{e}");
         assert!(e.ends_with("at div > p[1]"), "{e}");
     }
@@ -838,11 +838,11 @@ fn table_parts_not_yet_supported_are_errors() {
     for (json, message) in [
         (
             r#"{"type": "table", "children": [{"type": "colgroup", "children": [{"type": "col"}]}]}"#,
-            "ERR_TYPESET_UNSUPPORTED: tag \"colgroup\" at table > colgroup[1]",
+            "ERR_TREEFRAME_UNSUPPORTED: tag \"colgroup\" at table > colgroup[1]",
         ),
         (
             r#"{"type": "table", "children": [{"type": "col"}]}"#,
-            "ERR_TYPESET_UNSUPPORTED: tag \"col\" at table > col[1]",
+            "ERR_TREEFRAME_UNSUPPORTED: tag \"col\" at table > col[1]",
         ),
     ] {
         let e = Tree::from_json(json.as_bytes()).unwrap_err();

@@ -2684,7 +2684,7 @@ mod tests {
         assert!(e.hint().is_some_and(|h| h.contains("`flex`")), "{e}");
         assert!(
             e.to_string()
-                .starts_with("ERR_TYPESET_UNSUPPORTED: class \"float-left\". Hint: ")
+                .starts_with("ERR_TREEFRAME_UNSUPPORTED: class \"float-left\". Hint: ")
         );
         let e = parse("hover:p-2", &theme).unwrap_err();
         assert!(e.message().starts_with("variant \"hover:\""), "{e}");

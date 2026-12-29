@@ -978,7 +978,7 @@ impl ListStyleType {
 }
 
 /// `list-style-position`: only `outside`, beside the box; `inside` is
-/// `ERR_TYPESET_UNSUPPORTED`.
+/// `ERR_TREEFRAME_UNSUPPORTED`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ListStylePosition {

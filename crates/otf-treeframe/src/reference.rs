@@ -207,7 +207,7 @@ impl Supported {
              <!-- Generated from the engine's own tables by `tsr reference`. Do not edit: \
              a test fails when this file is out of date. -->\n\n\
              The reference for writing TreeFrame templates, by hand or as an AI agent. \
-             Anything not listed here is refused with `ERR_TYPESET_UNSUPPORTED`, never \
+             Anything not listed here is refused with `ERR_TREEFRAME_UNSUPPORTED`, never \
              dropped, and the error names the node and, where there is one, a supported \
              alternative. `validate` (Rust) lists every problem in a tree at once, as \
              JSON-ready diagnostics.\n\n\
@@ -319,7 +319,7 @@ impl Supported {
         let _ = writeln!(
             o,
             "\n## Limits\n\n\
-             Going over one is `ERR_TYPESET_LIMIT`, naming it. Each can be set.\n\n\
+             Going over one is `ERR_TREEFRAME_LIMIT`, naming it. Each can be set.\n\n\
              | Limit | Default | Set on | Bounds |\n|---|---|---|---|"
         );
         for l in &self.limits {
@@ -337,9 +337,9 @@ impl Supported {
             "\n## Checked only when rendering\n\n\
              `validate` reports every other problem. These need the painted scene:\n\n\
              - more layers inside each other than 2D-Engine takes (256): opacity, blending, \
-             masks and filters each make one (`ERR_TYPESET_INVALID`);\n\
-             - in SVG, a colour glyph (`ERR_TYPESET_UNSUPPORTED`), and an ID prefix that is \
-             not an XML name (`ERR_TYPESET_INVALID`)."
+             masks and filters each make one (`ERR_TREEFRAME_INVALID`);\n\
+             - in SVG, a colour glyph (`ERR_TREEFRAME_UNSUPPORTED`), and an ID prefix that is \
+             not an XML name (`ERR_TREEFRAME_INVALID`)."
         );
         if let Some(tailwind) = self.tailwind {
             let _ = writeln!(

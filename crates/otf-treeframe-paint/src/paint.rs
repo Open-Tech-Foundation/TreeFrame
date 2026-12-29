@@ -158,8 +158,8 @@ pub struct ImageSizes {
 ///
 /// # Errors
 ///
-/// `ERR_TYPESET_INVALID` for SVG path data or colours that do not parse and
-/// a mask whose image is not in `images`; `ERR_TYPESET_CANCELLED` once
+/// `ERR_TREEFRAME_INVALID` for SVG path data or colours that do not parse and
+/// a mask whose image is not in `images`; `ERR_TREEFRAME_CANCELLED` once
 /// `cancel` is cancelled, which is checked between boxes.
 pub fn paint(
     styles: &[ComputedStyle],

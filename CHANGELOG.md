@@ -16,3 +16,5 @@ All notable changes to this project are documented here. The format follows
   boxes, the scene, the element at a point, and the frame as PNG, JPEG, WebP, AVIF,
   raw pixels or SVG. `validate` and `validate_json` list every problem at once. From
   Typeset's `otf-typeset`, less pages and PDF.
+- Errors have `ERR_TREEFRAME_*` codes: `UNSUPPORTED`, `INVALID`, `LIMIT` and `CANCELLED`
+  (Typeset's were `ERR_TYPESET_*`).
