@@ -10,8 +10,8 @@
 mod documents;
 
 use otf_treeframe::{
-    Aria, Change, ComposeOptions, Document, Frame, ImageFormat, ImageOptions, Node, NodeId,
-    Resources, Role, Tree, compose,
+    Aria, CancelToken, Change, ComposeOptions, Document, Frame, ImageFormat, ImageOptions, Node,
+    NodeId, Resources, Role, Tree, compose,
 };
 use otf_treeframe_nodes::{Element, Props, Tag};
 
@@ -433,6 +433,77 @@ fn random_edits_give_what_a_new_tree_gives() {
     println!("{composed} of {EDITS} edits left a tree that composes");
     // The rest have the same error. Too many of them would show little.
     assert!(composed * 5 > EDITS * 4, "{composed} of {EDITS}");
+}
+
+/// What a document keeps from its last frame never shows: with other fonts,
+/// sizes, limits and text, a frame is what a new document gives.
+#[test]
+fn a_frame_after_any_change_is_that_of_a_new_document() {
+    let json = r##"{"type": "div", "style": {"padding": 4}, "children": [
+        {"type": "p", "style": {"fontFamily": "Cantarell"}, "children": [
+            {"type": "#text", "text": "one two "},
+            {"type": "span", "dir": "rtl", "style": {"fontWeight": 700, "paddingLeft": 3}, "children": [
+                {"type": "#text", "text": "three four"}]},
+            {"type": "#text", "text": " five"}]},
+        {"type": "p", "children": [{"type": "#text", "text": "one two"}]},
+        {"type": "p", "children": [{"type": "#text", "text": "one two"}]}]}"##;
+    let mut document = Document::new(tree(json));
+    let paragraph = document.children(document.root())[1];
+    let word = document.children(paragraph)[0];
+    let plain = Resources::new();
+    let mut added = Resources::new();
+    added
+        .add_font(include_bytes!("fonts/Cantarell-VF.otf").as_slice())
+        .unwrap();
+    let options = |width| ComposeOptions::new((width, 80.0));
+    let same = |document: &Document, resources: &Resources, options: &ComposeOptions| {
+        let fresh = compose(document.tree(), resources, options).unwrap();
+        // Once as it was left, once with everything kept.
+        for _ in 0..2 {
+            assert_same(&document.compose(resources, options).unwrap(), &fresh);
+        }
+    };
+    same(&document, &plain, &options(100.0));
+    same(&document, &plain, &options(60.0));
+    same(&document, &added, &options(60.0));
+    same(&document, &plain, &options(60.0));
+    for changes in [
+        vec![Change::text(word, "six seven")],
+        vec![
+            Change::style(paragraph, "letterSpacing", 2.0),
+            Change::style(paragraph, "textAlignLast", "right"),
+        ],
+        vec![Change::attribute(paragraph, "lang", "tr")],
+    ] {
+        document.apply(changes).unwrap();
+        same(&document, &added, &options(100.0));
+    }
+    // What was laid out under a wide limit is still past a narrow one.
+    let mut narrow = options(100.0);
+    narrow.max_text_work = 3;
+    let error = document.compose(&added, &narrow).unwrap_err();
+    let fresh = compose(document.tree(), &added, &narrow).unwrap_err();
+    assert_eq!(error.to_string(), fresh.to_string());
+    // A frame that was stopped leaves nothing wrong behind.
+    let stop = CancelToken::new();
+    stop.cancel();
+    document
+        .compose(&added, &options(100.0).cancel(stop))
+        .unwrap_err();
+    same(&document, &added, &options(100.0));
+    // Clones, and frames from several threads at once.
+    let copy = document.clone();
+    std::thread::scope(|s| {
+        for width in [100.0, 60.0, 80.0] {
+            let (document, copy, added) = (&document, &copy, &added);
+            s.spawn(move || {
+                let fresh = compose(document.tree(), added, &options(width)).unwrap();
+                for d in [document, copy] {
+                    assert_same(&d.compose(added, &options(width)).unwrap(), &fresh);
+                }
+            });
+        }
+    });
 }
 
 fn frame(document: &Document) -> Frame {

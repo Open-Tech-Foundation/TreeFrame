@@ -230,13 +230,13 @@ impl<'a, 'b> Ctx<'a, 'b> {
         styles: &'a [ComputedStyle],
         langs: &'a [Option<String>],
         anchors: &'a std::collections::HashSet<usize>,
-        fonts: &'a crate::Fonts,
+        fonts: FontCache<'a>,
     ) -> Self {
         Self {
             styles,
             langs,
             anchors,
-            fonts: FontCache::new(fonts),
+            fonts,
             path: NodePath::new(),
             intrinsic: HashMap::new(),
             halves: HashMap::new(),

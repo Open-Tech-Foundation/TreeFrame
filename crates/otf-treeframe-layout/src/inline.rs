@@ -1,13 +1,13 @@
 //! Inline layout: one paragraph of text, inline boxes and atomic inlines,
 //! set by Fonts' rich-text layout.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::case::Stretch;
 use otf_fonts::{
-    Align, Atom, BaselineShift, DecorationBreak, Direction, InlineBox as FontBox, InlineEdge,
-    LayoutOptions, LineHeight as FontLineHeight, OverflowWrap as FontOverflowWrap, Span, SpanStyle,
-    WhiteSpace as FontWhiteSpace, WholePixelMetrics, WordBreak as FontWordBreak, layout_spans,
+    Align, BaselineShift, DecorationBreak, Direction, InlineBox as FontBox, InlineEdge,
+    LayoutOptions, LineHeight as FontLineHeight, OverflowWrap as FontOverflowWrap,
+    WhiteSpace as FontWhiteSpace, WholePixelMetrics, WordBreak as FontWordBreak,
 };
 use otf_treeframe_nodes::{Error, Limit};
 use otf_treeframe_style::{
@@ -23,6 +23,7 @@ use crate::fragment::{
     Content, Field, Fragment, InlineBox, InlineGroup, InlinePiece, Rect, SpanDecoration, Text,
     TextSpan,
 };
+use crate::textcache::{OwnStyle, Setting, TextPart, TextStyle};
 
 const OBJECT: char = '\u{FFFC}';
 
@@ -67,7 +68,7 @@ enum SpanKind {
 /// How far a span's baseline sits above the line's (CSS `vertical-align`,
 /// added up through the inline boxes around it).
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Shift {
+pub(crate) enum Shift {
     Px(f32),
     /// `middle`, in an otherwise unshifted box.
     Middle,
@@ -88,7 +89,7 @@ impl Shift {
         }
     }
 
-    fn to_fonts(self) -> BaselineShift {
+    pub(crate) fn to_fonts(self) -> BaselineShift {
         match self {
             Self::Px(0.0) => BaselineShift::Baseline,
             Self::Px(px) => BaselineShift::Length(px),
@@ -479,7 +480,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
         }
 
         // Fonts: one stack per span style, the paragraph's for the base.
-        let mut stacks: Vec<Option<Rc<Stack>>> = Vec::with_capacity(specs.len());
+        let mut stacks: Vec<Option<Arc<Stack>>> = Vec::with_capacity(specs.len());
         for spec in &specs {
             stacks.push(match spec.kind {
                 SpanKind::Text | SpanKind::Control => Some(
@@ -492,44 +493,50 @@ impl<'a, 'b> Ctx<'a, 'b> {
         }
         let base_stack = self.fonts.stack(cstyle, &text).map_err(|e| self.err(e))?;
         let base_size = font_px(cstyle);
-        let base = SpanStyle::new(&base_stack.shapers, base_size)
-            .line_height(line_height(cstyle.line_height))
-            .letter_spacing(len(cstyle.letter_spacing, base_size))
-            .word_spacing(len(cstyle.word_spacing, base_size));
+        let text_style = |stack: &Arc<Stack>, s: &ComputedStyle, own| {
+            let size = font_px(s);
+            TextStyle {
+                stack: stack.clone(),
+                size,
+                line_height: line_height(s.line_height),
+                letter_spacing: len(s.letter_spacing, size),
+                word_spacing: len(s.word_spacing, size),
+                own,
+            }
+        };
+        let base = text_style(&base_stack, cstyle, None);
         // Breaks inside words that `break-word` allows do not make content
         // narrower (CSS Text 3 §5.5).
         let breaks = |s: &ComputedStyle| match measure {
             true => FontOverflowWrap::Normal,
             false => overflow_wrap(s.overflow_wrap),
         };
-        let mut spans = Vec::with_capacity(specs.len());
-        for (i, (spec, stack)) in specs.iter().zip(&stacks).enumerate() {
-            let tag = u32::try_from(i).unwrap_or(u32::MAX);
-            let span = match stack {
+        let spans = (specs.iter().zip(&stacks))
+            .map(|(spec, stack)| match stack {
                 Some(stack) => {
                     let s = self.style(spec.style);
-                    let size = font_px(s);
-                    let mut style = SpanStyle::new(&stack.shapers, size)
-                        .line_height(line_height(s.line_height))
-                        .letter_spacing(len(s.letter_spacing, size))
-                        .word_spacing(len(s.word_spacing, size))
-                        .white_space(white_space(s.white_space))
-                        .word_break(word_break(s.word_break))
-                        .overflow_wrap(breaks(s))
-                        .baseline_shift(spec.shift.to_fonts());
-                    style.language = self.lang(spec.style);
-                    Span::text(spec.range.clone(), style)
+                    let own = OwnStyle {
+                        white_space: white_space(s.white_space),
+                        word_break: word_break(s.word_break),
+                        overflow_wrap: breaks(s),
+                        shift: spec.shift,
+                        language: self.lang(spec.style).map(str::to_owned),
+                    };
+                    TextPart::Text {
+                        range: spec.range.clone(),
+                        style: text_style(stack, s, Some(own)),
+                        control: spec.kind == SpanKind::Control,
+                    }
                 }
-                None => Span::atom(
-                    spec.range.clone(),
-                    Atom::new(spec.width, spec.ascent, spec.descent)
-                        .baseline_shift(spec.shift.to_fonts()),
-                ),
-            }
-            .tag(tag)
-            .inserted_controls(spec.kind == SpanKind::Control);
-            spans.push(span);
-        }
+                None => TextPart::Object {
+                    range: spec.range.clone(),
+                    width: spec.width,
+                    ascent: spec.ascent,
+                    descent: spec.descent,
+                    shift: spec.shift,
+                },
+            })
+            .collect();
         // The inline boxes that take room, draw, have an area to report or a
         // `white-space` of their own, and which of `elems` each is.
         let mut boxed = Vec::new();
@@ -578,9 +585,27 @@ impl<'a, 'b> Ctx<'a, 'b> {
         options.max_work = self.max_text_work;
         // Lines as high as Chrome's, and their text where Chrome has it.
         options.whole_pixels = true;
-        let mut layout = layout_spans(&text, &base, &spans, &boxes, &options)
+        let setting = Setting {
+            base,
+            spans,
+            boxes,
+            options,
+        };
+        let laid = self
+            .fonts
+            .paragraph(&text, setting)
             .map_err(|e| self.err(refused(e)))?;
-        drop(spans);
+        if measure {
+            return Ok(Para {
+                height: laid.height,
+                width: laid.width,
+                text: None,
+                children: Vec::new(),
+                first_baseline: laid.lines.first().map(|l| l.baseline),
+                last_baseline: laid.lines.last().map(|l| l.baseline),
+            });
+        }
+        let mut layout = Arc::unwrap_or_clone(laid);
         if elems.iter().any(|e| e.isolated) {
             // The controls did their work; nothing is drawn for them.
             for run in layout.lines.iter_mut().flat_map(|l| &mut l.runs) {

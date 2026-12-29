@@ -83,8 +83,8 @@ As built in M3 (2026-12-29):
   on would cost as much as the tree for each update.
 - **A place is "before this child",** as in the DOM. An index would mean another place
   after each change in the same list.
-- **Every `apply` checks the whole tree,** and every `compose` does all the work again.
-  `tsr bench:frame` says what that costs; reusing work is for later (D9).
+- **Every `apply` checks the whole tree,** and every `compose` does all the work again
+  but the text (D16). `tsr bench:frame` says what that costs; the rest is for later (D9).
 
 ## D9: Live use at 60 frames a second is designed for, built later
 2026-12-26. The rules in SPEC §7 (stable node identity, cacheable layout, layers,
@@ -273,6 +273,22 @@ Typeset's tests write byte for byte (`tsr typeset:check`).
 ascent to their descent. No other platform does.
 *Checked:* `tests/text.rs` against positions measured in Chrome
 (`tsr chrome:text`). `scripts/typeset/moved.txt` lists each file of Typeset's that moves.
+
+## D16: Text is kept from one frame to the next
+2026-12-30. Ahead of the rest of D9, as text was nearly all of layout's time
+(`tsr bench:profile`).
+
+- **What:** each paragraph as Fonts laid it out, and the fonts matched for its text. The
+  key is all that Fonts is given: text, spans, inline boxes, options and fonts. A
+  `Document` keeps what its last frame used, no more; `compose` keeps nothing.
+- **Never seen:** a frame is byte for byte that of a new document. `tests/document.rs`
+  compares them after random edits, and after other fonts, sizes and limits.
+- **Finished lines, not Fonts' prepared `Paragraph`:** that one borrows its text and
+  fonts, so it cannot be kept beside them without `unsafe`. The cost is that text whose
+  width changes is prepared again.
+
+*Rejected:* a cache in `Fonts` or a global one, which would be shared state; keeping more
+than the last frame, which needs a limit to choose.
 
 ## Proposed
 

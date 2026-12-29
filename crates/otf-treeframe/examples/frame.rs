@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use otf_treeframe::{
     AccessTree, Base, CancelToken, Change, ComposeOptions, Document, Resources, Tree,
 };
-use otf_treeframe_layout::{LayoutOptions, layout};
+use otf_treeframe_layout::{LayoutOptions, TextCache, layout};
 use otf_treeframe_paint::{ImageSizes, Registry, paint};
 use otf_treeframe_style::{Media, compute};
 
@@ -31,6 +31,7 @@ fn time<T>(times: &mut Vec<f64>, f: impl FnOnce() -> T) -> T {
 /// One frame: an order's state changes, its word and its colours.
 fn frame(
     document: &mut Document,
+    kept: &TextCache,
     resources: &Resources,
     n: usize,
     times: &mut Times,
@@ -56,7 +57,8 @@ fn frame(
         compute(tree, &resources.theme, Base::Tailwind, Media::new(w, h))
     })?;
     let page = time(layouts, || {
-        let options = LayoutOptions::new(w, h);
+        // Text is kept from the last frame, as the document does.
+        let options = LayoutOptions::new(w, h).text_cache(kept);
         layout(tree, &computed, &resources.fonts, &options)
     })?;
     time(paints, || {
@@ -77,6 +79,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let json = std::fs::read(next()?)?;
     let budget = Duration::from_secs_f64(next()?.parse()?);
     let resources = Resources::new();
+    let kept = TextCache::new();
     let mut document = Document::new(Tree::from_json(&json)?);
     let mut nodes = 0;
     let mut stack = vec![document.root()];
@@ -89,7 +92,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let start = Instant::now();
         let mut n = 0;
         while n < 3 || start.elapsed() < budget {
-            frame(&mut document, &resources, n, &mut times)?;
+            frame(&mut document, &kept, &resources, n, &mut times)?;
             n += 1;
         }
         Ok(times)

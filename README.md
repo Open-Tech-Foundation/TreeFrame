@@ -165,7 +165,7 @@ TreeFrame never reads system fonts or files: fonts and images come from you.
 | **Tree in, frame out** | Styles, layout and paint, and nothing before or after them: no parsing of HTML, no rasterising. |
 | **One walk** | The scene, hit-testing and the accessibility tree's positions come from one walk of the boxes, so they always agree. |
 | **One engine, two entry points** | `compose` once, or keep a `Document` and `apply` changes; an update gives exactly what a fresh `compose` gives. |
-| **Built for live use** | Stable node identity, layout cacheable per node, paint that can use layers, damage reporting; reuse across frames comes later. |
+| **Built for live use** | Stable node identity, layout cacheable per node, paint that can use layers, damage reporting; text is reused across frames, the rest comes later. |
 | **Own the stack** | Text from otf-fonts, scenes from 2D-Engine, images from otf-pixels; nothing outside the Open Tech Foundation's crates at run time. |
 
 ## Documentation

@@ -4,6 +4,7 @@ use otf_treeframe_nodes::{Change, Error, Limits, LiveTree, Node, NodeId, Tree};
 
 use crate::frame::Ids;
 use crate::{ComposeOptions, Frame, Resources, compose_focused};
+use otf_treeframe_layout::TextCache;
 
 /// A tree that is kept and changed, for interfaces and previews.
 ///
@@ -39,6 +40,8 @@ use crate::{ComposeOptions, Frame, Resources, compose_focused};
 pub struct Document {
     tree: LiveTree,
     focus: Option<NodeId>,
+    /// The last frame's text.
+    text: TextCache,
 }
 
 impl Document {
@@ -48,6 +51,7 @@ impl Document {
         Self {
             tree: LiveTree::new(tree),
             focus: None,
+            text: TextCache::new(),
         }
     }
 
@@ -60,6 +64,7 @@ impl Document {
         Ok(Self {
             tree: LiveTree::with_limits(tree, limits)?,
             focus: None,
+            text: TextCache::new(),
         })
     }
 
@@ -163,7 +168,7 @@ impl Document {
         let focus = self
             .focus
             .and_then(|focus| elements.iter().position(|id| *id == focus));
-        let mut frame = compose_focused(self.tree(), resources, options, focus)?;
+        let mut frame = compose_focused(self.tree(), resources, options, focus, Some(&self.text))?;
         let access = &frame.access;
         let nodes: Vec<_> = (elements.iter().enumerate())
             .filter_map(|(i, id)| Some((*id, access.of(i)?)))

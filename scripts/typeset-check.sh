@@ -44,11 +44,12 @@ raise() {
     sed -i -E "s/^(otf-2d-engine-testing = .*rev = )\"[0-9a-f]+\"/\1\"$testing\"/" "$@"
 }
 
-# PDF, which Typeset writes with, is not released on those versions yet: its
-# last commit with nothing but the versions it asks for raised.
+# PDF, which Typeset writes with, is not released on those versions yet: 0.6.0,
+# the one the other copy has, with nothing but the versions it asks for raised.
 pdf() {
     rm -rf "$work/pdf"
     git clone -q --no-tags "$(cd "${OTF_PDF:-$root/../PDF}" && pwd)" "$work/pdf"
+    git -C "$work/pdf" checkout -q --detach f9863f845ea298a3b525703ef15044e60bbbf1ac
     raise "$work/pdf/Cargo.toml"
 }
 

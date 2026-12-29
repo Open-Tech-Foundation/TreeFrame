@@ -58,6 +58,10 @@ All notable changes to this project are documented here. The format follows
 - Fixed: a space after preserved text was dropped; a line of only kept spaces, or of only
   an empty padded element, had no height; and `overflow-wrap: break-word` made boxes
   narrower than their longest word.
+- A `Document` keeps its last frame's text, laid out, and the fonts matched for it: a new
+  frame lays out only the text that changed. The result is the same (D16).
+  `otf-treeframe-layout` has it as `TextCache`.
+- `tsr bench:profile`: where layout's time goes in `bench:frame`'s frames, by function.
 - Mask tiles are drawn where they lie, without the detour that 2D-Engine's SVG output
   needed before 0.7.
 - Image output hands the renderer's pixels to Pixels as they are, which takes sRGB

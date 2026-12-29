@@ -10,7 +10,6 @@
     clippy::indexing_slicing
 )]
 
-use std::rc::Rc;
 use std::sync::Arc;
 
 use otf_fonts::Font;
@@ -261,7 +260,7 @@ fn a_coloured_run_shapes_with_its_neighbours() {
     let red = span_of(b, "red");
     let after = span_of(b, "VA words");
     assert_ne!(red, after, "the colour keeps its own span");
-    assert!(Rc::ptr_eq(
+    assert!(Arc::ptr_eq(
         b.spans[red].stack.as_ref().unwrap(),
         b.spans[after].stack.as_ref().unwrap()
     ));
@@ -278,7 +277,7 @@ fn a_bold_run_has_its_own_stack_at_wght_700() {
     let plain = span_of(text, "The");
     let bold_stack = text.spans[bold].stack.as_ref().unwrap();
     let plain_stack = text.spans[plain].stack.as_ref().unwrap();
-    assert!(!Rc::ptr_eq(bold_stack, plain_stack));
+    assert!(!Arc::ptr_eq(bold_stack, plain_stack));
     // Cantarell is variable: bold is its wght axis at 700, not synthesis.
     let face = &bold_stack.faces[0];
     assert!(!face.synthetic_bold);
@@ -290,7 +289,7 @@ fn a_bold_run_has_its_own_stack_at_wght_700() {
         .map(|(_, v)| *v);
     assert_eq!(wght, Some(700.0));
     // Plain text after the bold run shares the first run's stack.
-    assert!(Rc::ptr_eq(
+    assert!(Arc::ptr_eq(
         plain_stack,
         text.spans[span_of(text, " word")].stack.as_ref().unwrap()
     ));

@@ -126,6 +126,10 @@ run = "cargo build --release -p otf-treeframe --example stages && npm ci --prefi
 [tasks."bench:frame"]
 run = "cargo build --release -p otf-treeframe --example frame && node bench/frame.mjs"
 
+# Where layout's time goes in those frames, by function. Needs gdb.
+[tasks."bench:profile"]
+run = "./scripts/profile-frame.sh"
+
 # Fails if the README's speed table is not what bench/results.json gives.
 [tasks."bench:check"]
 run = "node bench/run.mjs --check"

@@ -1,6 +1,5 @@
 //! What layout produces: a tree of positioned boxes, text and images.
 
-use std::rc::Rc;
 use std::sync::Arc;
 
 use otf_fonts::Layout;
@@ -291,7 +290,7 @@ pub struct TextSpan {
     /// Its style, in [`Page::styles`].
     pub style: usize,
     /// Its fonts; `None` for an atom.
-    pub stack: Option<Rc<Stack>>,
+    pub stack: Option<Arc<Stack>>,
     /// The font size, in CSS px.
     pub size: f32,
     /// Lines through it: decorations of its own and of the inline boxes it

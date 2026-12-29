@@ -53,6 +53,7 @@ mod fragment;
 mod grid;
 mod inline;
 mod table;
+mod textcache;
 
 use otf_treeframe_nodes::{CancelToken, Error, ImageSource, Tree};
 use otf_treeframe_style::{ComputedStyle, Position, Styles};
@@ -61,11 +62,13 @@ use crate::block::{Ctx, Pending, Sizing, place};
 use crate::boxtree::{BoxKind, BoxNode, Builder, InlineItem};
 pub use crate::breaks::{BreakSide, fragment, layout_fixed};
 pub use crate::check::{check, node_paths};
+use crate::fonts::FontCache;
 pub use crate::fonts::{Face, Fonts, Stack};
 pub use crate::fragment::{
     Content, Field, Fragment, InlineBox, InlineGroup, InlinePiece, Page, Rect, Sides,
     SpanDecoration, TableBorder, Text, TextSpan,
 };
+pub use crate::textcache::TextCache;
 
 /// The intrinsic size of an image, in CSS px (one image pixel each), or an
 /// error naming what is wrong with it. It is given the `img` element's index
@@ -99,6 +102,9 @@ pub struct LayoutOptions<'a> {
     /// keeps a caller waiting; about a byte of text looked at once each.
     /// Default [`DEFAULT_MAX_TEXT_WORK`].
     pub max_text_work: u64,
+    /// Text kept from the last layout, to be quicker with what is the same,
+    /// and kept for the next. The default keeps nothing.
+    pub text_cache: Option<&'a TextCache>,
     /// Stops the layout between boxes.
     pub cancel: CancelToken,
 }
@@ -128,6 +134,7 @@ impl<'a> LayoutOptions<'a> {
             fields: &no_fields,
             fixed_area: None,
             max_text_work: DEFAULT_MAX_TEXT_WORK,
+            text_cache: None,
             cancel: CancelToken::new(),
         }
     }
@@ -143,6 +150,13 @@ impl<'a> LayoutOptions<'a> {
     #[must_use]
     pub fn max_text_work(mut self, steps: u64) -> Self {
         self.max_text_work = steps;
+        self
+    }
+
+    /// Sets where text is kept from one layout to the next.
+    #[must_use]
+    pub fn text_cache(mut self, cache: &'a TextCache) -> Self {
+        self.text_cache = Some(cache);
         self
     }
 
@@ -236,7 +250,12 @@ pub(crate) fn run(
 
     let mut page = Fragment::new(page_style, None, sheet);
     {
-        let mut ctx = Ctx::new(&styles, &langs, &anchors, fonts);
+        let mut ctx = Ctx::new(
+            &styles,
+            &langs,
+            &anchors,
+            FontCache::new(fonts, options.text_cache),
+        );
         ctx.cancel = options.cancel.clone();
         ctx.max_text_work = options.max_text_work;
         // What the styles and fonts decide, before measuring: the checks

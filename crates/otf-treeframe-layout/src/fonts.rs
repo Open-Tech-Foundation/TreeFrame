@@ -1,15 +1,18 @@
 //! Fonts: the caller's faces, matched the way CSS matches `font-family`,
 //! `font-weight` and `font-style`.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
-use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 use otf_fonts::{
-    Collection, FaceId, Family, Font, Generic, Query, Shaper, Style as FontStyle, Variations,
+    Collection, FaceId, Family, Font, Generic, Layout, LayoutError, Query, Shaper,
+    Style as FontStyle, Variations,
 };
 use otf_treeframe_nodes::Error;
 use otf_treeframe_style::{ComputedStyle, FontWeight};
+
+use crate::textcache::{Paragraphs, Setting, TextCache};
 
 /// The fonts text is set in: font files the caller adds, matched as CSS
 /// matches `font-family`, `font-weight` and `font-style`, with fallback to
@@ -41,6 +44,8 @@ pub struct Fonts {
     /// for after a change.
     #[cfg_attr(not(feature = "bundled-fonts"), allow(dead_code))]
     with_bundled: OnceLock<Collection>,
+    /// Another one after each change: fonts with the same are the same.
+    id: Arc<()>,
 }
 
 impl Default for Fonts {
@@ -49,6 +54,7 @@ impl Default for Fonts {
             collection: Collection::new(),
             bundled: cfg!(feature = "bundled-fonts"),
             with_bundled: OnceLock::new(),
+            id: Arc::new(()),
         }
     }
 }
@@ -64,6 +70,7 @@ impl Fonts {
     /// `bundled-fonts` feature there are none, and this does nothing.
     pub fn set_bundled(&mut self, on: bool) {
         self.bundled = on && cfg!(feature = "bundled-fonts");
+        self.id = Arc::new(());
     }
 
     /// Whether the bundled fonts are in use.
@@ -104,6 +111,7 @@ impl Fonts {
             .map(|faces| faces.len())
             .map_err(|e| Error::invalid(format!("font: {e}")))?;
         self.with_bundled = OnceLock::new();
+        self.id = Arc::new(());
         Ok(faces)
     }
 
@@ -114,6 +122,7 @@ impl Fonts {
         if let Some(generic) = generic_of(generic) {
             self.collection.set_generic(generic, families);
             self.with_bundled = OnceLock::new();
+            self.id = Arc::new(());
         }
     }
 
@@ -209,13 +218,62 @@ type FaceKey = (FaceId, Vec<(u32, u32)>);
 /// emboldened and slanted.
 type StackKey = Vec<(FaceKey, bool, bool)>;
 
-/// Shapers and stacks built during one layout. Stacks are shared: one per
-/// distinct set of faces drawn the same way, so equal styles shape together
-/// (Fonts D36).
+/// Shapers, stacks and paragraphs made with some fonts. Stacks are shared:
+/// one per distinct set of faces drawn the same way, so equal styles shape
+/// together (Fonts D36).
+#[derive(Default)]
+pub(crate) struct Kept {
+    /// The [`Fonts::id`] of the fonts.
+    fonts: Option<Arc<()>>,
+    shapers: HashMap<FaceKey, Shaper>,
+    stacks: HashMap<StackKey, Arc<Stack>>,
+    /// The stack found for a style and a text.
+    found: HashMap<StyleKey, HashMap<String, Found>>,
+    paragraphs: Paragraphs,
+}
+
+struct Found {
+    stack: Arc<Stack>,
+    used: bool,
+}
+
+impl Kept {
+    /// How many texts, stacks and shapers there are.
+    #[cfg(all(test, feature = "bundled-fonts"))]
+    pub(crate) fn sizes(&self) -> [usize; 3] {
+        let texts = self.found.values().map(HashMap::len).sum();
+        [texts, self.stacks.len(), self.shapers.len()]
+    }
+
+    /// Drops what no one asked for since the last time.
+    fn sweep(&mut self) {
+        self.paragraphs.sweep();
+        self.found.retain(|_, texts| {
+            texts.retain(|_, found| std::mem::take(&mut found.used));
+            !texts.is_empty()
+        });
+        self.stacks.retain(|_, stack| Arc::strong_count(stack) > 1);
+        let stacks = &self.stacks;
+        self.shapers
+            .retain(|face, _| stacks.keys().flatten().any(|(used, ..)| used == face));
+    }
+}
+
+/// The fonts of one layout, and what was made with them.
 pub(crate) struct FontCache<'f> {
     fonts: &'f Fonts,
-    shapers: HashMap<(FaceId, Vec<(u32, u32)>), Shaper>,
-    stacks: HashMap<StackKey, Rc<Stack>>,
+    /// Where `kept` came from, and goes back to.
+    cache: Option<&'f TextCache>,
+    kept: Kept,
+}
+
+impl Drop for FontCache<'_> {
+    fn drop(&mut self) {
+        if let Some(cache) = self.cache {
+            self.kept.sweep();
+            cache.put(std::mem::take(&mut self.kept));
+        }
+    }
 }
 
 fn variation_key(variations: &Variations) -> Vec<(u32, u32)> {
@@ -227,12 +285,26 @@ fn variation_key(variations: &Variations) -> Vec<(u32, u32)> {
 }
 
 impl<'f> FontCache<'f> {
-    pub(crate) fn new(fonts: &'f Fonts) -> Self {
-        Self {
-            fonts,
-            shapers: HashMap::new(),
-            stacks: HashMap::new(),
-        }
+    pub(crate) fn new(fonts: &'f Fonts, cache: Option<&'f TextCache>) -> Self {
+        let kept = cache.map(TextCache::take).unwrap_or_default();
+        let same = |id: &Arc<()>| Arc::ptr_eq(id, &fonts.id);
+        let kept = match kept.fonts.as_ref().is_some_and(same) {
+            true => kept,
+            false => Kept {
+                fonts: Some(fonts.id.clone()),
+                ..Kept::default()
+            },
+        };
+        Self { fonts, cache, kept }
+    }
+
+    /// `text` laid out in `setting`.
+    pub(crate) fn paragraph(
+        &mut self,
+        text: &str,
+        setting: Setting,
+    ) -> Result<Arc<Layout>, LayoutError> {
+        self.kept.paragraphs.get(text, setting)
     }
 
     /// Whether there is no face at all to set text in.
@@ -241,8 +313,34 @@ impl<'f> FontCache<'f> {
     }
 
     /// The stack for `style`'s fonts, covering `text` where any face can.
-    pub(crate) fn stack(&mut self, style: &ComputedStyle, text: &str) -> Result<Rc<Stack>, Error> {
+    pub(crate) fn stack(&mut self, style: &ComputedStyle, text: &str) -> Result<Arc<Stack>, Error> {
         let key = style_key(style);
+        // Isolate controls and what stands for an object draw nothing: no
+        // face is needed for them, nor may one set the line's height.
+        let mut visible = Cow::Borrowed(text);
+        if text.contains(crate::inline::draws_nothing) {
+            visible
+                .to_mut()
+                .retain(|c| !crate::inline::draws_nothing(c));
+        }
+        let texts = self.kept.found.get_mut(&key);
+        if let Some(found) = texts.and_then(|texts| texts.get_mut(visible.as_ref())) {
+            found.used = true;
+            return Ok(found.stack.clone());
+        }
+        let stack = self.find(&key, &visible)?;
+        let found = Found {
+            stack: stack.clone(),
+            used: true,
+        };
+        let texts = self.kept.found.entry(key).or_default();
+        texts.insert(visible.into_owned(), found);
+        Ok(stack)
+    }
+
+    /// Matches the fonts of a style for `visible`, the text without what
+    /// draws nothing.
+    fn find(&mut self, key: &StyleKey, visible: &str) -> Result<Arc<Stack>, Error> {
         let mut query = Query::default();
         // A NUL starts only the bundled fonts' private names: a stylesheet
         // cannot pick them.
@@ -257,13 +355,7 @@ impl<'f> FontCache<'f> {
             query = query.style(FontStyle::Italic);
         }
         let fonts = self.fonts.collection();
-        // Isolate controls and what stands for an object draw nothing: no
-        // face is needed for them, nor may one set the line's height.
-        let visible: String = text
-            .chars()
-            .filter(|c| !crate::inline::draws_nothing(*c))
-            .collect();
-        let mut matches = fonts.stack(&query, &visible);
+        let mut matches = fonts.stack(&query, visible);
         // Fallbacks come in the order the text needs them, so a character
         // only a bundled font has could put it before an added one, for the
         // text after it too. The added faces come first in the collection.
@@ -315,7 +407,7 @@ impl<'f> FontCache<'f> {
             .zip(&synthesis)
             .map(|(id, (bold, italic))| (id.clone(), *bold, *italic))
             .collect();
-        if let Some(stack) = self.stacks.get(&stack_key) {
+        if let Some(stack) = self.kept.stacks.get(&stack_key) {
             return Ok(stack.clone());
         }
         let mut faces = Vec::with_capacity(matches.len());
@@ -323,12 +415,12 @@ impl<'f> FontCache<'f> {
         for ((m, id), (synthetic_bold, synthetic_italic)) in
             matches.into_iter().zip(&ids).zip(synthesis)
         {
-            let shaper = match self.shapers.get(id) {
+            let shaper = match self.kept.shapers.get(id) {
                 Some(shaper) => shaper.clone(),
                 None => {
                     let shaper = Shaper::new(&m.font, &m.variations)
                         .map_err(|e| Error::invalid(format!("font: {e}")))?;
-                    self.shapers.insert(id.clone(), shaper.clone());
+                    self.kept.shapers.insert(id.clone(), shaper.clone());
                     shaper
                 }
             };
@@ -341,8 +433,8 @@ impl<'f> FontCache<'f> {
             });
             shapers.push(shaper);
         }
-        let stack = Rc::new(Stack { faces, shapers });
-        self.stacks.insert(stack_key, stack.clone());
+        let stack = Arc::new(Stack { faces, shapers });
+        self.kept.stacks.insert(stack_key, stack.clone());
         Ok(stack)
     }
 }

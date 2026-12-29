@@ -17,6 +17,7 @@ use otf_treeframe_style::{
 
 use crate::block::{Ctx, border, len};
 use crate::boxtree::{BoxKind, BoxNode, Builder, InlineItem, Marker};
+use crate::fonts::FontCache;
 use crate::inline::font_px;
 use crate::inline::keeps_spaces;
 use crate::{Fonts, LayoutOptions};
@@ -50,7 +51,7 @@ pub fn check(
     let langs = std::mem::take(&mut builder.langs);
     let anchors = std::mem::take(&mut builder.anchors);
     let styles = builder.styles;
-    let ctx = Ctx::new(&styles, &langs, &anchors, fonts);
+    let ctx = Ctx::new(&styles, &langs, &anchors, FontCache::new(fonts, None));
     let paths = node_paths(tree);
     let _ = walk(&root, &ctx, &paths, &mut |e| {
         problems.push(e);

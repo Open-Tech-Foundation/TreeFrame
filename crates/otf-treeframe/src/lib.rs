@@ -92,7 +92,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::frame::Ids;
-use otf_treeframe_layout::{LayoutOptions, layout, node_paths};
+use otf_treeframe_layout::{LayoutOptions, TextCache, layout, node_paths};
 use otf_treeframe_paint::{ImageSizes, Registry, paint};
 
 pub use otf_2d_engine_color::Color;
@@ -256,15 +256,17 @@ pub fn compose(
     resources: &Resources,
     options: &ComposeOptions,
 ) -> Result<Frame, Error> {
-    compose_focused(tree, resources, options, None)
+    compose_focused(tree, resources, options, None, None)
 }
 
-/// [`compose`], with the focus on an element, by its index.
+/// [`compose`], with the focus on an element, by its index, and text kept
+/// from the last frame.
 fn compose_focused(
     tree: &Tree,
     resources: &Resources,
     options: &ComposeOptions,
     focus: Option<usize>,
+    text: Option<&TextCache>,
 ) -> Result<Frame, Error> {
     let ready = validate::before_layout(tree, resources, options, None)?
         .ok_or_else(|| Error::invalid("page: nothing to lay out"))?;
@@ -279,10 +281,11 @@ fn compose_focused(
     #[cfg(not(feature = "raster"))]
     let sizer = no_raster_sizer;
     let cancel = options.token();
-    let layout_options = LayoutOptions::new(options.width, options.height)
+    let mut layout_options = LayoutOptions::new(options.width, options.height)
         .image_size(&sizer)
         .max_text_work(options.max_text_work)
         .cancel(cancel.clone());
+    layout_options.text_cache = text;
     let page = layout(tree, &ready.styles, &resources.fonts, &layout_options)?;
     #[cfg(feature = "raster")]
     let sizes = ImageSizes {
