@@ -327,7 +327,7 @@ impl Visitor for Finder<'_> {
                     continue;
                 };
                 let to = run.glyphs.last().map_or(from, |g| g.x + g.advance);
-                let (above, below) = span.content_area(self.looks.get(span.style));
+                let (above, below) = span.content_area();
                 let area = RoundRect {
                     x: x + span.offset.0 + from,
                     y: y + span.offset.1 + run.baseline - above,

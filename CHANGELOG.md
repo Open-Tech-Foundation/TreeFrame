@@ -53,6 +53,8 @@ All notable changes to this project are documented here. The format follows
   to lay out is an `ERR_TREEFRAME_LIMIT` with a hint.
 - An inline element with its own `dir` has its padding, border and margin on the sides its
   direction puts them when it wraps, and no space before its end widens a line.
+- Lines are in whole pixels as in Chrome, whatever their `line-height`: text moves by less
+  than a pixel, and a line of only an image is no longer too high (D15).
 - Fixed: a space after preserved text was dropped; a line of only kept spaces, or of only
   an empty padded element, had no height; and `overflow-wrap: break-word` made boxes
   narrower than their longest word.

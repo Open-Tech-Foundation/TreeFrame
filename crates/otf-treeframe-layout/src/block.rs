@@ -9,14 +9,14 @@ use std::sync::Arc;
 
 use otf_treeframe_nodes::{CancelToken, Error, NodePath};
 use otf_treeframe_style::{
-    BoxSizing, ComputedStyle, Direction, Display, Length, LengthAuto, LineHeight, ObjectFit,
-    Overflow, Position, Size,
+    BoxSizing, ComputedStyle, Direction, Display, Length, LengthAuto, ObjectFit, Overflow,
+    Position, Size,
 };
 
 use crate::boxtree::{BoxKind, BoxNode, Marker};
 use crate::fonts::FontCache;
 use crate::fragment::{Content, Fragment, Rect, Sides};
-use crate::inline::NormalMetrics;
+use crate::inline::FontLine;
 use crate::table::add_captions;
 
 /// Collapsible margins: the largest positive and the most negative.
@@ -686,20 +686,16 @@ impl<'a, 'b> Ctx<'a, 'b> {
             } => {
                 let size = crate::inline::font_px(style);
                 // With no font at all, the metrics of a common one.
-                let metrics = if self.fonts.is_empty() {
-                    NormalMetrics::new(size * 0.9, size * 0.25, 0.0)
+                let FontLine {
+                    ascent,
+                    baseline: own,
+                    height: line,
+                    ..
+                } = if self.fonts.is_empty() {
+                    FontLine::without_font(size * 0.9, size * 0.25, size, style.line_height)
                 } else {
                     let stack = self.fonts.stack(style, "")?;
-                    crate::inline::normal_metrics(&stack, 0, size)
-                };
-                let NormalMetrics {
-                    ascent, descent, ..
-                } = metrics;
-                let line = crate::inline::normal_or(style, metrics.line_spacing());
-                let own = if style.line_height == LineHeight::Normal {
-                    metrics.line_box().0
-                } else {
-                    (line - ascent - descent) / 2.0 + ascent
+                    FontLine::new(&stack, size, style.line_height)
                 };
                 let y = origin.1 + baseline.unwrap_or(own);
                 // Chrome's sizes, which are whole pixels from the font's

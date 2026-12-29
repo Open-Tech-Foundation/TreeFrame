@@ -190,6 +190,8 @@ positioning, `z-index`, overflow clipping and transforms.
 - **Block and inline:** margins, padding and borders. Text lines come from
   otf-fonts' rich-text layout. Inline images and inline-blocks sit on the
   line as atoms.
+- **Line heights:** a font's ascent and descent, and the space above its text, are whole
+  pixels, as in Chrome; a line's height is not rounded where `line-height` sets it.
 - **Lines:** `white-space`, `word-break`, `overflow-wrap`, `letter-spacing` and
   `word-spacing` are each element's own; between two elements, the `white-space` of the one
   around both decides whether a line can end. `text-align-last` aligns a paragraph's last

@@ -145,20 +145,24 @@ fn glyph_xs(layout: &Layout) -> Vec<f32> {
         .collect()
 }
 
+/// The font's metrics as lines use them: ascent and descent in whole pixels,
+/// as in Chrome.
 fn latin_metrics(size: f32) -> otf_fonts::Metrics {
-    Font::from_bytes(Arc::from(LATIN), 0)
-        .unwrap()
-        .metrics(size)
-        .unwrap()
+    let font = Font::from_bytes(Arc::from(LATIN), 0).unwrap();
+    let mut metrics = font.metrics(size).unwrap();
+    metrics.ascent = metrics.ascent.round();
+    metrics.descent = metrics.descent.round();
+    metrics
 }
 
 /// CSS 2 §10.8.1: an inline box of font `size` and line height `lh` sits
-/// `A + L/2` above the baseline and `D + L/2` below it, `L = lh - (A + D)`.
+/// `A + L/2` above the baseline and `D + L/2` below it, `L = lh - (A + D)`;
+/// the half above is rounded down to a whole pixel, as in Chrome.
 fn half_leading_box(size: f32, lh: f32) -> (f32, f32) {
     let m = latin_metrics(size);
     let (a, d) = (m.ascent, -m.descent);
-    let half = (lh - (a + d)) / 2.0;
-    (a + half, d + half)
+    let above = a + ((lh - (a + d)) / 2.0).floor();
+    (above, lh - above)
 }
 
 fn near(a: f32, b: f32, what: &str) {
@@ -460,10 +464,12 @@ fn text_spans_shift_their_baseline() {
     near(shifted("align-[-0.25em]"), -4.0, "em length");
     // 50% of its own 24 px line height.
     near(shifted("align-[50%]"), 12.0, "percentage");
-    // Middle: the text's box (ascent + descent) centred on half the
-    // x-height above the baseline.
-    let m = latin_metrics(16.0);
-    let middle = m.x_height.unwrap() / 2.0 - (m.ascent + m.descent) / 2.0;
+    // Middle: the text's box, as high as its line, centred on half the
+    // x-height above the baseline ("text in the middle" of the front door's
+    // tests/text.rs, measured in Chrome).
+    let (above, below) = half_leading_box(16.0, 24.0);
+    let x_height = latin_metrics(16.0).x_height.unwrap();
+    let middle = x_height / 2.0 - (above - below) / 2.0;
     near(shifted("align-middle"), middle, "middle");
 }
 

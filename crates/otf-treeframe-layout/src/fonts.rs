@@ -257,10 +257,11 @@ impl<'f> FontCache<'f> {
             query = query.style(FontStyle::Italic);
         }
         let fonts = self.fonts.collection();
-        // Isolate controls draw nothing: no face is needed for them.
+        // Isolate controls and what stands for an object draw nothing: no
+        // face is needed for them, nor may one set the line's height.
         let visible: String = text
             .chars()
-            .filter(|c| !crate::inline::is_isolate_control(*c))
+            .filter(|c| !crate::inline::draws_nothing(*c))
             .collect();
         let mut matches = fonts.stack(&query, &visible);
         // Fallbacks come in the order the text needs them, so a character

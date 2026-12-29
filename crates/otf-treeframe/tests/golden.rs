@@ -135,7 +135,7 @@ fn svg_rasters_match_the_goldens() {
 /// than in the SVG check.
 #[test]
 fn html_rasters_match_the_goldens() {
-    compare_rasters("OTF_HTML_RASTERS", 2.0, |_| 4.0);
+    compare_rasters("OTF_HTML_RASTERS", 1.5, |_| 2.5);
 }
 
 /// Writes each document as JSON for `scripts/chrome/render.mjs`.

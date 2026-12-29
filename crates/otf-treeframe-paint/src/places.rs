@@ -283,7 +283,7 @@ impl Visitor for Finder<'_> {
                 None => span.text.and_then(|n| self.access.of_text(n)),
             };
             if let (Some(first), Some(last)) = (run.glyphs.first(), run.glyphs.last()) {
-                let (above, below) = span.content_area(self.looks.get(span.style));
+                let (above, below) = span.content_area();
                 let rect = Rect::new(
                     x + span.offset.0 + first.x,
                     y + span.offset.1 + run.baseline - above,

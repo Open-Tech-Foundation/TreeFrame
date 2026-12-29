@@ -98,6 +98,10 @@ run = "git diff --exit-code -- crates/otf-treeframe/tests/fixtures"
 [tasks."svg:check"]
 run = "./scripts/svg-check.sh"
 
+# Measures text in Chrome anew, for the front door's tests/text.rs.
+[tasks."chrome:text"]
+run = "node scripts/chrome/text.mjs crates/otf-treeframe/tests/fixtures/chrome-text.json"
+
 # The golden documents against Chrome's rendering of the same trees as HTML
 # with the pinned Tailwind, and the element at each point of a grid over them
 # against Chrome's. Needs Node and Chrome.
