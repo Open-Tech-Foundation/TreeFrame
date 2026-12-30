@@ -3,11 +3,15 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@fontsource/noto-color-emoji": "5.3.4",
+    "@fontsource/noto-naskh-arabic": "5.3.1",
     "@fontsource/noto-sans": "5.3.1",
+    "@fontsource/noto-sans-hebrew": "5.3.1",
+    "@fontsource/noto-sans-thai": "5.3.1",
     "@resvg/resvg-js": "2.6.2",
-    "@takumi-rs/core": "2.23.2",
-    "@takumi-rs/helpers": "2.23.2",
+    "@takumi-rs/core": "2.25.1",
+    "@takumi-rs/helpers": "2.25.1",
     "react": "19.3.1",
-    "satori": "0.67.1"
+    "satori": "0.67.2"
   }
 }

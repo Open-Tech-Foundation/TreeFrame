@@ -49,6 +49,8 @@ pages and PDF stay there.
   drawn. Each image is the one `Frame::to_image` gives.
 - Requirements: Rust 1.98.1, and an x86-64-v3 or 64-bit ARM CPU. Older CPUs are not supported.
 - `tsr bench` times a social card against Satori and Takumi, for the README's table.
+- `tsr compare` draws many features with TreeFrame, Takumi, Satori and Chrome, and writes
+  the README's feature table and `bench/compare/COMPARISON.md`.
 
 ### Changed from Typeset 0.2
 - Error codes are `ERR_TREEFRAME_*`, not `ERR_TYPESET_*`.

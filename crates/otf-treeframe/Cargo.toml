@@ -51,6 +51,10 @@ name = "bench"
 required-features = ["raster"]
 
 [[example]]
+name = "compare"
+required-features = ["raster", "tailwind"]
+
+[[example]]
 name = "stages"
 required-features = ["raster"]
 

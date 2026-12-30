@@ -78,17 +78,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Compared with other libraries
 
-| | **TreeFrame** | Satori |
-| --- | --- | --- |
-| **Runs in** | Rust, as a library | [Browser, Node.js and Web Workers](https://github.com/vercel/satori#runtime-support) |
-| **Output** | A 2D scene; PNG, JPEG, WebP, AVIF and SVG helpers; PDF through Typeset | [SVG](https://github.com/vercel/satori#overview) (PNG through Sharp) |
-| **Styling** | `style` objects and Tailwind classes | [`style` objects](https://github.com/vercel/satori#use-without-jsx) and [`<style>` stylesheets](https://github.com/vercel/satori#stylesheets) |
-| **Layout** | Block, inline, flex, grid, tables | [Flexbox, grid and block](https://github.com/vercel/satori#css) |
-| **Tables** | `table`, both border models, `colspan`, `rowspan`, `caption` | [`display: table` throws](https://github.com/vercel/satori#css) |
-| **For interfaces** | Hit-testing, accessibility tree, updatable `Document` | — |
+### Features
 
-Each Satori entry links to the part of its own documentation it comes from;
-— means that documentation does not cover it.
+<!-- compare:start (written by `tsr compare`; do not edit) -->
+177 features of CSS, HTML and SVG, each drawn by every library and held to Chrome's picture:
+
+| | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: |
+| ✅ matches | 108 | 170 | 152 |
+| ⚠️ differs | 5 | 3 | 14 |
+| ❌ ignored | 0 | 4 | 10 |
+| ⛔ error | 64 | 0 | 1 |
+
+“Ignored” is a picture without the feature and no error. Matches, by group:
+
+| | Features | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| Layout | 53 | 33 | 50 | 50 |
+| Tables and lists | 14 | 12 | 14 | 5 |
+| Text | 42 | 33 | 40 | 32 |
+| Colour and backgrounds | 16 | 6 | 16 | 16 |
+| Borders and effects | 28 | 15 | 27 | 27 |
+| Transforms | 8 | 3 | 7 | 7 |
+| Images and SVG | 12 | 5 | 12 | 11 |
+| Ways to write styles | 4 | 1 | 4 | 4 |
+
+Of 6 mistakes in a tree, such as a property that does not exist, TreeFrame reports 6, Takumi reports 0, Satori reports 2.
+
+Drawn 2026-12-30 with TreeFrame 0.1.0, Takumi 2.25.1, Satori 0.67.2 and Google Chrome 159.0.8154.112.
+<!-- compare:end -->
+
+[Every feature, library by library](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/bench/compare/COMPARISON.md).
 
 ### Speed
 
@@ -107,7 +127,23 @@ process of its own, with its default settings and fonts loaded once
 beforehand. TreeFrame is called from Rust and its time includes reading the
 tree from JSON; the others are called from Node.
 [bench/](https://github.com/Open-Tech-Foundation/TreeFrame/tree/main/bench) has
-the template and the script; run it yourself with `tsr bench`.
+the template and the script.
+
+### Reproduce these results
+
+Both tables are written by the scripts that measure them. You need Rust, Node 24 or
+later, [tsr](https://tsr.opentechf.org), and Chrome or Chromium for the features:
+
+```sh
+git clone https://github.com/Open-Tech-Foundation/TreeFrame
+cd TreeFrame
+tsr compare   # the features: a few seconds once built; pictures in target/compare/index.html
+tsr bench     # the speed: on a machine doing nothing else
+```
+
+The libraries' versions are pinned in `bench/package.json`. Chrome is the one you have
+(`CHROME` says where), so another version of it may give slightly different percentages.
+Times depend on the machine.
 
 ## What it does
 

@@ -119,6 +119,16 @@ run = "./scripts/chrome-check.sh"
 [tasks.bench]
 run = "cargo build --release -p otf-treeframe --example bench && npm ci --prefix bench --no-audit --no-fund && node bench/run.mjs"
 
+# Draws the features of bench/compare/cases.mjs with TreeFrame, Takumi, Satori
+# and Chrome, and writes bench/compare/results.json, COMPARISON.md and the
+# README's table. Needs Node, and Chrome or Chromium (CHROME says where).
+[tasks.compare]
+run = "cargo build --release -p otf-treeframe --example compare && npm ci --prefix bench --no-audit --no-fund && node bench/compare/compare.mjs"
+
+# Fails if those are not what bench/compare/results.json gives.
+[tasks."compare:check"]
+run = "node bench/compare/compare.mjs --check"
+
 # Where the time of the social card goes: each stage from the tree to the PNG
 # by itself, at three PNG levels. Writes bench/stages.json. About 40 seconds,
 # on a quiet machine.

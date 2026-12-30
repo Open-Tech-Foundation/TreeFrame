@@ -1,0 +1,3115 @@
+{
+ "versions": {
+  "treeframe": "0.1.0",
+  "takumi": "2.25.1",
+  "satori": "0.67.2",
+  "resvg": "2.6.2",
+  "chrome": "Google Chrome 159.0.8154.112"
+ },
+ "date": "2026-12-30",
+ "rows": [
+  {
+   "id": "000",
+   "group": "Layout",
+   "label": "display: block, margins collapse",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "001",
+   "group": "Layout",
+   "label": "display: inline-block",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.01
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.01
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.01
+   }
+  },
+  {
+   "id": "002",
+   "group": "Layout",
+   "label": "display: none",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "003",
+   "group": "Layout",
+   "label": "display: contents",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"display\": display \"contents\" at div > div[1] > div[1]. Hint: Put the children straight into the parent."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "004",
+   "group": "Layout",
+   "label": "display: flow-root",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"display\": display \"flow-root\" at div > div[1]. Hint: Use `block`, with padding or `overflow: hidden` to keep the children's margins in."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "005",
+   "group": "Layout",
+   "label": "visibility: hidden",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"visibility\" at div > div[1]. Hint: Use `opacity: 0` to keep the room, or `display: none` to give it up."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "006",
+   "group": "Layout",
+   "label": "flex-direction: column",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "007",
+   "group": "Layout",
+   "label": "flex-direction: row-reverse",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "008",
+   "group": "Layout",
+   "label": "flex-wrap: wrap",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "009",
+   "group": "Layout",
+   "label": "flex-wrap: wrap-reverse",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "010",
+   "group": "Layout",
+   "label": "flex grow / shrink / basis",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "011",
+   "group": "Layout",
+   "label": "justify-content: space-between",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "012",
+   "group": "Layout",
+   "label": "justify-content: space-evenly",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "013",
+   "group": "Layout",
+   "label": "align-items: center",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "014",
+   "group": "Layout",
+   "label": "align-items: baseline",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.04
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.04
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.04
+   }
+  },
+  {
+   "id": "015",
+   "group": "Layout",
+   "label": "align-self",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "016",
+   "group": "Layout",
+   "label": "align-content",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "017",
+   "group": "Layout",
+   "label": "gap",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "018",
+   "group": "Layout",
+   "label": "order",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"order\" at div > div[1] > div[2]. Hint: Put the children in the order they should appear."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "019",
+   "group": "Layout",
+   "label": "grid: fr and px tracks",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.15
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "020",
+   "group": "Layout",
+   "label": "grid: repeat(3, 1fr)",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.15
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "021",
+   "group": "Layout",
+   "label": "grid: repeat(auto-fit, minmax())",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"gridTemplateColumns\": \"auto-fit\" is not a repeat count from 1 to 1000 at div > div[1]. Hint: Give the number of columns, `repeat(3, minmax(0, 1fr))`, or wrap with `flexWrap`."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "022",
+   "group": "Layout",
+   "label": "grid: minmax()",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "023",
+   "group": "Layout",
+   "label": "grid: spans",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.1
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "024",
+   "group": "Layout",
+   "label": "grid: named areas",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"gridTemplateAreas\" at div > div[1]. Hint: Grid items fill the cells in source order: put the children in the order they should appear, with `col-span-*` and `row-span-*` to span."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "025",
+   "group": "Layout",
+   "label": "grid: auto rows / columns",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"gridAutoRows\" at div > div[1]. Hint: Rows past the template are as tall as what they hold: list the tracks, or give the items a size."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "026",
+   "group": "Layout",
+   "label": "grid: auto-flow column",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"gridAutoFlow\" at div > div[1]. Hint: Grid items fill the cells in source order: put the children in the order they should appear, with `col-span-*` and `row-span-*` to span."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "027",
+   "group": "Layout",
+   "label": "grid: auto-flow dense",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"gridAutoFlow\" at div > div[1]. Hint: Grid items fill the cells in source order: put the children in the order they should appear, with `col-span-*` and `row-span-*` to span."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "028",
+   "group": "Layout",
+   "label": "grid: subgrid",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"gridTemplateColumns\": \"subgrid\" is not a length at div > div[1] > div[1]. Hint: Give the inner grid the same tracks as the outer one."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "error",
+    "message": "Invalid value for CSS property \"gridTemplateColumns\": \"subgrid\"."
+   }
+  },
+  {
+   "id": "029",
+   "group": "Layout",
+   "label": "justify-items / justify-self",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"justifyItems\" at div > div[1]. Hint: Grid items fill the cells in source order: put the children in the order they should appear, with `col-span-*` and `row-span-*` to span."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "030",
+   "group": "Layout",
+   "label": "position: relative",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "031",
+   "group": "Layout",
+   "label": "position: absolute",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "032",
+   "group": "Layout",
+   "label": "position: fixed",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "033",
+   "group": "Layout",
+   "label": "z-index",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "034",
+   "group": "Layout",
+   "label": "inset",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "035",
+   "group": "Layout",
+   "label": "min / max width and height",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "036",
+   "group": "Layout",
+   "label": "percent sizes",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "037",
+   "group": "Layout",
+   "label": "aspect-ratio",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"aspectRatio\" at div > div[1]. Hint: Give the box both a width and a height."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "038",
+   "group": "Layout",
+   "label": "width: fit-content",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.01
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.01
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.01
+   }
+  },
+  {
+   "id": "039",
+   "group": "Layout",
+   "label": "width: min-content",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.02
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.02
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.27
+   }
+  },
+  {
+   "id": "040",
+   "group": "Layout",
+   "label": "default box-sizing",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "differs",
+    "off": 14.46
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "041",
+   "group": "Layout",
+   "label": "box-sizing: border-box",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "042",
+   "group": "Layout",
+   "label": "box-sizing: content-box",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "043",
+   "group": "Layout",
+   "label": "calc()",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"width\": \"calc(100% - 140px)\" is not a length at div > div[1]. Hint: Use a fixed value, or let `flex` or `grid` size it; `minWidth` and `maxWidth` set bounds."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "044",
+   "group": "Layout",
+   "label": "min() / max() / clamp()",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"width\": \"clamp(20px, 50%, 90px)\" is not a length at div > div[1]. Hint: Use a fixed value, or let `flex` or `grid` size it; `minWidth` and `maxWidth` set bounds."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "045",
+   "group": "Layout",
+   "label": "var()",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"backgroundColor\": \"var(--c)\" is not a colour (expected a number at byte 4) at div > div[1]. Hint: There are no custom properties: write the value itself."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "046",
+   "group": "Layout",
+   "label": "em and rem units",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "047",
+   "group": "Layout",
+   "label": "vw and vh units",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "048",
+   "group": "Layout",
+   "label": "float",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"float\" at div > div[1] > div[1]. Hint: Floats are not supported: lay things side by side with `flex` (`flex justify-between`, or `ml-auto` on the item to push it right)."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.09
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.11
+   }
+  },
+  {
+   "id": "049",
+   "group": "Layout",
+   "label": "columns",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"columnCount\" at div > div[1]. Hint: Use `display: grid` with `gridTemplateColumns`."
+   },
+   "takumi": {
+    "verdict": "ignored",
+    "off": 2.07
+   },
+   "satori": {
+    "verdict": "ignored",
+    "off": 2.07
+   }
+  },
+  {
+   "id": "050",
+   "group": "Layout",
+   "label": "writing-mode: vertical-rl",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"writingMode\" at div > div[1]. Hint: Text runs in horizontal lines: turn a box with `rotate: 90deg`."
+   },
+   "takumi": {
+    "verdict": "ignored",
+    "off": 0.84
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 0.84
+   }
+  },
+  {
+   "id": "051",
+   "group": "Layout",
+   "label": "margin-inline / padding-block",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"marginInline\" at div > div[1]. Hint: Use the physical sides, such as `marginLeft` or `borderTopLeftRadius`: they do not follow `dir`."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "052",
+   "group": "Layout",
+   "label": "inset-inline",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"insetInline\" at div > div[1] > div[1]. Hint: Use the physical sides, such as `marginLeft` or `borderTopLeftRadius`: they do not follow `dir`."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "053",
+   "group": "Tables and lists",
+   "label": "table",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.04
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.04
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 19.49
+   }
+  },
+  {
+   "id": "054",
+   "group": "Tables and lists",
+   "label": "border-collapse",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.22
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.04
+   },
+   "satori": {
+    "verdict": "ignored",
+    "off": 5.62
+   }
+  },
+  {
+   "id": "055",
+   "group": "Tables and lists",
+   "label": "border-spacing",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.04
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.04
+   },
+   "satori": {
+    "verdict": "ignored",
+    "off": 24.14
+   }
+  },
+  {
+   "id": "056",
+   "group": "Tables and lists",
+   "label": "colspan and rowspan",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.02
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.01
+   },
+   "satori": {
+    "verdict": "ignored",
+    "off": 28.01
+   }
+  },
+  {
+   "id": "057",
+   "group": "Tables and lists",
+   "label": "caption",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.02
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.02
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 15.78
+   }
+  },
+  {
+   "id": "058",
+   "group": "Tables and lists",
+   "label": "table-layout: fixed",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.03
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.02
+   },
+   "satori": {
+    "verdict": "ignored",
+    "off": 18.49
+   }
+  },
+  {
+   "id": "059",
+   "group": "Tables and lists",
+   "label": "cells are centred by default",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 57.47
+   }
+  },
+  {
+   "id": "060",
+   "group": "Tables and lists",
+   "label": "height on a cell",
+   "treeframe": {
+    "verdict": "differs",
+    "off": 1.89
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "ignored",
+    "off": 44.6
+   }
+  },
+  {
+   "id": "061",
+   "group": "Tables and lists",
+   "label": "vertical-align in cells",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "ignored",
+    "off": 43.67
+   }
+  },
+  {
+   "id": "062",
+   "group": "Tables and lists",
+   "label": "ul: disc markers",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.03
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.03
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.03
+   }
+  },
+  {
+   "id": "063",
+   "group": "Tables and lists",
+   "label": "ol: numbers",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.03
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.03
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.04
+   }
+  },
+  {
+   "id": "064",
+   "group": "Tables and lists",
+   "label": "list-style-type: lower-roman",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.03
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.03
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.03
+   }
+  },
+  {
+   "id": "065",
+   "group": "Tables and lists",
+   "label": "list-style-type: square",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.03
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.03
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.03
+   }
+  },
+  {
+   "id": "066",
+   "group": "Tables and lists",
+   "label": "list-style-position: inside",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"listStylePosition\": list-style-position: inside (markers hang outside the item) at div > ul[1]. Hint: Use `disc`, `circle`, `square`, `decimal`, `lower-alpha`, `upper-alpha`, `lower-roman`, `upper-roman` or `none`; or `none`, and write the marker as text."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.03
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.2
+   }
+  },
+  {
+   "id": "067",
+   "group": "Text",
+   "label": "wrapping paragraph",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.09
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.08
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.19
+   }
+  },
+  {
+   "id": "068",
+   "group": "Text",
+   "label": "font-weight: 700",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "069",
+   "group": "Text",
+   "label": "letter-spacing",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.09
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.08
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.21
+   }
+  },
+  {
+   "id": "070",
+   "group": "Text",
+   "label": "word-spacing",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.09
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.08
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.21
+   }
+  },
+  {
+   "id": "071",
+   "group": "Text",
+   "label": "line-height",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.09
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.08
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.19
+   }
+  },
+  {
+   "id": "072",
+   "group": "Text",
+   "label": "text-align: center",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.1
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.1
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.29
+   }
+  },
+  {
+   "id": "073",
+   "group": "Text",
+   "label": "text-align: right",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.08
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.09
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.22
+   }
+  },
+  {
+   "id": "074",
+   "group": "Text",
+   "label": "text-align: justify",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.09
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.08
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.23
+   }
+  },
+  {
+   "id": "075",
+   "group": "Text",
+   "label": "text-align-last",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.09
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.08
+   },
+   "satori": {
+    "verdict": "ignored",
+    "off": 0.73
+   }
+  },
+  {
+   "id": "076",
+   "group": "Text",
+   "label": "text-indent",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"textIndent\" at div > div[1]. Hint: Indent with `paddingLeft` on the paragraph instead."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.08
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.19
+   }
+  },
+  {
+   "id": "077",
+   "group": "Text",
+   "label": "text-transform: uppercase",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.14
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.15
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.28
+   }
+  },
+  {
+   "id": "078",
+   "group": "Text",
+   "label": "text-transform: capitalize",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.09
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.1
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.15
+   }
+  },
+  {
+   "id": "079",
+   "group": "Text",
+   "label": "text-decoration: underline",
+   "treeframe": {
+    "verdict": "differs",
+    "off": 0.96
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.09
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 0.44
+   }
+  },
+  {
+   "id": "080",
+   "group": "Text",
+   "label": "decoration colour, style, thickness",
+   "treeframe": {
+    "verdict": "differs",
+    "off": 1.32
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.08
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 2.03
+   }
+  },
+  {
+   "id": "081",
+   "group": "Text",
+   "label": "text-underline-offset",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"textUnderlineOffset\" at div > div[1]. Hint: Not supported yet: the underline sits where the font puts it."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.08
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.19
+   }
+  },
+  {
+   "id": "082",
+   "group": "Text",
+   "label": "text-shadow",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.13
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.12
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 0.39
+   }
+  },
+  {
+   "id": "083",
+   "group": "Text",
+   "label": "text-shadow, blurred",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.09
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.08
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 0.32
+   }
+  },
+  {
+   "id": "084",
+   "group": "Text",
+   "label": "text-overflow: ellipsis",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.04
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.03
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.09
+   }
+  },
+  {
+   "id": "085",
+   "group": "Text",
+   "label": "line-clamp",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.08
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.07
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.15
+   }
+  },
+  {
+   "id": "086",
+   "group": "Text",
+   "label": "white-space: nowrap",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.05
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.04
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.09
+   }
+  },
+  {
+   "id": "087",
+   "group": "Text",
+   "label": "white-space: pre-wrap",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.01
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.01
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.01
+   }
+  },
+  {
+   "id": "088",
+   "group": "Text",
+   "label": "white-space: pre-line",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.01
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.01
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.02
+   }
+  },
+  {
+   "id": "089",
+   "group": "Text",
+   "label": "word-break: break-all",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.06
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.06
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.16
+   }
+  },
+  {
+   "id": "090",
+   "group": "Text",
+   "label": "overflow-wrap: anywhere",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.05
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.05
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.11
+   }
+  },
+  {
+   "id": "091",
+   "group": "Text",
+   "label": "text-wrap: balance",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"textWrap\" at div > div[1]. Hint: Use `whiteSpace`: `nowrap` keeps text on one line, `pre-wrap` keeps its spaces. Lines are not balanced."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.09
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.27
+   }
+  },
+  {
+   "id": "092",
+   "group": "Text",
+   "label": "hyphens (soft hyphen)",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.1
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.06
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.14
+   }
+  },
+  {
+   "id": "093",
+   "group": "Text",
+   "label": "font-feature-settings",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"fontFeatureSettings\" at div > div[1]. Hint: Not supported yet: numbers use the font's default figures."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.03
+   }
+  },
+  {
+   "id": "094",
+   "group": "Text",
+   "label": "font-variant-numeric",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"fontVariantNumeric\" at div > div[1]. Hint: Not supported yet: numbers use the font's default figures."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "095",
+   "group": "Text",
+   "label": "-webkit-text-stroke",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"WebkitTextStroke\" at div > div[1]. Hint: Text is filled in `color`, with no outline: `textShadow` can set it off."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.07
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.06
+   }
+  },
+  {
+   "id": "096",
+   "group": "Text",
+   "label": "background-clip: text",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"backgroundClip\" at div > div[1]. Hint: Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`)."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "097",
+   "group": "Text",
+   "label": "styled inline span",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.05
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.04
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.08
+   }
+  },
+  {
+   "id": "098",
+   "group": "Text",
+   "label": "inline span with padding, background",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.07
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.07
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.11
+   }
+  },
+  {
+   "id": "099",
+   "group": "Text",
+   "label": "box-decoration-break: clone",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.07
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.07
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 1.63
+   }
+  },
+  {
+   "id": "100",
+   "group": "Text",
+   "label": "inline span: font-size and baseline",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.07
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.04
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.06
+   }
+  },
+  {
+   "id": "101",
+   "group": "Text",
+   "label": "sub / sup",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.04
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.02
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 0.37
+   }
+  },
+  {
+   "id": "102",
+   "group": "Text",
+   "label": "vertical-align: middle, inline box",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "103",
+   "group": "Text",
+   "label": "Arabic shaping, right to left",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.1
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 1.3
+   }
+  },
+  {
+   "id": "104",
+   "group": "Text",
+   "label": "Hebrew and Latin mixed",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.04
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.04
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.01
+   }
+  },
+  {
+   "id": "105",
+   "group": "Text",
+   "label": "Devanagari clusters",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "106",
+   "group": "Text",
+   "label": "Thai line breaking",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.02
+   },
+   "takumi": {
+    "verdict": "differs",
+    "off": 3.11
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 3.47
+   }
+  },
+  {
+   "id": "107",
+   "group": "Text",
+   "label": "colour emoji (COLR font)",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "ignored",
+    "off": 1.84
+   },
+   "satori": {
+    "verdict": "ignored",
+    "off": 1.84
+   }
+  },
+  {
+   "id": "108",
+   "group": "Text",
+   "label": "direction: rtl, layout",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "109",
+   "group": "Colour and backgrounds",
+   "label": "hex, rgb(), hsl() colours",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "110",
+   "group": "Colour and backgrounds",
+   "label": "oklch()",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "111",
+   "group": "Colour and backgrounds",
+   "label": "color-mix()",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"backgroundColor\": \"color-mix(in srgb, #e11d48 40%, #2563eb)\" is not a colour TreeFrame mixes at div > div[1]. Hint: Write the colour as hex, `rgb()`, `hsl()`, `oklab()` or `oklch()`."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "112",
+   "group": "Colour and backgrounds",
+   "label": "currentColor",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "113",
+   "group": "Colour and backgrounds",
+   "label": "linear-gradient",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "114",
+   "group": "Colour and backgrounds",
+   "label": "linear-gradient in oklch",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"backgroundImage\": gradient colour space \"oklch\" at div > div[1]"
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "115",
+   "group": "Colour and backgrounds",
+   "label": "radial-gradient",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "116",
+   "group": "Colour and backgrounds",
+   "label": "conic-gradient",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"backgroundImage\": background-image \"conic-gradient()\" (TreeFrame draws linear and radial gradients) at div > div[1]. Hint: Use `linear-gradient()` or `radial-gradient()`."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "117",
+   "group": "Colour and backgrounds",
+   "label": "repeating-linear-gradient",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"backgroundImage\": background-image \"repeating-linear-gradient()\" (TreeFrame draws linear and radial gradients) at div > div[1]. Hint: Write the stops out in one `linear-gradient()` or `radial-gradient()`."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "118",
+   "group": "Colour and backgrounds",
+   "label": "repeating-radial-gradient",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"backgroundImage\": background-image \"repeating-radial-gradient()\" (TreeFrame draws linear and radial gradients) at div > div[1]. Hint: Write the stops out in one `linear-gradient()` or `radial-gradient()`."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "119",
+   "group": "Colour and backgrounds",
+   "label": "several backgrounds",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"backgroundImage\": \"#2563eb80), linear-gradient(0deg\" is not a colour (expected a hex digit at byte 9) at div > div[1]. Hint: A box has one background image: put another box behind it, absolutely placed, for each further one."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "120",
+   "group": "Colour and backgrounds",
+   "label": "background-image: url()",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"backgroundImage\": background-image \"url()\" (TreeFrame draws linear and radial gradients) at div > div[1]. Hint: Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`)."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "121",
+   "group": "Colour and backgrounds",
+   "label": "background-size, position, repeat",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"backgroundSize\" at div > div[1]. Hint: Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`)."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "122",
+   "group": "Colour and backgrounds",
+   "label": "background-clip / origin",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"backgroundClip\" at div > div[1]. Hint: Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`)."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "123",
+   "group": "Colour and backgrounds",
+   "label": "background-blend-mode",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "124",
+   "group": "Colour and backgrounds",
+   "label": "light-dark()",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"backgroundColor\": \"light-dark(#16a34a, #e11d48)\" is not a colour (expected a number at byte 11) at div > div[1]. Hint: Write the colour as hex, `rgb()`, `hsl()`, `oklab()` or `oklch()`."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "125",
+   "group": "Borders and effects",
+   "label": "border: solid",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "126",
+   "group": "Borders and effects",
+   "label": "border: dashed",
+   "treeframe": {
+    "verdict": "differs",
+    "off": 1.59
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "127",
+   "group": "Borders and effects",
+   "label": "border: dotted",
+   "treeframe": {
+    "verdict": "differs",
+    "off": 2.8
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.01
+   }
+  },
+  {
+   "id": "128",
+   "group": "Borders and effects",
+   "label": "border: double",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "129",
+   "group": "Borders and effects",
+   "label": "border: inset / groove",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"border\": border \"10px groove #e11d48\" at div > div[1]"
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "130",
+   "group": "Borders and effects",
+   "label": "different colour per side",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.09
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.09
+   }
+  },
+  {
+   "id": "131",
+   "group": "Borders and effects",
+   "label": "border-radius",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "132",
+   "group": "Borders and effects",
+   "label": "elliptical corners",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"borderRadius\": \"60px 20px / 20px 40px\" is not one to four values at div > div[1]. Hint: A corner has one radius: give a single length or percentage."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "133",
+   "group": "Borders and effects",
+   "label": "border-radius with border",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.19
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.21
+   }
+  },
+  {
+   "id": "134",
+   "group": "Borders and effects",
+   "label": "border-image",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"borderImage\" at div > div[1]. Hint: Not supported: give an outer box the gradient as its `backgroundImage` and a padding as wide as the border."
+   },
+   "takumi": {
+    "verdict": "differs",
+    "off": 10.94
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 10.94
+   }
+  },
+  {
+   "id": "135",
+   "group": "Borders and effects",
+   "label": "outline",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"outline\" at div > div[1]. Hint: Use a ring, which takes no room either: `ring-2 ring-sky-500`, or a `boxShadow` of `0 0 0 2px` in the style object."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "136",
+   "group": "Borders and effects",
+   "label": "box-shadow",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "137",
+   "group": "Borders and effects",
+   "label": "box-shadow: spread, several",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "138",
+   "group": "Borders and effects",
+   "label": "box-shadow: inset",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "139",
+   "group": "Borders and effects",
+   "label": "opacity",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "140",
+   "group": "Borders and effects",
+   "label": "overflow: hidden",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "141",
+   "group": "Borders and effects",
+   "label": "overflow: hidden with round corners",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "142",
+   "group": "Borders and effects",
+   "label": "filter: blur()",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"filter\": filter \"blur(4px)\" (TreeFrame has only drop-shadow()) at div > div[1]. Hint: The only filter is `drop-shadow()`: use the colour you want directly, and `opacity` for the whole box."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "143",
+   "group": "Borders and effects",
+   "label": "filter: drop-shadow()",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "144",
+   "group": "Borders and effects",
+   "label": "filter: grayscale(), brightness()",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"filter\": filter \"grayscale(1)\" (TreeFrame has only drop-shadow()) at div > div[1]. Hint: The only filter is `drop-shadow()`: use the colour you want directly, and `opacity` for the whole box."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "145",
+   "group": "Borders and effects",
+   "label": "backdrop-filter",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"backdropFilter\" at div > div[1] > div[2]. Hint: The only filter is `drop-shadow-*`: use the colour you want directly."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "146",
+   "group": "Borders and effects",
+   "label": "mix-blend-mode",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "147",
+   "group": "Borders and effects",
+   "label": "mask-image: gradient",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "148",
+   "group": "Borders and effects",
+   "label": "mask-image: url()",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "149",
+   "group": "Borders and effects",
+   "label": "mask-composite",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"maskImage\": \"#000000 0\" is not a colour (expected a hex digit at byte 7) at div > div[1]"
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "150",
+   "group": "Borders and effects",
+   "label": "clip-path: circle()",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"clipPath\" at div > div[1]. Hint: Not supported: clip to a rounded box with `overflow: hidden` and `borderRadius`, or fade with `maskImage`."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "151",
+   "group": "Borders and effects",
+   "label": "clip-path: polygon()",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"clipPath\" at div > div[1]. Hint: Not supported: clip to a rounded box with `overflow: hidden` and `borderRadius`, or fade with `maskImage`."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "152",
+   "group": "Borders and effects",
+   "label": "clip-path: inset(round)",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"clipPath\" at div > div[1]. Hint: Not supported: clip to a rounded box with `overflow: hidden` and `borderRadius`, or fade with `maskImage`."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "153",
+   "group": "Transforms",
+   "label": "rotate",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "154",
+   "group": "Transforms",
+   "label": "scale",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "155",
+   "group": "Transforms",
+   "label": "translate",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "156",
+   "group": "Transforms",
+   "label": "transform: rotate() scale()",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"transform\" at div > div[1]. Hint: Use `rotate`, `scale` and `translate`, each a property of its own; there is no skew or matrix."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "157",
+   "group": "Transforms",
+   "label": "transform: skewX()",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"transform\" at div > div[1]. Hint: Use `rotate`, `scale` and `translate`, each a property of its own; there is no skew or matrix."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "158",
+   "group": "Transforms",
+   "label": "transform: matrix()",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"transform\" at div > div[1]. Hint: Use `rotate`, `scale` and `translate`, each a property of its own; there is no skew or matrix."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "159",
+   "group": "Transforms",
+   "label": "transform-origin",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"transform\" at div > div[1]. Hint: Use `rotate`, `scale` and `translate`, each a property of its own; there is no skew or matrix."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "160",
+   "group": "Transforms",
+   "label": "3D: perspective, rotateY()",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"transform\" at div > div[1]. Hint: Use `rotate`, `scale` and `translate`, each a property of its own; there is no skew or matrix."
+   },
+   "takumi": {
+    "verdict": "ignored",
+    "off": 5.54
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 2.86
+   }
+  },
+  {
+   "id": "161",
+   "group": "Images and SVG",
+   "label": "img",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "162",
+   "group": "Images and SVG",
+   "label": "object-fit: cover",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "163",
+   "group": "Images and SVG",
+   "label": "object-fit: contain",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "164",
+   "group": "Images and SVG",
+   "label": "object-position",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"objectPosition\" at div > img[1]. Hint: Not supported yet: the image is centred in its box. Crop its bytes first."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.13
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.13
+   }
+  },
+  {
+   "id": "165",
+   "group": "Images and SVG",
+   "label": "object-fit: none",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_INVALID: style property \"objectFit\": object-fit \"none\" at div > img[1]. Hint: Use `contain`, `cover` or `fill`, with a `width` and `height` as large as you want the image."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "ignored",
+    "off": 17.07
+   }
+  },
+  {
+   "id": "166",
+   "group": "Images and SVG",
+   "label": "img with radius and border",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0.01
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0.02
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0.03
+   }
+  },
+  {
+   "id": "167",
+   "group": "Images and SVG",
+   "label": "svg: path, rect, circle",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "168",
+   "group": "Images and SVG",
+   "label": "svg: strokes and dashes",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: property \"strokeDasharray\" on <line> at div > svg[1] > line[1]"
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "169",
+   "group": "Images and SVG",
+   "label": "svg: transform on g",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: property \"transform\" on <g> at div > svg[1] > g[1]"
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "170",
+   "group": "Images and SVG",
+   "label": "svg: linearGradient",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: SVG element \"defs\" at div > svg[1] > defs[1]"
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "171",
+   "group": "Images and SVG",
+   "label": "svg: use",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: SVG element \"defs\" at div > svg[1] > defs[1]"
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "172",
+   "group": "Images and SVG",
+   "label": "svg: text",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: SVG element \"text\" at div > svg[1] > text[1]"
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "173",
+   "group": "Ways to write styles",
+   "label": "a stylesheet with class selectors",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: tag \"style\" at div > style[1]. Hint: Send only the content to draw: a tree of `div`, `p`, `span` and the other supported tags. Styles go in `className` or `style`."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "174",
+   "group": "Ways to write styles",
+   "label": "::before with content",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: tag \"style\" at div > style[1]. Hint: Send only the content to draw: a tree of `div`, `p`, `span` and the other supported tags. Styles go in `className` or `style`."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "175",
+   "group": "Ways to write styles",
+   "label": "@media (min-width)",
+   "treeframe": {
+    "verdict": "error",
+    "message": "ERR_TREEFRAME_UNSUPPORTED: tag \"style\" at div > style[1]. Hint: Send only the content to draw: a tree of `div`, `p`, `span` and the other supported tags. Styles go in `className` or `style`."
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "176",
+   "group": "Ways to write styles",
+   "label": "Tailwind classes",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  }
+ ],
+ "formats": [
+  {
+   "label": "PNG",
+   "treeframe": true,
+   "takumi": true,
+   "satori": false
+  },
+  {
+   "label": "JPEG",
+   "treeframe": true,
+   "takumi": true,
+   "satori": false
+  },
+  {
+   "label": "WebP",
+   "treeframe": true,
+   "takumi": true,
+   "satori": false
+  },
+  {
+   "label": "AVIF",
+   "treeframe": true,
+   "takumi": false,
+   "satori": false
+  },
+  {
+   "label": "ICO",
+   "treeframe": false,
+   "takumi": true,
+   "satori": false
+  },
+  {
+   "label": "SVG",
+   "treeframe": true,
+   "takumi": true,
+   "satori": true
+  },
+  {
+   "label": "Animated PNG",
+   "treeframe": false,
+   "takumi": true,
+   "satori": false
+  },
+  {
+   "label": "Animated GIF",
+   "treeframe": false,
+   "takumi": true,
+   "satori": false
+  },
+  {
+   "label": "Animated WebP",
+   "treeframe": false,
+   "takumi": true,
+   "satori": false
+  }
+ ],
+ "mistakes": [
+  {
+   "label": "A property that does not exist (`backgroundColour`)",
+   "treeframe": true,
+   "takumi": false,
+   "satori": false
+  },
+  {
+   "label": "A value that does not exist (`display: flexx`)",
+   "treeframe": true,
+   "takumi": false,
+   "satori": true
+  },
+  {
+   "label": "A length with an unknown unit (`width: 80pxx`)",
+   "treeframe": true,
+   "takumi": false,
+   "satori": false
+  },
+  {
+   "label": "A colour that is not one (`#12345g`)",
+   "treeframe": true,
+   "takumi": false,
+   "satori": false
+  },
+  {
+   "label": "An image that was never given",
+   "treeframe": true,
+   "takumi": false,
+   "satori": true
+  },
+  {
+   "label": "An element that does not exist (`<dvi>`)",
+   "treeframe": true,
+   "takumi": false,
+   "satori": false
+  }
+ ]
+}
