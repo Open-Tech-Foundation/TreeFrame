@@ -150,7 +150,7 @@ fn add_bundled(collection: &mut Collection) {
     for bundled in otf_fonts_bundled::FONTS {
         // The fonts are fixed and tested to load; one that did not would
         // only be a fallback the less.
-        let Ok(font) = Font::from_bytes(Arc::from(bundled.data), 0) else {
+        let Ok(font) = Font::from_static(bundled.data, 0) else {
             continue;
         };
         let info = font.info();

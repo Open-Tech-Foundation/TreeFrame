@@ -45,7 +45,8 @@ All notable changes to this project are documented here. The format follows
 - Focus: `Document::set_focus`, passed on by `AccessTree::focus`.
 - `tsr bench:frame`: the time a frame of an interface takes after a small change, with its
   first numbers in `bench/frame.json`.
-- Fonts 0.11, 2D-Engine 0.7 and Pixels 0.10.
+- Fonts 0.12, 2D-Engine 0.8 and Pixels 0.11. The bundled fonts are used where they are
+  compiled in, with no copy on the heap.
 - `white-space`, `word-break` and `overflow-wrap` are each element's own inside a
   paragraph, `break-spaces` wraps at its spaces, and `word-spacing` and `text-align-last`
   are new `style` properties (D15).

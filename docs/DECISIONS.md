@@ -251,7 +251,7 @@ work. Stable identity across updates is M3's.
 *Checked:* the adapter, in `scripts/typeset/` until Typeset switches, gives the PDFs
 Typeset's tests write byte for byte (`tsr typeset:check`).
 
-## D15: Text as Fonts 0.11 lays it out, in whole pixels
+## D15: Text as Fonts lays it out, in whole pixels
 2026-12-30. Changes Typeset's output, for its switch to take over.
 
 - **Whole pixels:** Fonts' `whole_pixels` replaces our own rounding, which only covered

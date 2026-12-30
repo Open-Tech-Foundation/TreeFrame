@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use otf_2d_engine_color::{BlendMode, BlendSpace, Color as EngineColor};
 use otf_2d_engine_draw::{Ink, parse_path};
 use otf_2d_engine_geom::{
-    Affine, Path, PathBuilder, PathEl, Point, Rect as GeomRect, RectRadii, Vec2,
+    Affine, CornerRadii, Path, PathBuilder, PathEl, Point, Rect as GeomRect, RectRadii, Vec2,
 };
 use otf_2d_engine_scene::{
     BoxShadow, Cap, ColorStop, ContentTag, Dash, DropShadow, EncodeError, Extend, FillRule,
@@ -927,7 +927,7 @@ impl<'p> Painter<'p, '_> {
             let [tl, tr, br, bl] = r.map(f64::from);
             let shadow = BoxShadow {
                 rect,
-                radii: RectRadii::new(tl, tr, br, bl),
+                radii: RectRadii::new(tl, tr, br, bl).into(),
                 offset: Vec2::new(dx, dy),
                 blur,
                 spread,
@@ -973,9 +973,18 @@ impl<'p> Painter<'p, '_> {
         color: EngineColor,
         outer: Affine,
     ) -> Result<(), Error> {
-        let path = |(rect, radii): (GeomRect, RectRadii)| {
+        // Corners are circular here, so either radius of one will do.
+        let path = |(rect, r): (GeomRect, CornerRadii)| {
             let mut b = PathBuilder::new();
-            b.rounded_rect(rect, radii);
+            b.rounded_rect(
+                rect,
+                RectRadii::new(
+                    r.top_left.x,
+                    r.top_right.x,
+                    r.bottom_right.x,
+                    r.bottom_left.x,
+                ),
+            );
             b.build()
         };
         let around = |rect: GeomRect| {
@@ -1030,12 +1039,7 @@ impl<'p> Painter<'p, '_> {
                 rect.x1 - tuck,
                 rect.y1 - tuck,
             ),
-            RectRadii::new(
-                less(radii.top_left),
-                less(radii.top_right),
-                less(radii.bottom_right),
-                less(radii.bottom_left),
-            ),
+            radii.map(|r| Vec2::new(less(r.x), less(r.y))),
         ));
         if centered {
             if shadow.spread < 0.0 {
