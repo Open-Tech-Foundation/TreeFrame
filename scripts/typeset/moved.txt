@@ -13,6 +13,10 @@
 # - svg-goldens/masks.svg also writes a mask's tiles where they lie, not at the
 #   origin and moved into place, now that 2D-Engine writes such patterns
 #   rightly (its D-114). Chrome draws it as before, to the pixel.
+# - PDF 0.7, which Typeset is not on yet, packs streams with Compress 0.4 and
+#   writes letter-spaced words so that they read back whole. Pixels
+#   0.11 packs the PNGs in article, badge, masks and span-images.svg so too.
+#   Every page and image has the pixels it had.
 #
 # Each golden there is a rendering of Chrome's for is closer to it than before
 # (`tsr chrome:check`). Every PDF has the text it had, on the pages it had.
@@ -38,9 +42,9 @@ e336aac6f7dfdad80d7cfc012bdba78ad5f37d5f3975425570eb1e3d8147c12a  golden/stateme
 602f7da17862259e6912599006cc1944d102a83fa3f687a7cc8526ebcf5498a5  golden/statement-page-40.png
 8f7054d8cc3d72b498def41a8afc450f4b970aa4a86e272d602e48fd91d545c0  golden/statement-pages.png
 8c4a8fd73933cb493ca19d1327ea3d6ec4c2d7d36fff132a9179a4edff7814ab  golden/tables.png
-959537448209fb4fd9f5dd0591ea3727d6761890ce683476fb519b6e736b2f31  shadow-card.pdf
-16b0f3997d2c5afeb5555a6750fc223cb3433412b90ad7228202fb2fedf3d0fa  svg-goldens/article.svg
-2375b2aa01778692902dc23c8b9acd7d82a94abea32a50a203484a96435513c6  svg-goldens/badge.svg
+d7aa00dce91e8a68cb6536511b0a5c1ebe6008d592a2fe94ebb7eabd8ab2e9d2  shadow-card.pdf
+ead52b64abe372bc0f342455f57935881a45954693677dfb4c4195bcfdfcb8e8  svg-goldens/article.svg
+6be6571d3c5aa9afd228214389a1246c2e9d024b12b8927df3bd1696faf711bc  svg-goldens/badge.svg
 2d26934a378d773eeae48641fce9612418a4768533ad29d9d0220ca170cc040e  svg-goldens/blend-modes.svg
 28eb992cac43eaa061b495bde7b5d465a4ddf79ac27e07cb8b9d1dfbb60ef292  svg-goldens/cast-shadows.svg
 e828f6feefc20fc0ce18a7c3c61de5e6004c66d6a8c28263637f5a88cbc13cec  svg-goldens/certificate.svg
@@ -48,7 +52,7 @@ e828f6feefc20fc0ce18a7c3c61de5e6004c66d6a8c28263637f5a88cbc13cec  svg-goldens/ce
 49d4c503f67e3eabaf9f37037a8ac734cfd1fe977fc4acda86e864d2ebaeff81  svg-goldens/inline-boxes.svg
 707dab238b0819a498637fe6428147a1f036b1b40729c08908531eeb53162e17  svg-goldens/inset-shadows.svg
 f670541d1c880eb0e5bff4d575543ae22aa17fa29b8edacfeacaab714ad2d765  svg-goldens/invoice.svg
-3ff926d178dfe53120614b07efa4b5b7e36a173b42362d37f840556e2efc8c64  svg-goldens/masks.svg
+fb7fa069c06c8d6aea01d0e16a647168f7b0e67b053fffb658a7b78d990c2362  svg-goldens/masks.svg
 50312536f71c89cb7110068e60ddd3336c7f451903d64e7143dc5311d077b6fa  svg-goldens/radial-gradients.svg
 80166f240c2f1dafe8b0c844b9b9d01b46b26ccebf393fbc6336c2b22b606e3a  svg-goldens/report.svg
 3add9a7c81aee7772abca01dd8439713563ac9ed9d0df91089e85691acf44584  svg-goldens/scheme-card-dark.svg
@@ -57,32 +61,32 @@ f670541d1c880eb0e5bff4d575543ae22aa17fa29b8edacfeacaab714ad2d765  svg-goldens/in
 e57de544e196ada77d571c57e50e3d926eafe9870c23c31cef0134c474d680b2  svg-goldens/social-card.svg
 bd3409196a5a78e27fbef4738f060ebbd5a9b725f2f703d7810209625e643b14  svg-goldens/span-blocks.svg
 f188c407dece97a42593fc42190f59f04af755bc5d279ecb6ee0fa711a1534d7  svg-goldens/span-icons.svg
-4bd40c0d0014bb968d2d4842e9bbadc7a2b54d803ec5c670701f18799223c00c  svg-goldens/span-images.svg
+0f8c115d2011b788baa60758b2832370a32d2303d518ef8f434a9a4e746b9c02  svg-goldens/span-images.svg
 08a35cb9767741e4c85ea02a9431c94250444a6cc515e01f4f4a020eba46f5e2  svg-goldens/tables.svg
-0072bd5c7e2ff0eb6cffa6732e5c8ffc69bed9a1179f77d6323082255d35bf90  verapdf/1a/fail-no-profile.pdf
-b33dc3cb860514d08b1e250ded66499df1260ab6c2d07fda62e80d06a2a9a6d7  verapdf/1a/pass-small.pdf
-0072bd5c7e2ff0eb6cffa6732e5c8ffc69bed9a1179f77d6323082255d35bf90  verapdf/1b/fail-no-profile.pdf
-ad75a3da505711f734ba32cd071ab66a9d727c0e3c5595e6018b3d87b1f4001f  verapdf/1b/pass-small.pdf
-0072bd5c7e2ff0eb6cffa6732e5c8ffc69bed9a1179f77d6323082255d35bf90  verapdf/2a/fail-no-profile.pdf
-38cbd3028e5ca8a6b8177f4c80a570c55072b0eaf4828c057853a0b60a71b58c  verapdf/2a/pass-both.pdf
-2ed92b5851c29400a582fcf27fd0c3537e133fab38c5f3f0ed6a19fbe08c08bd  verapdf/2a/pass-small.pdf
-0072bd5c7e2ff0eb6cffa6732e5c8ffc69bed9a1179f77d6323082255d35bf90  verapdf/2b/fail-no-profile.pdf
-a5a854245cd7673cd463973095fd983966ebc0e42a6836d836db4f1f52d97029  verapdf/2b/pass-invoice.pdf
-e17637349c7cd15666dc1a5d313ba3377ae715f053e05b9e20e34001ecbe51ae  verapdf/2b/pass-report.pdf
-b8afc13920e059ba7c150d72314b2dcbf954140d02e7dba5c7a920a52fe0cdff  verapdf/2b/pass-small.pdf
-2eaa17f05646cba23c5794ddd0bbc1c46fc34f2921a4eadaa0b86d29bd3a0a65  verapdf/2b/pass-statement.pdf
-0072bd5c7e2ff0eb6cffa6732e5c8ffc69bed9a1179f77d6323082255d35bf90  verapdf/2u/fail-no-profile.pdf
-87944c246865518adaf86702e90e417f8f424a06197f7c71505e68792c515a57  verapdf/2u/pass-small.pdf
-0072bd5c7e2ff0eb6cffa6732e5c8ffc69bed9a1179f77d6323082255d35bf90  verapdf/3a/fail-no-profile.pdf
-0d17a0ceb7941e85f60af01718621bbe80b2002e15d4ce699748179059eb5894  verapdf/3a/pass-small.pdf
-0072bd5c7e2ff0eb6cffa6732e5c8ffc69bed9a1179f77d6323082255d35bf90  verapdf/3b/fail-no-profile.pdf
-c6f6c675fa129ac43aa1e28135f99dc24f95a98454b92fca74edb61cee1655e8  verapdf/3b/pass-small.pdf
-0072bd5c7e2ff0eb6cffa6732e5c8ffc69bed9a1179f77d6323082255d35bf90  verapdf/3u/fail-no-profile.pdf
-cc88e31ccb77c7ffa712e4431eb3ca014b4a683f59292d245cf4f3b2673958ca  verapdf/3u/pass-small.pdf
-0072bd5c7e2ff0eb6cffa6732e5c8ffc69bed9a1179f77d6323082255d35bf90  verapdf/ua1/fail-no-profile.pdf
-38cbd3028e5ca8a6b8177f4c80a570c55072b0eaf4828c057853a0b60a71b58c  verapdf/ua1/pass-both.pdf
-5e269160b71fa5d1583b3f5868cdd3339acc40c93f6b7f6b51ced292db837699  verapdf/ua1/pass-invoice.pdf
-d78960fd7b905308cbc9ea2539abe3dbfd7dd92dc1283fe6658fe9aaf126253d  verapdf/ua1/pass-repeated-header.pdf
-42b692c1b0c838f29557d20a1464660a1d1f87e9b81dce306f548df845d7479b  verapdf/ua1/pass-report.pdf
-3aa1f9648463c91f5300a5f7bc2541d30facd486de10f2bdae8106c4983d81eb  verapdf/ua1/pass-small.pdf
-f207240cb8575cf2da609ec4b068f19c82f86f1f6f11e6429aa4ce08ef3f62b2  verapdf/ua1/pass-statement.pdf
+62e0c0de2131e38a575ff2d55a9db072d3e8ba957c01cee12bbc1931a663f88b  verapdf/1a/fail-no-profile.pdf
+7cbadbae60d319668a653ec3a9d6e2ec2b143d1a20e6c6ddb85ce7eff5ef92fd  verapdf/1a/pass-small.pdf
+62e0c0de2131e38a575ff2d55a9db072d3e8ba957c01cee12bbc1931a663f88b  verapdf/1b/fail-no-profile.pdf
+d559c712847a29b7b9c9a767cf536fc34d7f2cacf590fd1da6bafcc0a022fc22  verapdf/1b/pass-small.pdf
+62e0c0de2131e38a575ff2d55a9db072d3e8ba957c01cee12bbc1931a663f88b  verapdf/2a/fail-no-profile.pdf
+2f6bcde6be82592a67c39efc9067b5cf4d13db00e650a9b83320d2e48c4e6c6b  verapdf/2a/pass-both.pdf
+010ad7818a28082a81709826762ea1897f531e52079e927e876d65cb0f022ee8  verapdf/2a/pass-small.pdf
+62e0c0de2131e38a575ff2d55a9db072d3e8ba957c01cee12bbc1931a663f88b  verapdf/2b/fail-no-profile.pdf
+a8aff21cd6ebfbe841d5eddc7eb93cb319087c364798d28478380c6da7fa234b  verapdf/2b/pass-invoice.pdf
+bee5f19f41c89f0ad33fb32a0bd4c395a0db2865f6d9da4eece2a085a7a30d99  verapdf/2b/pass-report.pdf
+433c0d171bb72e26f4f164ed71c04f96415321e57b054d6fc842ee2e934f9ff6  verapdf/2b/pass-small.pdf
+0ca75440b4e5c10ca7da67de4f058ea076bc8aa6f0e917b07e42c135ea8867b5  verapdf/2b/pass-statement.pdf
+62e0c0de2131e38a575ff2d55a9db072d3e8ba957c01cee12bbc1931a663f88b  verapdf/2u/fail-no-profile.pdf
+decd4fb7e1681186d12869cad9393d194bda5e5cc0c88c5c58670c3f38e9f88d  verapdf/2u/pass-small.pdf
+62e0c0de2131e38a575ff2d55a9db072d3e8ba957c01cee12bbc1931a663f88b  verapdf/3a/fail-no-profile.pdf
+fcb9edc6c930bffdf5b97cd5c152648b07960a0cf9df615f77a0af5b7f3623b1  verapdf/3a/pass-small.pdf
+62e0c0de2131e38a575ff2d55a9db072d3e8ba957c01cee12bbc1931a663f88b  verapdf/3b/fail-no-profile.pdf
+651cf8d632217cf6dbb0acbe66070e1845dfc2c2ce48eb77545901fef84bda26  verapdf/3b/pass-small.pdf
+62e0c0de2131e38a575ff2d55a9db072d3e8ba957c01cee12bbc1931a663f88b  verapdf/3u/fail-no-profile.pdf
+588b094d4edb1482c21bcef486b31059b575607a21cfec2d0ec2f264090f51a4  verapdf/3u/pass-small.pdf
+62e0c0de2131e38a575ff2d55a9db072d3e8ba957c01cee12bbc1931a663f88b  verapdf/ua1/fail-no-profile.pdf
+2f6bcde6be82592a67c39efc9067b5cf4d13db00e650a9b83320d2e48c4e6c6b  verapdf/ua1/pass-both.pdf
+b501e36cbef4518ea66f660ec21d697ae15df1aa0c99ff893e8941a805daa314  verapdf/ua1/pass-invoice.pdf
+0ded62111717ac35ad528a7ce20adef9192c3f938264e06505493ecd8b1187a4  verapdf/ua1/pass-repeated-header.pdf
+3941fd14b1d4097e5d698b76721280a282eaab9be6e5d9ddcaf39e0f4ff8564f  verapdf/ua1/pass-report.pdf
+e2cee7a9a3976ea164a1408c5fcb9c77d4abc93bbfd81feb5c42df2741b519d1  verapdf/ua1/pass-small.pdf
+426bd257688f4f743b08a3bf62147b95ed47542d90972cf23e24e2dd08d8ff8c  verapdf/ua1/pass-statement.pdf
