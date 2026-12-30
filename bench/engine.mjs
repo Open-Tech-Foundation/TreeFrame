@@ -2,6 +2,9 @@
 // the times and the output's size as JSON. Run by run.mjs, one process each.
 //
 // node engine.mjs <engine> <template> <seconds> <out>
+//
+// With `<n>x` for seconds: n renders, and the process's peak memory in kB
+// (run.mjs). The engine `none` loads nothing: Node by itself.
 import { readFileSync, writeFileSync } from "node:fs";
 import { templates, toElements } from "./templates.mjs";
 
@@ -34,7 +37,19 @@ const engines = {
   },
 };
 
+const peak = () => Number(/^VmHWM:\s*(\d+)/m.exec(readFileSync("/proc/self/status", "utf8"))[1]);
+if (engine === "none") {
+  console.log(JSON.stringify({ peak: peak() }));
+  process.exit(0);
+}
 const render = await engines[engine]();
+if (seconds.endsWith("x")) {
+  let last;
+  for (let i = 0; i < parseInt(seconds, 10); i += 1) last = await render();
+  writeFileSync(out, last);
+  console.log(JSON.stringify({ peak: peak() }));
+  process.exit(0);
+}
 const budget = Number(seconds) * 1000;
 let start = performance.now();
 let output = await render();

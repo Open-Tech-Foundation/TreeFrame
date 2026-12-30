@@ -150,14 +150,16 @@ Drawn 2026-12-30 with TreeFrame 0.1.0, Takumi 2.25.1, Satori 0.67.2 (its SVG dra
 
 [Every feature, library by library](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/bench/compare/COMPARISON.md).
 
-### Speed
+### Speed and memory
 
 <!-- bench:start (written by `tsr bench`; do not edit) -->
-| Template | Library | Median time | File |
-| --- | --- | ---: | ---: |
-| Social card, 1200 × 630 | **TreeFrame** | 17.2 ms | 42 kB |
-|  | Takumi 2.23.2 | 2.83 ms | 33 kB |
-|  | Satori 0.67.1 + resvg-js 2.6.2 | 19.5 ms | 36 kB |
+| Template | Library | Median time | Peak memory, 1 image | Peak memory, 100 images | File |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Social card, 1200 × 630 | **TreeFrame** | 18.7 ms | 18.0 MB | 24.7 MB | 42 kB |
+|  | Takumi 2.25.1 | 2.41 ms | 70.8 MB | 77.0 MB | 33 kB |
+|  | Satori 0.67.2 + resvg-js 2.6.2 | 20.1 ms | 156 MB | 526 MB | 36 kB |
+
+Memory is the whole process's: 52.9 MB of it is Node by itself, which TreeFrame, a Rust program here, does without.
 
 Measured 2026-12-30 on Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz, Node v26.15.0.
 <!-- bench:end -->
@@ -171,14 +173,14 @@ the template and the script.
 
 ### Reproduce these results
 
-Both tables are written by the scripts that measure them. You need Rust, Node 24 or
+These tables are written by the scripts that measure them. You need Rust, Node 24 or
 later, [tsr](https://tsr.opentechf.org), and Chrome or Chromium for the features:
 
 ```sh
 git clone https://github.com/Open-Tech-Foundation/TreeFrame
 cd TreeFrame
 tsr compare   # the features: a few seconds once built; pictures in target/compare/index.html
-tsr bench     # the speed: on a machine doing nothing else
+tsr bench     # the speed and memory: on Linux, on a machine doing nothing else
 ```
 
 The libraries' versions are pinned in `bench/package.json`. Chrome is the one you have

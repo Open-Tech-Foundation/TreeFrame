@@ -5,26 +5,43 @@
     "treeframe": "0.1.0",
     "date": "2026-12-30"
   },
+  "counts": [
+    1,
+    100
+  ],
+  "node": 52872,
   "rows": [
     {
       "template": "Social card, 1200 × 630",
       "engine": "TreeFrame",
-      "ms": 17.2,
-      "renders": 176,
+      "ms": 18.7,
+      "renders": 160,
+      "peaks": [
+        17968,
+        24656
+      ],
       "bytes": 42258
     },
     {
       "template": "Social card, 1200 × 630",
-      "engine": "Takumi 2.23.2",
-      "ms": 2.83,
-      "renders": 1056,
-      "bytes": 33465
+      "engine": "Takumi 2.25.1",
+      "ms": 2.41,
+      "renders": 1244,
+      "peaks": [
+        70824,
+        76996
+      ],
+      "bytes": 33408
     },
     {
       "template": "Social card, 1200 × 630",
-      "engine": "Satori 0.67.1 + resvg-js 2.6.2",
-      "ms": 19.5,
-      "renders": 154,
+      "engine": "Satori 0.67.2 + resvg-js 2.6.2",
+      "ms": 20.1,
+      "renders": 152,
+      "peaks": [
+        156392,
+        525668
+      ],
       "bytes": 36211
     }
   ]

@@ -145,7 +145,7 @@ run = "cargo build --release -p otf-treeframe --example frame && node bench/fram
 [tasks."bench:profile"]
 run = "./scripts/profile-frame.sh"
 
-# Fails if the README's speed table is not what bench/results.json gives.
+# Fails if the README's speed and memory table is not what bench/results.json gives.
 [tasks."bench:check"]
 run = "node bench/run.mjs --check"
 
