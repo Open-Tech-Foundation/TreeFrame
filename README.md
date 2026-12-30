@@ -172,12 +172,12 @@ Drawn 2026-12-30 with TreeFrame 0.1.0, Takumi 2.25.1, Satori 0.67.2 (its SVG dra
 <!-- bench:start (written by `tsr bench`; do not edit) -->
 | Template | Library | Called from | Median time | Peak memory, 1 image | Peak memory, 100 images | File |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
-| Social card, 1200 × 630 | **TreeFrame** | Rust | 17.7 ms | 18.0 MB | 25.1 MB | 42 kB |
-|  | Takumi 2.25.1 | Rust | 2.29 ms | 18.4 MB | 22.5 MB | 33 kB |
-|  | Takumi 2.25.1 | Node | 2.41 ms | 70.8 MB | 76.8 MB | 33 kB |
-|  | Satori 0.67.2 + resvg-js 2.6.2 | Node | 20.1 ms | 155 MB | 521 MB | 36 kB |
+| Social card, 1200 × 630 | **TreeFrame** | Rust | 16.9 ms | 18.5 MB | 25.2 MB | 34 kB |
+|  | Takumi 2.25.1 | Rust | 2.29 ms | 18.2 MB | 22.4 MB | 33 kB |
+|  | Takumi 2.25.1 | Node | 2.40 ms | 70.1 MB | 75.7 MB | 33 kB |
+|  | Satori 0.67.2 + resvg-js 2.6.2 | Node | 19.3 ms | 154 MB | 517 MB | 36 kB |
 
-Memory is the whole process's. Of those called from Node, 52.6 MB is Node by itself.
+Memory is the whole process's. Of those called from Node, 51.9 MB is Node by itself.
 
 Measured 2026-12-30 on Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz, Node v26.15.0.
 <!-- bench:end -->

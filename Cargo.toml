@@ -37,7 +37,7 @@ otf-2d-engine-cpu = "0.9.0"
 otf-2d-engine-svg = "0.9.0"
 # Decoding images and encoding rendered ones. `raw` carries pixels between
 # Pixels and the renderer.
-otf-pixels = { version = "0.11.0", default-features = false, features = ["raw", "png", "jpeg", "webp", "avif"] }
+otf-pixels = { version = "0.12.0", default-features = false, features = ["raw", "png", "jpeg", "webp", "avif"] }
 # Text: matching, shaping and rich-text layout. No system fonts, no bundled
 # ones: fonts come from the caller.
 otf-fonts = { version = "0.12.0", default-features = false, features = ["layout", "complex-scripts", "woff"] }

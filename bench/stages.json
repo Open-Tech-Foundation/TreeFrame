@@ -3,101 +3,101 @@
     "cpu": "Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz",
     "date": "2026-12-30"
   },
-  "rounds": 201,
+  "rounds": 194,
   "levels": [
     7,
     1,
     0
   ],
   "bytes": [
-    42258,
-    43910,
-    3024928
+    34304,
+    43432,
+    2268868
   ],
   "pixels": {
-    "newRenderer": 4.38,
-    "keptRenderer": 2.15
+    "newRenderer": 5.05,
+    "keptRenderer": 2.18
   },
   "stages": [
     {
       "name": "Read the tree",
       "owner": "TreeFrame",
       "ms": [
-        0.0392,
-        0.0392,
-        0.0392
+        0.0417,
+        0.0417,
+        0.0417
       ]
     },
     {
       "name": "Styles",
       "owner": "TreeFrame",
       "ms": [
-        0.045,
-        0.045,
-        0.045
+        0.0641,
+        0.0641,
+        0.0641
       ]
     },
     {
       "name": "Layout",
       "owner": "TreeFrame, Fonts",
       "ms": [
-        0.323,
-        0.323,
-        0.323
+        0.333,
+        0.333,
+        0.333
       ]
     },
     {
       "name": "Paint",
       "owner": "TreeFrame",
       "ms": [
-        0.0327,
-        0.0327,
-        0.0327
+        0.0373,
+        0.0373,
+        0.0373
       ]
     },
     {
       "name": "Rasterise",
       "owner": "2D-Engine",
       "ms": [
-        3.73,
-        3.73,
-        3.73
+        3.78,
+        3.78,
+        3.78
       ]
     },
     {
       "name": "Straight alpha",
       "owner": "Pixels",
       "ms": [
-        0.653,
-        0.653,
-        0.653
+        1.27,
+        1.27,
+        1.27
       ]
     },
     {
       "name": "PNG",
       "owner": "Pixels, Compress",
       "ms": [
-        11.1,
-        3.57,
-        5.01
+        12.1,
+        3.97,
+        4.53
       ]
     },
     {
       "name": "Sum",
       "owner": "",
       "ms": [
-        15.9,
-        8.39,
-        9.83
+        17.6,
+        9.5,
+        10.1
       ]
     },
     {
       "name": "Measured in one call",
       "owner": "",
       "ms": [
-        16.1,
-        8.48,
-        8.16
+        16.8,
+        8.6,
+        9.77
       ]
     }
   ]

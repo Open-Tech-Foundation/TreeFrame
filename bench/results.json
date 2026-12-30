@@ -9,29 +9,29 @@
     1,
     100
   ],
-  "node": 52648,
+  "node": 51892,
   "rows": [
     {
       "template": "Social card, 1200 × 630",
       "engine": "TreeFrame",
       "from": "Rust",
-      "ms": 17.7,
-      "renders": 170,
+      "ms": 16.9,
+      "renders": 176,
       "peaks": [
-        18020,
-        25112
+        18540,
+        25236
       ],
-      "bytes": 42258
+      "bytes": 34304
     },
     {
       "template": "Social card, 1200 × 630",
       "engine": "Takumi 2.25.1",
       "from": "Rust",
       "ms": 2.29,
-      "renders": 1311,
+      "renders": 1316,
       "peaks": [
-        18404,
-        22504
+        18172,
+        22424
       ],
       "bytes": 33408
     },
@@ -39,11 +39,11 @@
       "template": "Social card, 1200 × 630",
       "engine": "Takumi 2.25.1",
       "from": "Node",
-      "ms": 2.41,
-      "renders": 1243,
+      "ms": 2.4,
+      "renders": 1253,
       "peaks": [
-        70768,
-        76832
+        70080,
+        75716
       ],
       "bytes": 33408
     },
@@ -51,11 +51,11 @@
       "template": "Social card, 1200 × 630",
       "engine": "Satori 0.67.2 + resvg-js 2.6.2",
       "from": "Node",
-      "ms": 20.1,
-      "renders": 151,
+      "ms": 19.3,
+      "renders": 157,
       "peaks": [
-        155364,
-        521328
+        154376,
+        517320
       ],
       "bytes": 36211
     }

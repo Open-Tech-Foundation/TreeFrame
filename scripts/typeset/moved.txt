@@ -15,7 +15,7 @@
 #   rightly (its D-114). Chrome draws it as before, to the pixel.
 # - PDF 0.7, which Typeset is not on yet, packs streams with Compress 0.4 and
 #   writes letter-spaced words so that they read back whole. Pixels
-#   0.11 packs the PNGs in article, badge, masks and span-images.svg so too.
+#   0.12 writes the PNGs in article, badge, masks and span-images.svg smaller.
 #   Every page and image has the pixels it had.
 # - A repeated header has the table's border-spacing below it, as Chrome prints
 #   it: rows on the later pages of ua1/pass-repeated-header.pdf are 2 px lower
@@ -52,8 +52,8 @@ e336aac6f7dfdad80d7cfc012bdba78ad5f37d5f3975425570eb1e3d8147c12a  golden/stateme
 8f7054d8cc3d72b498def41a8afc450f4b970aa4a86e272d602e48fd91d545c0  golden/statement-pages.png
 8c4a8fd73933cb493ca19d1327ea3d6ec4c2d7d36fff132a9179a4edff7814ab  golden/tables.png
 d7aa00dce91e8a68cb6536511b0a5c1ebe6008d592a2fe94ebb7eabd8ab2e9d2  shadow-card.pdf
-ead52b64abe372bc0f342455f57935881a45954693677dfb4c4195bcfdfcb8e8  svg-goldens/article.svg
-2a666b4dd8a7fc39afef58474c441e7e3c692a22ff085da10a44598871b2627d  svg-goldens/badge.svg
+6b88d84d2de075315929524cbbe7bc884812d1a735f83076ff96866433918055  svg-goldens/article.svg
+acefb4fa47e4da4ef069c55776046a47a273e2b1b62bd76e5451b883ac6596ce  svg-goldens/badge.svg
 2d26934a378d773eeae48641fce9612418a4768533ad29d9d0220ca170cc040e  svg-goldens/blend-modes.svg
 28eb992cac43eaa061b495bde7b5d465a4ddf79ac27e07cb8b9d1dfbb60ef292  svg-goldens/cast-shadows.svg
 6c2099359c56ab4839932d2cd0e7f79df6d702b8c83f64e0559fdca3550b8af5  svg-goldens/certificate.svg
@@ -61,7 +61,7 @@ ead52b64abe372bc0f342455f57935881a45954693677dfb4c4195bcfdfcb8e8  svg-goldens/ar
 49d4c503f67e3eabaf9f37037a8ac734cfd1fe977fc4acda86e864d2ebaeff81  svg-goldens/inline-boxes.svg
 707dab238b0819a498637fe6428147a1f036b1b40729c08908531eeb53162e17  svg-goldens/inset-shadows.svg
 f670541d1c880eb0e5bff4d575543ae22aa17fa29b8edacfeacaab714ad2d765  svg-goldens/invoice.svg
-2f7aba2dbb7167085562aca093bb33843d8bd57792757d28b89ca67fc5538f02  svg-goldens/masks.svg
+714d4d68de929269b11f0adc7491c747a495f7ee1e0010569ab880c2ce2d36f5  svg-goldens/masks.svg
 50312536f71c89cb7110068e60ddd3336c7f451903d64e7143dc5311d077b6fa  svg-goldens/radial-gradients.svg
 80166f240c2f1dafe8b0c844b9b9d01b46b26ccebf393fbc6336c2b22b606e3a  svg-goldens/report.svg
 3add9a7c81aee7772abca01dd8439713563ac9ed9d0df91089e85691acf44584  svg-goldens/scheme-card-dark.svg
@@ -70,7 +70,7 @@ f670541d1c880eb0e5bff4d575543ae22aa17fa29b8edacfeacaab714ad2d765  svg-goldens/in
 e57de544e196ada77d571c57e50e3d926eafe9870c23c31cef0134c474d680b2  svg-goldens/social-card.svg
 bd3409196a5a78e27fbef4738f060ebbd5a9b725f2f703d7810209625e643b14  svg-goldens/span-blocks.svg
 f188c407dece97a42593fc42190f59f04af755bc5d279ecb6ee0fa711a1534d7  svg-goldens/span-icons.svg
-0f8c115d2011b788baa60758b2832370a32d2303d518ef8f434a9a4e746b9c02  svg-goldens/span-images.svg
+8a3bdaed44bdfa904b35d47690bbf1769e810088085909d00f7ebb745208abb2  svg-goldens/span-images.svg
 08a35cb9767741e4c85ea02a9431c94250444a6cc515e01f4f4a020eba46f5e2  svg-goldens/tables.svg
 62e0c0de2131e38a575ff2d55a9db072d3e8ba957c01cee12bbc1931a663f88b  verapdf/1a/fail-no-profile.pdf
 7cbadbae60d319668a653ec3a9d6e2ec2b143d1a20e6c6ddb85ce7eff5ef92fd  verapdf/1a/pass-small.pdf
