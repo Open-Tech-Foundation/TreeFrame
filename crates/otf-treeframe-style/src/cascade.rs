@@ -668,11 +668,14 @@ fn style_declarations(key: &str, value: &StyleValue) -> Result<Vec<Declaration>,
         let error = if why.starts_with("property ") {
             Error::unsupported(format!("style property \"{key}\""))
                 .with_hint(crate::gaps::property_hint(&name))
-        } else if let Some(why) = why.strip_prefix(properties::UNSUPPORTED) {
-            Error::unsupported(format!("style property \"{key}\": {why}"))
-                .with_hint(crate::gaps::property_hint(&name))
         } else {
-            Error::invalid(format!("style property \"{key}\": {why}"))
+            let hint = crate::gaps::value_hint(&name, &text);
+            if let Some(why) = why.strip_prefix(properties::UNSUPPORTED) {
+                Error::unsupported(format!("style property \"{key}\": {why}"))
+                    .with_hint(hint.or_else(|| crate::gaps::property_hint(&name)))
+            } else {
+                Error::invalid(format!("style property \"{key}\": {why}")).with_hint(hint)
+            }
         };
         error.with_subject(key)
     })

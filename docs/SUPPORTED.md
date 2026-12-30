@@ -527,7 +527,7 @@ Each refusal carries the hint below. `*` stands for any text.
 | Refused | Instead |
 |---|---|
 | `float`, `clear` | Floats are not supported: lay things side by side with `flex` (`flex justify-between`, or `ml-auto` on the item to push it right). |
-| `filter`, `backdrop-filter`, `-webkit-backdrop-filter` | The only filter is `drop-shadow-*`: use the colour you want directly. |
+| `backdrop-filter`, `-webkit-backdrop-filter` | The only filter is `drop-shadow-*`: use the colour you want directly. |
 | `mask`, `mask-type`, `mask-border*` | Use `maskImage`, with `maskSize`, `maskPosition`, `maskRepeat` and the other longhands. |
 | `transition*`, `animation*` | Pages are static: remove it. |
 | `cursor`, `user-select`, `pointer-events`, `touch-action`, `resize`, `scroll-*`, `appearance`, `caret-color`, `accent-color`, `will-change` | It has no effect on a page: remove it. |
@@ -544,7 +544,86 @@ Each refusal carries the hint below. `*` stands for any text.
 | `font-variant-numeric`, `font-feature-settings` | Not supported yet: numbers use the font's default figures. |
 | `background-size`, `background-position*`, `background-repeat`, `background-attachment`, `background-origin`, `background-clip` | Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`). |
 | `content` | Pseudo-elements are not drawn: add a real element to the tree. |
+| `transform`, `transform-box` | Use `rotate`, `scale` and `translate`, each a property of its own; there is no skew or matrix. |
+| `clip-path`, `clip`, `shape-outside` | Not supported: clip to a rounded box with `overflow: hidden` and `borderRadius`, or fade with `maskImage`. |
+| `writing-mode`, `text-orientation` | Text runs in horizontal lines: turn a box with `rotate: 90deg`. |
+| `object-position` | Not supported yet: the image is centred in its box. Crop its bytes first. |
+| `border-image*` | Not supported: give an outer box the gradient as its `backgroundImage` and a padding as wide as the border. |
+| `all` | Set each property; base styles are the `base` option's. |
+| `zoom` | Use `scale`, or the image's `scale` option for more pixels. |
+| `font` | Set `fontFamily`, `fontSize`, `fontWeight`, `fontStyle` and `lineHeight`. |
+| `font-variant`, `font-variant-caps`, `font-kerning`, `font-stretch`, `font-optical-sizing`, `font-variation-settings`, `font-synthesis*`, `font-size-adjust` | Not supported yet: text uses the font as it is, chosen by `fontFamily`, `fontWeight` and `fontStyle`. |
+| `text-rendering`, `-webkit-font-smoothing`, `-moz-osx-font-smoothing`, `text-size-adjust`, `-webkit-text-size-adjust`, `image-rendering`, `contain`, `content-visibility`, `container*`, `view-transition-name`, `interpolate-size`, `overflow-anchor`, `overscroll-behavior*`, `scrollbar-*`, `-webkit-tap-highlight-color`, `user-drag`, `-webkit-user-*`, `forced-color-adjust`, `print-color-adjust`, `-webkit-print-color-adjust` | It has no effect on a page: remove it. |
+| `text-wrap`, `text-wrap-*`, `white-space-collapse` | Use `whiteSpace`: `nowrap` keeps text on one line, `pre-wrap` keeps its spaces. Lines are not balanced. |
+| `text-justify`, `text-emphasis*`, `line-break`, `hanging-punctuation`, `initial-letter`, `tab-size` | Not supported yet: remove it. |
+| `text-decoration-skip-ink`, `text-underline-position` | Not supported yet: the underline sits where the font puts it. |
+| `quotes`, `counter-*` | Nothing is generated: write the quotes or the number as text, or number a list with `ol`. |
+| `unicode-bidi` | Set `dir` on the element: on an inline one it isolates the text. |
+| `-webkit-line-clamp`, `-webkit-box-orient`, `max-lines` | Use `lineClamp` alone. |
+| `-webkit-text-stroke*`, `-webkit-text-fill-color`, `paint-order` | Text is filled in `color`, with no outline: `textShadow` can set it off. |
+| `overflow-x`, `overflow-y` | Use `overflow: hidden`, which clips both ways. |
+| `visibility` | Use `opacity: 0` to keep the room, or `display: none` to give it up. |
+| `empty-cells` | Not supported: an empty cell draws its borders and background. |
+| `grid`, `grid-template` | Set `gridTemplateColumns` and `gridTemplateRows`. |
+| `grid-auto-columns`, `grid-auto-rows` | Rows past the template are as tall as what they hold: list the tracks, or give the items a size. |
+| `margin-inline*`, `margin-block*`, `padding-inline*`, `padding-block*`, `inset-inline*`, `inset-block*`, `border-inline*`, `border-block*`, `border-start-*`, `border-end-*` | Use the physical sides, such as `marginLeft` or `borderTopLeftRadius`: they do not follow `dir`. |
+| `inline-size`, `block-size`, `min-inline-size`, `max-inline-size`, `min-block-size`, `max-block-size` | Use `width` and `height`, and their `min` and `max`. |
+| `page-break-*` | Use `breakBefore: page`, `breakAfter: page` or `breakInside: avoid`. |
+| `page` | Not supported: pages are the caller's, all of one size. |
+| `-webkit-box-decoration-break` | Use `boxDecorationBreak`. |
+| `-webkit-mask*` | Use `maskImage` and the other `mask` longhands, without the prefix. |
+| `-webkit-background-clip` | Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`). |
+| `offset*`, `anchor-*`, `position-anchor`, `position-area`, `position-try*`, `position-visibility` | Place the box with `position: absolute` and `top`, `right`, `bottom` or `left`. |
+| `flex-flow` | Set `flexDirection` and `flexWrap`. |
+| `color-scheme` | Set the `color_scheme` option, and colours of your own for each scheme. |
+| `fill-rule`, `clip-rule`, `stroke-dasharray`, `stroke-dashoffset`, `stroke-miterlimit` | Not supported yet: draw the shape so that it needs neither, with its own path for each part. |
+| `stroke-linecap`, `stroke-linejoin` | It is an attribute of the `svg` or shape, `strokeLinecap` or `strokeLinejoin`, not a style. |
+| `object-view-box`, `corner-shape`, `margin-trim`, `ruby-*`, `math-*` | Not supported: remove it. |
+| `--*` | There are no custom properties: write each value where it is used. |
 | `hyphens` | Not supported yet: lines break between words, or anywhere with `overflowWrap: "anywhere"`. |
+
+### `style` values
+
+| Refused | Instead |
+|---|---|
+| `display: contents` | Put the children straight into the parent. |
+| `display: flow-root` | Use `block`, with padding or `overflow: hidden` to keep the children's margins in. |
+| `display: inline-flex`, `display: inline-grid`, `display: inline-table` | Use `inline-block`, with a `flex`, `grid` or `table` box inside it. |
+| `display: -webkit-box`, `display: -webkit-inline-box` | Use `block`; `lineClamp` works without it. |
+| `display: ruby*`, `display: run-in`, `display: math`, `display: * *` | Use `block`, `inline-block`, `flex`, `grid` or `table`. |
+| `position: sticky`, `position: -webkit-sticky` | Nothing scrolls: leave it out, or use `relative`. A `thead` repeats by itself where a table is cut. |
+| `overflow: auto`, `overflow: scroll`, `overflow: clip`, `overflow: * *` | Nothing scrolls: use `hidden` to clip, or `visible`. |
+| `filter: *blur(*`, `filter: *brightness(*`, `filter: *contrast(*`, `filter: *grayscale(*`, `filter: *hue-rotate(*`, `filter: *invert(*`, `filter: *opacity(*`, `filter: *saturate(*`, `filter: *sepia(*`, `filter: *url(*` | The only filter is `drop-shadow()`: use the colour you want directly, and `opacity` for the whole box. |
+| `object-fit: none`, `object-fit: scale-down` | Use `contain`, `cover` or `fill`, with a `width` and `height` as large as you want the image. |
+| `*: *var(*` | There are no custom properties: write the value itself. |
+| `*: *calc(*`, `*: *clamp(*`, `*: min(*`, `*: * min(*`, `*: max(*`, `*: * max(*` | Use a fixed value, or let `flex` or `grid` size it; `minWidth` and `maxWidth` set bounds. |
+| `*: repeat(auto-fit*`, `*: repeat(auto-fill*`, `*: * repeat(auto-fit*`, `*: * repeat(auto-fill*` | Give the number of columns, `repeat(3, minmax(0, 1fr))`, or wrap with `flexWrap`. |
+| `grid-template-*: *subgrid*` | Give the inner grid the same tracks as the outer one. |
+| `grid-template-*: *[*` | Lines have no names: items fill the cells in order. |
+| `grid-template-*: *fit-content(*`, `grid-template-*: masonry` | Use lengths, `fr`, `auto`, `min-content`, `max-content` and `minmax()`. |
+| `grid-column: *`, `grid-row: *` | Items fill the cells in source order: put them in the order they should appear, and span with `span 2`; a column may also be `1 / -1`. |
+| `background*: *conic-gradient(*`, `mask-image: *conic-gradient(*` | Use `linear-gradient()` or `radial-gradient()`. |
+| `background*: *repeating-*`, `mask-image: *repeating-*` | Write the stops out in one `linear-gradient()` or `radial-gradient()`. |
+| `background*: *url(*`, `background*: *image-set(*` | Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`). |
+| `background*: *), *-gradient(*`, `background*: *), url(*` | A box has one background image: put another box behind it, absolutely placed, for each further one. |
+| `border*style: groove`, `border*style: ridge`, `border*style: inset`, `border*style: outset` | Use `solid`, `dashed`, `dotted` or `double`. |
+| `border*radius: */*`, `border-*-radius: * *` | A corner has one radius: give a single length or percentage. |
+| `*: lab(*`, `*: * lab(*`, `*: lch(*`, `*: * lch(*`, `*: *hwb(*`, `*: *color(*`, `*: *color-mix(*`, `*: *light-dark(*` | Write the colour as hex, `rgb()`, `hsl()`, `oklab()` or `oklch()`. |
+| `font-size: larger`, `font-size: smaller` | Use `1.2em` or `0.83em`. |
+| `font-size: *small`, `font-size: medium`, `font-size: *large` | Use a length: `medium` is 16px. |
+| `font-style: oblique*` | Use `italic`. |
+| `*: initial`, `*: unset`, `*: revert`, `*: revert-layer` | Leave the property out, or write the value. |
+| `text-align: match-parent` | Leave it out: `textAlign` is inherited. |
+| `text-transform: full-*`, `text-transform: math-auto` | Use `uppercase`, `lowercase` or `capitalize`, or write the text as it should read. |
+| `rotate: x *`, `rotate: y *`, `rotate: z *`, `rotate: * * * *`, `scale: * * *`, `translate: * * *` | Transforms are 2D: `rotate` takes one angle, `scale` and `translate` one or two values. |
+| `mix-blend-mode: plus-*`, `background-blend-mode: plus-*` | Not one of CSS's sixteen shared blend modes: use `screen` or `lighten`. |
+| `justify-content: left`, `justify-content: right` | Use `flex-start` or `flex-end`. |
+| `*: first baseline`, `*: last baseline` | Use `baseline`, which is the first. |
+| `*: safe *`, `*: unsafe *` | Use the plain value, such as `center`. |
+| `list-style*: *` | Use `disc`, `circle`, `square`, `decimal`, `lower-alpha`, `upper-alpha`, `lower-roman`, `upper-roman` or `none`; or `none`, and write the marker as text. |
+| `break-before: always`, `break-after: always`, `break-before: all`, `break-after: all` | Use `page`. |
+| `*: *stretch`, `*: *fit-content(*` | Use `100%`, `min-content`, `max-content` or `fit-content`. |
+| `*: 1ch`, `*: 1ex`, `*: 1cap`, `*: 1ic`, `*: 1lh`, `*: 1rlh`, `*: 1cqw`, `*: 1cqh`, `*: 1cqi`, `*: 1cqb`, `*: 1cqmin`, `*: 1cqmax` | Use px, rem, em or %. |
 
 ### Refused at layout
 

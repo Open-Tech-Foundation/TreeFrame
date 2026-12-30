@@ -36,6 +36,15 @@ const fn property(patterns: &'static [&'static str], hint: &'static str) -> Gap 
     }
 }
 
+/// Values of a property, each as `property: value`.
+const fn value(patterns: &'static [&'static str], hint: &'static str) -> Gap {
+    Gap {
+        kind: GapKind::Value,
+        patterns,
+        hint,
+    }
+}
+
 const FLOATS: &str = "Floats are not supported: lay things side by side with `flex` \
                       (`flex justify-between`, or `ml-auto` on the item to push it right).";
 const SHADOW_INHERIT: &str = "Name the colour on this element, such as `shadow-sky-500/50` or \
@@ -495,10 +504,7 @@ pub const GAPS: &[Gap] = &[
     ),
     // `style` properties, by CSS name.
     property(&["float", "clear"], FLOATS),
-    property(
-        &["filter", "backdrop-filter", "-webkit-backdrop-filter"],
-        FILTERS,
-    ),
+    property(&["backdrop-filter", "-webkit-backdrop-filter"], FILTERS),
     property(
         &["mask", "mask-type", "mask-border*"],
         "Use `maskImage`, with `maskSize`, `maskPosition`, `maskRepeat` and the other longhands.",
@@ -579,6 +585,458 @@ pub const GAPS: &[Gap] = &[
     property(
         &["content"],
         "Pseudo-elements are not drawn: add a real element to the tree.",
+    ),
+    property(
+        &["transform", "transform-box"],
+        "Use `rotate`, `scale` and `translate`, each a property of its own; there is no skew or matrix.",
+    ),
+    property(
+        &["clip-path", "clip", "shape-outside"],
+        "Not supported: clip to a rounded box with `overflow: hidden` and `borderRadius`, or fade with `maskImage`.",
+    ),
+    property(
+        &["writing-mode", "text-orientation"],
+        "Text runs in horizontal lines: turn a box with `rotate: 90deg`.",
+    ),
+    property(
+        &["object-position"],
+        "Not supported yet: the image is centred in its box. Crop its bytes first.",
+    ),
+    property(
+        &["border-image*"],
+        "Not supported: give an outer box the gradient as its `backgroundImage` and a padding as wide as the border.",
+    ),
+    property(
+        &["all"],
+        "Set each property; base styles are the `base` option's.",
+    ),
+    property(
+        &["zoom"],
+        "Use `scale`, or the image's `scale` option for more pixels.",
+    ),
+    property(
+        &["font"],
+        "Set `fontFamily`, `fontSize`, `fontWeight`, `fontStyle` and `lineHeight`.",
+    ),
+    property(
+        &[
+            "font-variant",
+            "font-variant-caps",
+            "font-kerning",
+            "font-stretch",
+            "font-optical-sizing",
+            "font-variation-settings",
+            "font-synthesis*",
+            "font-size-adjust",
+        ],
+        "Not supported yet: text uses the font as it is, chosen by `fontFamily`, `fontWeight` and `fontStyle`.",
+    ),
+    property(
+        &[
+            "text-rendering",
+            "-webkit-font-smoothing",
+            "-moz-osx-font-smoothing",
+            "text-size-adjust",
+            "-webkit-text-size-adjust",
+            "image-rendering",
+            "contain",
+            "content-visibility",
+            "container*",
+            "view-transition-name",
+            "interpolate-size",
+            "overflow-anchor",
+            "overscroll-behavior*",
+            "scrollbar-*",
+            "-webkit-tap-highlight-color",
+            "user-drag",
+            "-webkit-user-*",
+            "forced-color-adjust",
+            "print-color-adjust",
+            "-webkit-print-color-adjust",
+        ],
+        NO_EFFECT,
+    ),
+    property(
+        &["text-wrap", "text-wrap-*", "white-space-collapse"],
+        "Use `whiteSpace`: `nowrap` keeps text on one line, `pre-wrap` keeps its spaces. Lines are not balanced.",
+    ),
+    property(
+        &[
+            "text-justify",
+            "text-emphasis*",
+            "line-break",
+            "hanging-punctuation",
+            "initial-letter",
+            "tab-size",
+        ],
+        "Not supported yet: remove it.",
+    ),
+    property(
+        &["text-decoration-skip-ink", "text-underline-position"],
+        "Not supported yet: the underline sits where the font puts it.",
+    ),
+    property(
+        &["quotes", "counter-*"],
+        "Nothing is generated: write the quotes or the number as text, or number a list with `ol`.",
+    ),
+    property(
+        &["unicode-bidi"],
+        "Set `dir` on the element: on an inline one it isolates the text.",
+    ),
+    property(
+        &["-webkit-line-clamp", "-webkit-box-orient", "max-lines"],
+        "Use `lineClamp` alone.",
+    ),
+    property(
+        &[
+            "-webkit-text-stroke*",
+            "-webkit-text-fill-color",
+            "paint-order",
+        ],
+        "Text is filled in `color`, with no outline: `textShadow` can set it off.",
+    ),
+    property(
+        &["overflow-x", "overflow-y"],
+        "Use `overflow: hidden`, which clips both ways.",
+    ),
+    property(
+        &["visibility"],
+        "Use `opacity: 0` to keep the room, or `display: none` to give it up.",
+    ),
+    property(
+        &["empty-cells"],
+        "Not supported: an empty cell draws its borders and background.",
+    ),
+    property(
+        &["grid", "grid-template"],
+        "Set `gridTemplateColumns` and `gridTemplateRows`.",
+    ),
+    property(
+        &["grid-auto-columns", "grid-auto-rows"],
+        "Rows past the template are as tall as what they hold: list the tracks, or give the items a size.",
+    ),
+    property(
+        &[
+            "margin-inline*",
+            "margin-block*",
+            "padding-inline*",
+            "padding-block*",
+            "inset-inline*",
+            "inset-block*",
+            "border-inline*",
+            "border-block*",
+            "border-start-*",
+            "border-end-*",
+        ],
+        "Use the physical sides, such as `marginLeft` or `borderTopLeftRadius`: they do not follow `dir`.",
+    ),
+    property(
+        &[
+            "inline-size",
+            "block-size",
+            "min-inline-size",
+            "max-inline-size",
+            "min-block-size",
+            "max-block-size",
+        ],
+        "Use `width` and `height`, and their `min` and `max`.",
+    ),
+    property(
+        &["page-break-*"],
+        "Use `breakBefore: page`, `breakAfter: page` or `breakInside: avoid`.",
+    ),
+    property(
+        &["page"],
+        "Not supported: pages are the caller's, all of one size.",
+    ),
+    property(
+        &["-webkit-box-decoration-break"],
+        "Use `boxDecorationBreak`.",
+    ),
+    property(
+        &["-webkit-mask*"],
+        "Use `maskImage` and the other `mask` longhands, without the prefix.",
+    ),
+    property(&["-webkit-background-clip"], BACKGROUND_IMAGES),
+    property(
+        &[
+            "offset*",
+            "anchor-*",
+            "position-anchor",
+            "position-area",
+            "position-try*",
+            "position-visibility",
+        ],
+        "Place the box with `position: absolute` and `top`, `right`, `bottom` or `left`.",
+    ),
+    property(&["flex-flow"], "Set `flexDirection` and `flexWrap`."),
+    property(
+        &["color-scheme"],
+        "Set the `color_scheme` option, and colours of your own for each scheme.",
+    ),
+    property(
+        &[
+            "fill-rule",
+            "clip-rule",
+            "stroke-dasharray",
+            "stroke-dashoffset",
+            "stroke-miterlimit",
+        ],
+        "Not supported yet: draw the shape so that it needs neither, with its own path for each part.",
+    ),
+    property(
+        &["stroke-linecap", "stroke-linejoin"],
+        "It is an attribute of the `svg` or shape, `strokeLinecap` or `strokeLinejoin`, not a style.",
+    ),
+    property(
+        &[
+            "object-view-box",
+            "corner-shape",
+            "margin-trim",
+            "ruby-*",
+            "math-*",
+        ],
+        "Not supported: remove it.",
+    ),
+    property(
+        &["--*"],
+        "There are no custom properties: write each value where it is used.",
+    ),
+    // Values of properties TreeFrame has, as `property: value`.
+    value(
+        &["display: contents"],
+        "Put the children straight into the parent.",
+    ),
+    value(
+        &["display: flow-root"],
+        "Use `block`, with padding or `overflow: hidden` to keep the children's margins in.",
+    ),
+    value(
+        &[
+            "display: inline-flex",
+            "display: inline-grid",
+            "display: inline-table",
+        ],
+        "Use `inline-block`, with a `flex`, `grid` or `table` box inside it.",
+    ),
+    value(
+        &["display: -webkit-box", "display: -webkit-inline-box"],
+        "Use `block`; `lineClamp` works without it.",
+    ),
+    value(
+        &[
+            "display: ruby*",
+            "display: run-in",
+            "display: math",
+            "display: * *",
+        ],
+        "Use `block`, `inline-block`, `flex`, `grid` or `table`.",
+    ),
+    value(
+        &["position: sticky", "position: -webkit-sticky"],
+        "Nothing scrolls: leave it out, or use `relative`. A `thead` repeats by itself where a table is cut.",
+    ),
+    value(
+        &[
+            "overflow: auto",
+            "overflow: scroll",
+            "overflow: clip",
+            "overflow: * *",
+        ],
+        "Nothing scrolls: use `hidden` to clip, or `visible`.",
+    ),
+    value(
+        &[
+            "filter: *blur(*",
+            "filter: *brightness(*",
+            "filter: *contrast(*",
+            "filter: *grayscale(*",
+            "filter: *hue-rotate(*",
+            "filter: *invert(*",
+            "filter: *opacity(*",
+            "filter: *saturate(*",
+            "filter: *sepia(*",
+            "filter: *url(*",
+        ],
+        "The only filter is `drop-shadow()`: use the colour you want directly, and `opacity` for the whole box.",
+    ),
+    value(
+        &["object-fit: none", "object-fit: scale-down"],
+        "Use `contain`, `cover` or `fill`, with a `width` and `height` as large as you want the image.",
+    ),
+    value(
+        &["*: *var(*"],
+        "There are no custom properties: write the value itself.",
+    ),
+    value(
+        &[
+            "*: *calc(*",
+            "*: *clamp(*",
+            "*: min(*",
+            "*: * min(*",
+            "*: max(*",
+            "*: * max(*",
+        ],
+        "Use a fixed value, or let `flex` or `grid` size it; `minWidth` and `maxWidth` set bounds.",
+    ),
+    value(
+        &[
+            "*: repeat(auto-fit*",
+            "*: repeat(auto-fill*",
+            "*: * repeat(auto-fit*",
+            "*: * repeat(auto-fill*",
+        ],
+        "Give the number of columns, `repeat(3, minmax(0, 1fr))`, or wrap with `flexWrap`.",
+    ),
+    value(
+        &["grid-template-*: *subgrid*"],
+        "Give the inner grid the same tracks as the outer one.",
+    ),
+    value(
+        &["grid-template-*: *[*"],
+        "Lines have no names: items fill the cells in order.",
+    ),
+    value(
+        &[
+            "grid-template-*: *fit-content(*",
+            "grid-template-*: masonry",
+        ],
+        "Use lengths, `fr`, `auto`, `min-content`, `max-content` and `minmax()`.",
+    ),
+    value(
+        &["grid-column: *", "grid-row: *"],
+        "Items fill the cells in source order: put them in the order they should appear, and span with `span 2`; a column may also be `1 / -1`.",
+    ),
+    value(
+        &[
+            "background*: *conic-gradient(*",
+            "mask-image: *conic-gradient(*",
+        ],
+        "Use `linear-gradient()` or `radial-gradient()`.",
+    ),
+    value(
+        &["background*: *repeating-*", "mask-image: *repeating-*"],
+        "Write the stops out in one `linear-gradient()` or `radial-gradient()`.",
+    ),
+    value(
+        &["background*: *url(*", "background*: *image-set(*"],
+        BACKGROUND_IMAGES,
+    ),
+    value(
+        &["background*: *), *-gradient(*", "background*: *), url(*"],
+        "A box has one background image: put another box behind it, absolutely placed, for each further one.",
+    ),
+    value(
+        &[
+            "border*style: groove",
+            "border*style: ridge",
+            "border*style: inset",
+            "border*style: outset",
+        ],
+        "Use `solid`, `dashed`, `dotted` or `double`.",
+    ),
+    value(
+        &["border*radius: */*", "border-*-radius: * *"],
+        "A corner has one radius: give a single length or percentage.",
+    ),
+    value(
+        &[
+            "*: lab(*",
+            "*: * lab(*",
+            "*: lch(*",
+            "*: * lch(*",
+            "*: *hwb(*",
+            "*: *color(*",
+            "*: *color-mix(*",
+            "*: *light-dark(*",
+        ],
+        "Write the colour as hex, `rgb()`, `hsl()`, `oklab()` or `oklch()`.",
+    ),
+    value(
+        &["font-size: larger", "font-size: smaller"],
+        "Use `1.2em` or `0.83em`.",
+    ),
+    value(
+        &[
+            "font-size: *small",
+            "font-size: medium",
+            "font-size: *large",
+        ],
+        "Use a length: `medium` is 16px.",
+    ),
+    value(&["font-style: oblique*"], "Use `italic`."),
+    value(
+        &["*: initial", "*: unset", "*: revert", "*: revert-layer"],
+        "Leave the property out, or write the value.",
+    ),
+    value(
+        &["text-align: match-parent"],
+        "Leave it out: `textAlign` is inherited.",
+    ),
+    value(
+        &["text-transform: full-*", "text-transform: math-auto"],
+        "Use `uppercase`, `lowercase` or `capitalize`, or write the text as it should read.",
+    ),
+    value(
+        &[
+            "rotate: x *",
+            "rotate: y *",
+            "rotate: z *",
+            "rotate: * * * *",
+            "scale: * * *",
+            "translate: * * *",
+        ],
+        "Transforms are 2D: `rotate` takes one angle, `scale` and `translate` one or two values.",
+    ),
+    value(
+        &["mix-blend-mode: plus-*", "background-blend-mode: plus-*"],
+        BLENDING,
+    ),
+    value(
+        &["justify-content: left", "justify-content: right"],
+        "Use `flex-start` or `flex-end`.",
+    ),
+    value(
+        &["*: first baseline", "*: last baseline"],
+        "Use `baseline`, which is the first.",
+    ),
+    value(
+        &["*: safe *", "*: unsafe *"],
+        "Use the plain value, such as `center`.",
+    ),
+    value(
+        &["list-style*: *"],
+        "Use `disc`, `circle`, `square`, `decimal`, `lower-alpha`, `upper-alpha`, `lower-roman`, `upper-roman` or `none`; or `none`, and write the marker as text.",
+    ),
+    value(
+        &[
+            "break-before: always",
+            "break-after: always",
+            "break-before: all",
+            "break-after: all",
+        ],
+        "Use `page`.",
+    ),
+    value(
+        &["*: *stretch", "*: *fit-content(*"],
+        "Use `100%`, `min-content`, `max-content` or `fit-content`.",
+    ),
+    value(
+        &[
+            "*: 1ch",
+            "*: 1ex",
+            "*: 1cap",
+            "*: 1ic",
+            "*: 1lh",
+            "*: 1rlh",
+            "*: 1cqw",
+            "*: 1cqh",
+            "*: 1cqi",
+            "*: 1cqb",
+            "*: 1cqmin",
+            "*: 1cqmax",
+        ],
+        "Use px, rem, em or %.",
     ),
     // Found only when rendering.
     layout(
@@ -661,4 +1119,19 @@ pub fn layout_hint(name: &str) -> Option<&'static str> {
 /// The hint for a refused `style` property, by its CSS name.
 pub(crate) fn property_hint(name: &str) -> Option<&'static str> {
     otf_treeframe_nodes::gaps::hint(GAPS, GapKind::Property, name)
+}
+
+/// The hint for a refused value of the `style` property `name`.
+pub(crate) fn value_hint(name: &str, value: &str) -> Option<&'static str> {
+    use otf_treeframe_nodes::gaps::hint;
+    let value = value.trim().to_ascii_lowercase();
+    hint(GAPS, GapKind::Value, &format!("{name}: {value}")).or_else(|| {
+        // A number with a unit is looked up as one of that unit: `1ch`.
+        value.split_ascii_whitespace().take(16).find_map(|word| {
+            let number = word.trim_end_matches(|c: char| c.is_ascii_alphabetic());
+            let unit = word.strip_prefix(number)?;
+            number.parse::<f32>().ok()?;
+            hint(GAPS, GapKind::Value, &format!("{name}: 1{unit}"))
+        })
+    })
 }

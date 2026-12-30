@@ -146,12 +146,13 @@ pub fn supported() -> Supported {
     }
 }
 
-const GAP_KINDS: [(GapKind, &str); 6] = [
+const GAP_KINDS: [(GapKind, &str); 7] = [
     (GapKind::Tag, "Tags"),
     (GapKind::Attribute, "Attributes"),
     (GapKind::Class, "Classes"),
     (GapKind::Variant, "Variants"),
     (GapKind::Property, "`style` properties"),
+    (GapKind::Value, "`style` values"),
     (GapKind::Layout, "Refused at layout"),
 ];
 

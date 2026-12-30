@@ -19,6 +19,9 @@ pub enum GapKind {
     Variant,
     /// A `style` property, by its CSS name (`box-shadow`, not `boxShadow`).
     Property,
+    /// A value of a `style` property TreeFrame has, as `property: value` by
+    /// CSS names: `display: contents`.
+    Value,
     /// Something styles accept but layout or drawing refuses, so only
     /// rendering finds it: `align-top` on an inline box, say.
     Layout,
@@ -33,6 +36,7 @@ impl GapKind {
             Self::Class => "class",
             Self::Variant => "variant",
             Self::Property => "property",
+            Self::Value => "value",
             Self::Layout => "layout",
         }
     }

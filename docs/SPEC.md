@@ -149,8 +149,8 @@ numbers (decimal, alpha, roman) are text ending a space before the item.
 
 **Hints, validation and the reference:**
 - Every known gap is in a table with a hint: tags and attributes in
-  `otf-treeframe-nodes`, classes, variants, `style` properties and what only
-  layout refuses in `otf-treeframe-style`. Errors carry the hint, render
+  `otf-treeframe-nodes`, classes, variants, `style` properties, their values
+  and what only layout refuses in `otf-treeframe-style`. Errors carry the hint, render
   errors included.
 - `validate` runs every check the tree, its computed styles, the images
   and the fonts decide, in the order rendering makes them, but collects

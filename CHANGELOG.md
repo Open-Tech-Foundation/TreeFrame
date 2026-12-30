@@ -32,6 +32,9 @@ pages and PDF stay there.
   `svg`. Other `aria-*` attributes are errors with a hint.
 - **otf-treeframe-style:** base styles as browsers have them, or Tailwind's preflight;
   `style` objects; and Tailwind 4.3.5's classes.
+- **otf-treeframe-style:** a hint on each common CSS property and value that is refused,
+  such as `transform`, `calc()` and `display: contents`. The values are gaps of a new kind,
+  `GapKind::Value`, listed in `docs/SUPPORTED.md`.
 - **otf-treeframe-layout:** block, inline, flex, grid and table layout, and positioning,
   left to right and right to left. Lines are in whole pixels, as in Chrome.
 - **otf-treeframe-layout:** `fragment` and `layout_fixed` cut a layout into pieces, for
