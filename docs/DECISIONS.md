@@ -355,6 +355,8 @@ measured.
   a script (`bench/usage/`). What the rest use stays in COMPARISON.md, outside the scores.
 - **The number to raise** is the share of those templates with nothing TreeFrame refuses or
   draws wrong.
+- **How styles are written does not count:** stylesheets, `@media`, `::before` and Tailwind
+  classes are ways to write the same drawing, and have a table of their own.
 - *Why:* a list made by hand is either a browser's, or one we pick to look good.
 - *Limits:* social cards on GitHub are mostly written for Satori, so they use what it has.
   Features are found by patterns in the source, which can miss some.

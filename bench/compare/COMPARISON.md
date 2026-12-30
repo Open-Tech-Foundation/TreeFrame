@@ -2,9 +2,9 @@
 
 <!-- Written by `tsr compare` from results.json and ../usage/counts.json. Do not edit. -->
 
-186 features, each a small tree drawn by every library; the 115 that templates use make the scores. A picture is right when at most 0.3% of its pixels are not as in the picture the CSS specifications ask for. Chrome draws that picture; where Chrome breaks a rule, the specification wins.
+186 features, each a small tree drawn by every library; the 111 that templates use make the scores. A picture is right when at most 0.3% of its pixels are not as in the picture the CSS specifications ask for. Chrome draws that picture; where Chrome breaks a rule, the specification wins.
 
-The features are those that at least 1% of 300 public templates use (100 social cards, 100 invoices, reports, certificates, 100 templates in agent skills), counted by a script. Whether a template has nothing drawn wrong goes by these features one at a time, not by drawing the template, and leaves aside how its styles are written: a stylesheet has to become `style` objects or Tailwind classes for TreeFrame.
+The features are those that at least 1% of 300 public templates use (100 social cards, 100 invoices, reports, certificates, 100 templates in agent skills), counted by a script. Whether a template has nothing drawn wrong goes by these features one at a time, not by drawing the template. How its styles are written does not count.
 
 Drawn 2026-12-30 with TreeFrame 0.1.0, Takumi 2.25.1, Satori 0.67.2 (its SVG drawn by resvg-js 2.6.2) and Google Chrome 159.0.8154.112. Templates counted 2026-12-30.
 
@@ -23,11 +23,11 @@ A library may have chosen another default, which counts as a difference here. Ea
 
 |  | TreeFrame | Takumi | Satori |
 | --- | ---: | ---: | ---: |
-| **Features drawn right** | **83 of 115** | **114 of 115** | **101 of 115** |
-| The same, by how many templates use each | 87% | 100% | 94% |
+| **Features drawn right** | **82 of 111** | **110 of 111** | **97 of 111** |
+| The same, by how many templates use each | 92% | 100% | 94% |
 | Templates with nothing it draws wrong or refuses | 42% | 95% | 63% |
 | Drawn wrong or left out, with no error | ❌ 2 | ❌ 1 | ❌ 14 |
-| Refused with an error | 30 | 0 | 0 |
+| Refused with an error | 27 | 0 | 0 |
 | Mistakes in a tree it reports | ✅ 6 of 6 | ❌ 0 of 6 | ❌ 2 of 6 |
 | File formats it writes | 5 of 9 | 8 of 9 | 1 of 9 |
 
@@ -42,7 +42,6 @@ Right, by group (✅ all, ⚠️ half or more, ❌ fewer):
 | Borders and effects | ⚠️ 16 of 19 | ✅ 19 of 19 | ✅ 19 of 19 |
 | Transforms | ❌ 0 of 2 | ✅ 2 of 2 | ✅ 2 of 2 |
 | Images and SVG | ⚠️ 4 of 8 | ✅ 8 of 8 | ✅ 8 of 8 |
-| Ways to write styles | ❌ 1 of 4 | ✅ 4 of 4 | ✅ 4 of 4 |
 
 56 of TreeFrame's 64 refusals, common or rare, say what to write instead.
 
@@ -71,10 +70,7 @@ Features another library draws right and it does not.
 
 | Feature | Templates that use it | TreeFrame | Takumi | Satori |
 | --- | ---: | ---: | ---: | ---: |
-| a stylesheet with class selectors | 62% | ❌ refused | ✅ right | ✅ right |
 | var() | 33% | ❌ refused | ✅ right | ✅ right |
-| ::before with content | 23% | ❌ refused | ✅ right | ✅ right |
-| @media (min-width) | 22% | ❌ refused | ✅ right | ✅ right |
 | transform: rotate() scale() | 14% | ❌ refused | ✅ right | ✅ right |
 | grid: repeat(auto-fit, minmax()) | 11% | ❌ refused | ✅ right | ✅ right |
 | several backgrounds | 9% | ❌ refused | ✅ right | ✅ right |
@@ -103,6 +99,17 @@ Features another library draws right and it does not.
 | svg: transform on g | 2% | ❌ refused | ✅ right | ✅ right |
 | decoration colour, style, thickness | 1% | ⚠️ differs (1.32%) | ✅ right | ⚠️ differs (2.03%) |
 | clip-path: polygon() | 1% | ❌ refused | ✅ right | ✅ right |
+
+## How styles are written
+
+| Styles written as | Templates that do | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| a stylesheet with class selectors | 62% | – | ✅ | ✅ |
+| ::before with content | 23% | – | ✅ | ✅ |
+| @media (min-width) | 22% | – | ✅ | ✅ |
+| Tailwind classes | 7% | ✅ | ✅ | ✅ |
+
+This is a choice, not a score. TreeFrame takes `style` objects and Tailwind classes: Tailwind's breakpoints do what `@media` does with a width, and an element of its own what `::before` does.
 
 ## Where Chrome is not as the specification says
 
@@ -290,15 +297,6 @@ Whether a mistake in a tree is an error, or a picture comes out all the same.
 | object-fit: contain | 4% | ✅ right | ✅ right | ✅ right |
 | svg: linearGradient | 2% | ❌ refused | ✅ right | ✅ right |
 | svg: transform on g | 2% | ❌ refused | ✅ right | ✅ right |
-
-### Ways to write styles
-
-| Feature | Templates that use it | TreeFrame | Takumi | Satori |
-| --- | ---: | ---: | ---: | ---: |
-| a stylesheet with class selectors | 62% | ❌ refused | ✅ right | ✅ right |
-| ::before with content | 23% | ❌ refused | ✅ right | ✅ right |
-| @media (min-width) | 22% | ❌ refused | ✅ right | ✅ right |
-| Tailwind classes | 7% | ✅ right | ✅ right | ✅ right |
 
 ## Rare features
 

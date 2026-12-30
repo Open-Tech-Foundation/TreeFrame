@@ -349,7 +349,9 @@ const using = (r) => {
   const i = USAGE.labels.indexOf(r.label);
   return i < 0 ? 0 : USAGE.templates.filter((t) => t.includes(i)).length;
 };
-const common = (rows) => rows.filter((r) => using(r) >= COMMON * USAGE.templates.length).sort((a, b) => using(b) - using(a));
+// How styles are written is a choice of each library, not something it draws.
+const writing = (rows) => rows.filter((r) => r.group === WRITTEN);
+const common = (rows) => rows.filter((r) => r.group !== WRITTEN && using(r) >= COMMON * USAGE.templates.length).sort((a, b) => using(b) - using(a));
 const used = (r) => percent(using(r), USAGE.templates.length);
 const kinds = () => Object.entries(USAGE.kinds).map(([kind, n]) => `${n} ${KINDS[kind].title.toLowerCase()}`).join(", ");
 
@@ -388,9 +390,14 @@ const others = ENGINES.filter((e) => e !== "treeframe");
 const ahead = (rows) => common(rows).filter((r) => right(r, "treeframe") && others.some((e) => !right(r, e)));
 const behind = (rows) => common(rows).filter((r) => !right(r, "treeframe") && others.some((e) => right(r, e)));
 const feature = (rows) => table("Feature", ["Templates that use it", ...each(title)], rows.map((r) => [r.label, used(r), ...each((e) => mark(r, e))]));
-const CHOICE = () => `The features are those that at least ${COMMON * 100}% of ${USAGE.templates.length} public templates use (${kinds()}), counted by a script. Whether a template has nothing drawn wrong goes by these features one at a time, not by drawing the template, and leaves aside how its styles are written: a stylesheet has to become \`style\` objects or Tailwind classes for TreeFrame.`;
+const CHOICE = () => `The features are those that at least ${COMMON * 100}% of ${USAGE.templates.length} public templates use (${kinds()}), counted by a script. Whether a template has nothing drawn wrong goes by these features one at a time, not by drawing the template. How its styles are written does not count.`;
 const RULE = `A picture is right when at most ${MATCH}% of its pixels are not as in the picture the CSS specifications ask for. Chrome draws that picture; where Chrome breaks a rule, the specification wins.`;
 const madeBy = ({ versions, date }) => `Drawn ${date} with TreeFrame ${versions.treeframe}, Takumi ${versions.takumi}, Satori ${versions.satori} (its SVG drawn by resvg-js ${versions.resvg}) and ${versions.chrome}. Templates counted ${USAGE.date}.`;
+
+const ways = (rows) => [
+  ...table("Styles written as", ["Templates that do", ...each(title)], writing(rows).map((r) => [r.label, used(r), ...each((e) => (right(r, e) ? "✅" : "–"))])), "",
+  "This is a choice, not a score. TreeFrame takes `style` objects and Tailwind classes: Tailwind's breakpoints do what `@media` does with a width, and an element of its own what `::before` does.",
+];
 
 // The README's part: the scores, and where TreeFrame is ahead and behind.
 function summary(results) {
@@ -399,6 +406,7 @@ function summary(results) {
     ...scores(results), "", CHOICE(), "",
     "**Where TreeFrame is ahead:**", "", ...feature(ahead(rows)), "",
     "**Where TreeFrame falls short:**", "", ...feature(behind(rows)), "",
+    "**How styles are written:**", "", ...ways(rows), "",
     RULE, "", madeBy(results),
   ].join("\n");
 }
@@ -406,7 +414,7 @@ function summary(results) {
 function report(results) {
   const { rows, formats, mistakes: slips } = results;
   const counted = common(rows);
-  const rare = rows.filter((r) => !counted.includes(r));
+  const rare = rows.filter((r) => !counted.includes(r) && r.group !== WRITTEN);
   const refused = rows.filter((r) => refusal(r, "treeframe"));
   const yes = (first, list, words) => table(first, each(title), list.map((r) => [r.label, ...each((e) => words[r[e]])]));
   const rules = rows.filter((r) => r.spec);
@@ -427,6 +435,7 @@ function report(results) {
     `${refused.filter((r) => r.treeframe.message.includes("Hint: ")).length} of TreeFrame's ${refused.length} refusals, common or rare, say what to write instead.`, "",
     "## Where TreeFrame is ahead", "", "Features it draws right and another library does not.", "", ...feature(ahead(rows)), "",
     "## Where TreeFrame falls short", "", "Features another library draws right and it does not.", "", ...feature(behind(rows)), "",
+    "## How styles are written", "", ...ways(rows), "",
     "## Where Chrome is not as the specification says", "", "Not in the scores.", "",
     ...table("Feature", ["Chrome", ...each(title), "The rule"], rules.map((r) => [r.label, mark(r.spec, "chrome"), ...each((e) => mark(r, e)), `${r.spec.rule} ([${r.spec.in}](${r.spec.link}))`])), "",
     "## Files", "", "What each library writes by itself, by the first bytes of the file.", "", ...yes("Format", formats, { true: "✅ yes", false: "❌ no" }), "",
