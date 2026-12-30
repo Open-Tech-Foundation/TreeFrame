@@ -20,15 +20,19 @@
 # - A repeated header has the table's border-spacing below it, as Chrome prints
 #   it: rows on the later pages of ua1/pass-repeated-header.pdf are 2 px lower
 #   than they were, less what the lines above moved.
+# - Dashed borders have whole dashes, the same at every corner (D19), in badge and
+#   certificate, .png and .svg.
+# - svg-goldens/masks.svg also starts a gradient again under a border that shows it
+#   (D19). A mask hides it there: masks.png has the pixels it had.
 #
 # Each golden there is a rendering of Chrome's for is closer to it than before
 # (`tsr chrome:check`). Every PDF has the text it had, on the pages it had.
 788b0665ba2cac8506b242f1d64a9f2ee207a7d9576be9d054dfe7c2db23a045  golden/a3-landscape.png
 dc69b53cb2ee7f4a150b6d1084834937bb68698f436caf8956578b75d0ff2ade  golden/article.png
-88205c0da5ffee07fb50b80bbb66b1f271b2230e6ed1972af855d3d274f36a10  golden/badge.png
+82de6fcf48fdd92ad1046a135e7c54eff0f5af9dc834c954aac9e887dc31c8aa  golden/badge.png
 c04a94af96264471157d566085816429db5a9e961461570bec9c093aa7ec3950  golden/blend-modes.png
 e057dbdaf5b442e8623f4fe2e6a043a425ae7aea9c79b8d47d81c4b35fd124a1  golden/cast-shadows.png
-c1aba1ece5be7e9c61d742073019201fec8dd72d61c6ed6111114b2cd0853426  golden/certificate.png
+9b7061c6101e30edce4d9cac6a43a619fc4f123a70a4a967bd34ac81a5f830f3  golden/certificate.png
 4d715728d1abea82b879564d45c1b717929977076b0d46d81a9fa46fe095ee85  golden/inline-boxes.png
 a334270e726b65a79c9591fb095c5a4e59b2af7191f8a665bc6ff1f50789c8a2  golden/inset-shadows.png
 fb1ac72785d5afe133c24d78be1c314d89e6753bc90ef7a2e4ec40fb08ba4fa7  golden/invoice.png
@@ -47,15 +51,15 @@ e336aac6f7dfdad80d7cfc012bdba78ad5f37d5f3975425570eb1e3d8147c12a  golden/stateme
 8c4a8fd73933cb493ca19d1327ea3d6ec4c2d7d36fff132a9179a4edff7814ab  golden/tables.png
 d7aa00dce91e8a68cb6536511b0a5c1ebe6008d592a2fe94ebb7eabd8ab2e9d2  shadow-card.pdf
 ead52b64abe372bc0f342455f57935881a45954693677dfb4c4195bcfdfcb8e8  svg-goldens/article.svg
-6be6571d3c5aa9afd228214389a1246c2e9d024b12b8927df3bd1696faf711bc  svg-goldens/badge.svg
+31c2fe384c00888201bf894a2568e757e7e84d541502ac268280f31febe16dae  svg-goldens/badge.svg
 2d26934a378d773eeae48641fce9612418a4768533ad29d9d0220ca170cc040e  svg-goldens/blend-modes.svg
 28eb992cac43eaa061b495bde7b5d465a4ddf79ac27e07cb8b9d1dfbb60ef292  svg-goldens/cast-shadows.svg
-e828f6feefc20fc0ce18a7c3c61de5e6004c66d6a8c28263637f5a88cbc13cec  svg-goldens/certificate.svg
+e2e36cff6cfa2f31979f42fe4be7cb6edd2d8f8977edfce7a60bfe5566d2fec2  svg-goldens/certificate.svg
 31570d9874fdea48c9b84614ce1cc00c985553971afdcbb29bfe8e81fc8aaf4a  svg-goldens/icons.svg
 49d4c503f67e3eabaf9f37037a8ac734cfd1fe977fc4acda86e864d2ebaeff81  svg-goldens/inline-boxes.svg
 707dab238b0819a498637fe6428147a1f036b1b40729c08908531eeb53162e17  svg-goldens/inset-shadows.svg
 f670541d1c880eb0e5bff4d575543ae22aa17fa29b8edacfeacaab714ad2d765  svg-goldens/invoice.svg
-fb7fa069c06c8d6aea01d0e16a647168f7b0e67b053fffb658a7b78d990c2362  svg-goldens/masks.svg
+2f7aba2dbb7167085562aca093bb33843d8bd57792757d28b89ca67fc5538f02  svg-goldens/masks.svg
 50312536f71c89cb7110068e60ddd3336c7f451903d64e7143dc5311d077b6fa  svg-goldens/radial-gradients.svg
 80166f240c2f1dafe8b0c844b9b9d01b46b26ccebf393fbc6336c2b22b606e3a  svg-goldens/report.svg
 3add9a7c81aee7772abca01dd8439713563ac9ed9d0df91089e85691acf44584  svg-goldens/scheme-card-dark.svg

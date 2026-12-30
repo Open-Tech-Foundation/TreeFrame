@@ -35,6 +35,7 @@ const files = (family, script, weight) => at(`../node_modules/@fontsource/${fami
 const FONTS = [
   ["Noto Sans", 400, files("noto-sans", "latin", 400)],
   ["Noto Sans", 700, files("noto-sans", "latin", 700)],
+  ["Noto Sans Greek", 400, files("noto-sans", "greek", 400)],
   ["Noto Naskh Arabic", 400, files("noto-naskh-arabic", "arabic", 400)],
   ["Noto Sans Hebrew", 400, files("noto-sans-hebrew", "hebrew", 400)],
   ["Noto Sans Devanagari", 400, files("noto-sans", "devanagari", 400)],
@@ -46,9 +47,12 @@ const DATA = Object.fromEntries(Object.entries(IMAGES).map(([k, f]) => [k, `data
 const urls = (v) => (typeof v === "string" ? v.replace(/url\((img|mask)\)/g, (_, k) => `url(${DATA[k]})`) : v);
 
 // Every picture to draw: each case with its feature, and (`-`) without it.
+// Chrome also draws the rules it breaks, as written (`!`), and what a
+// specification allows besides (`+`).
 const jobs = (engine) => cases.flatMap((c) => [
-  [c.id, c.spelled[engine] ?? c.tree],
+  [c.id, (engine === "chrome" && c.spec?.drawn) || (c.spelled[engine] ?? c.tree)],
   [`${c.id}-`, c.without],
+  ...(engine === "chrome" ? [...(c.spec ? [[`${c.id}!`, c.tree]] : []), ...c.also.map((tree, i) => [`${c.id}+${i}`, tree])] : []),
 ]).concat(engine === "chrome" ? [] : mistakes.map(([, tree], i) => [`mistake-${i}`, tree]));
 
 // ---------------------------------------------------------------- the engines
@@ -310,82 +314,101 @@ const FORMATS = {
 };
 const writes = (engine, [name, is]) => existsSync(`${OUT}${engine}/format-${name}`) && is(readFileSync(`${OUT}${engine}/format-${name}`));
 
-function judge(engine, c, wanted, plain) {
-  const got = picture(engine, c.id);
+function judge(engine, c, wanted, plain, id = c.id) {
+  const got = picture(engine, id);
   if (got.error) return { verdict: "error", message: got.error.split("\n")[0].replaceAll(/data:[^)"]{40,}/g, "data:…").slice(0, 300) };
-  const off = Number(difference(got.rgb, wanted).toFixed(2));
+  const off = Number(Math.min(...wanted.map((w) => difference(got.rgb, w))).toFixed(2));
   if (off <= MATCH) return { verdict: "match", off };
   const without = picture(engine, `${c.id}-`);
-  const ignored = without.rgb && Buffer.compare(without.rgb, got.rgb) === 0 && Buffer.compare(wanted, plain) !== 0;
+  const ignored = without.rgb && Buffer.compare(without.rgb, got.rgb) === 0 && Buffer.compare(wanted[0], plain) !== 0;
   return { verdict: ignored ? "ignored" : "differs", off };
 }
 
 // --------------------------------------------------------------------- report
 
-const WORDS = { match: "✅ matches", differs: "⚠️ differs", ignored: "❌ ignored", error: "⛔ error" };
+const WORDS = { match: "✅ right", differs: "⚠️ differs", ignored: "❌ ignored", error: "❌ refused" };
 const title = (name) => ({ treeframe: "TreeFrame", takumi: "Takumi", satori: "Satori" })[name];
 
-function totals(rows) {
-  const count = (list, engine, verdict) => list.filter((r) => r[engine].verdict === verdict).length;
+const refusal = (r, e) => r[e].verdict === "error";
+const right = (r, e) => r[e].verdict === "match";
+const percent = (n, of) => `${Math.round((n / of) * 100)}%`;
+const table = (first, rest, rows) => [`| ${first} | ${rest.join(" | ")} |`, `| --- |${" ---: |".repeat(rest.length)}`, ...rows.map((r) => `| ${r.join(" | ")} |`)];
+const mark = (r, e) => WORDS[r[e].verdict] + (r[e].verdict === "differs" ? ` (${r[e].off}%)` : "");
+// A tick for all of them, a cross for less than half.
+const share = (n, of) => `${n === of ? "✅" : n * 2 < of ? "❌" : "⚠️"} ${n} of ${of}`;
+
+function scores({ rows, formats, mistakes: slips }) {
   const groups = [...new Set(rows.map((r) => r.group))];
-  return {
-    verdicts: [
-      `| | ${ENGINES.map(title).join(" | ")} |`, "| --- | ---: | ---: | ---: |",
-      ...Object.keys(WORDS).map((v) => `| ${WORDS[v]} | ${ENGINES.map((e) => count(rows, e, v)).join(" | ")} |`),
-    ],
-    groups: [
-      `| | Features | ${ENGINES.map(title).join(" | ")} |`, "| --- | ---: | ---: | ---: | ---: |",
-      ...groups.map((g) => {
-        const list = rows.filter((r) => r.group === g);
-        return `| ${g} | ${list.length} | ${ENGINES.map((e) => count(list, e, "match")).join(" | ")} |`;
-      }),
-    ],
-  };
+  const each = (make) => ENGINES.map(make);
+  const wrong = (e) => rows.filter((r) => ["differs", "ignored"].includes(r[e].verdict)).length;
+  const drawn = (e) => rows.filter((r) => !refusal(r, e));
+  return [
+    ...table("", each(title), [
+      ["**Features drawn right**", ...each((e) => `**${rows.filter((r) => right(r, e)).length} of ${rows.length}**`)],
+      ["Right, of those it accepts", ...each((e) => percent(drawn(e).filter((r) => right(r, e)).length, drawn(e).length))],
+      ["Drawn wrong or left out, with no error", ...each((e) => `${wrong(e) === 0 ? "✅" : "❌"} ${wrong(e)}`)],
+      ["Refused with an error", ...each((e) => String(rows.filter((r) => refusal(r, e)).length))],
+      ["Mistakes in a tree it reports", ...each((e) => share(slips.filter((m) => m[e]).length, slips.length))],
+      ["File formats it writes", ...each((e) => `${formats.filter((m) => m[e]).length} of ${formats.length}`)],
+    ]),
+    "", "Right, by group (✅ all, ⚠️ half or more, ❌ fewer):", "",
+    ...table("", each(title), groups.map((g) => {
+      const list = rows.filter((r) => r.group === g);
+      return [g, ...each((e) => share(list.filter((r) => right(r, e)).length, list.length))];
+    })),
+  ];
 }
 
-// The README's part: the totals, and where the rest is.
-function summary({ versions, date, rows, mistakes: slips }) {
-  const { verdicts, groups } = totals(rows);
+const others = ENGINES.filter((e) => e !== "treeframe");
+const ahead = (rows) => rows.filter((r) => right(r, "treeframe") && others.some((e) => !right(r, e)));
+const behind = (rows) => rows.filter((r) => !right(r, "treeframe") && others.some((e) => right(r, e)));
+const feature = (rows) => table("Feature", ENGINES.map(title), rows.map((r) => [r.label, ...ENGINES.map((e) => mark(r, e))]));
+const RULE = `A picture is right when at most ${MATCH}% of its pixels are not as in the picture the CSS specifications ask for. Chrome draws that picture; where Chrome breaks a rule, the specification wins.`;
+const madeBy = ({ versions, date }) => `Drawn ${date} with TreeFrame ${versions.treeframe}, Takumi ${versions.takumi}, Satori ${versions.satori} (its SVG drawn by resvg-js ${versions.resvg}) and ${versions.chrome}.`;
+
+// The README's part: the scores, and where TreeFrame is ahead and behind.
+function summary(results) {
+  const { rows } = results;
   return [
-    `${rows.length} features of CSS, HTML and SVG, each drawn by every library and held to Chrome's picture:`, "",
-    ...verdicts, "",
-    "“Ignored” is a picture without the feature and no error. Matches, by group:", "",
-    ...groups, "",
-    `Of ${slips.length} mistakes in a tree, such as a property that does not exist, ${ENGINES.map((e) => `${title(e)} reports ${slips.filter((m) => m[e]).length}`).join(", ")}.`, "",
-    `Drawn ${date} with TreeFrame ${versions.treeframe}, Takumi ${versions.takumi}, Satori ${versions.satori} and ${versions.chrome}.`,
+    ...scores(results), "",
+    "**Where TreeFrame is ahead:**", "", ...feature(ahead(rows)), "",
+    `**Where TreeFrame falls short:** ${behind(rows).length} features that another library draws right and TreeFrame does not.`, "",
+    ...[...new Set(rows.map((r) => r.group))].flatMap((g) => {
+      const list = behind(rows).filter((r) => r.group === g);
+      return list.length ? [`- ❌ **${g}:** ${list.map((r) => r.label).join("; ")}`] : [];
+    }), "",
+    RULE, "", madeBy(results),
   ].join("\n");
 }
 
-function report({ versions, date, rows, formats, mistakes: slips }) {
-  const groups = [...new Set(rows.map((r) => r.group))];
-  const { verdicts, groups: matches } = totals(rows);
+function report(results) {
+  const { rows, formats, mistakes: slips } = results;
+  const refused = rows.filter((r) => refusal(r, "treeframe"));
+  const yes = (first, list, words) => table(first, ENGINES.map(title), list.map((r) => [r.label, ...ENGINES.map((e) => words[r[e]])]));
+  const rules = rows.filter((r) => r.spec);
   const lines = [
     "# TreeFrame, Takumi and Satori, feature by feature", "",
     "<!-- Written by `tsr compare` from results.json. Do not edit. -->", "",
-    `${rows.length} features, each a small tree drawn by every library and held to Chrome's picture of the same tree. Drawn ${date} with TreeFrame ${versions.treeframe}, Takumi ${versions.takumi}, Satori ${versions.satori} (its SVG drawn by resvg-js ${versions.resvg}) and ${versions.chrome}.`, "",
+    `${rows.length} features, each a small tree drawn by every library. ${RULE}`, "",
+    madeBy(results), "",
     "To reproduce it, run `tsr compare`: it needs Node and Chrome or Chromium. The pictures are then in `target/compare/index.html`, side by side. [cases.mjs](cases.mjs) has the trees.", "",
     "| | What it means |", "| --- | --- |",
-    `| ${WORDS.match} | At most ${MATCH}% of the pixels are not as in Chrome |`,
-    `| ${WORDS.differs} | Drawn, but not as in Chrome; the number is the percentage of pixels that are not |`,
+    `| ${WORDS.match} | As the specifications say |`,
+    `| ${WORDS.differs} | Drawn, but otherwise; the number is the percentage of pixels that are not right |`,
     `| ${WORDS.ignored} | The picture is the same with and without the feature, and no error was given; the library may have printed a warning |`,
-    `| ${WORDS.error} | Refused with an error |`, "",
-    "A difference is not always a mistake: a library may have chosen another default. The cases are a selection of common CSS, HTML and SVG, not all of it, and each tries a feature in one way only.", "",
-    "## Totals", "",
-    ...verdicts, "", "Matches, by group:", "", ...matches, "",
+    `| ${WORDS.error} | An error, and no picture |`, "",
+    "A library may have chosen another default, which counts as a difference here. The cases are a selection of common CSS, HTML and SVG, not all of it, and each tries a feature in one way only.", "",
+    "## Scores", "", ...scores(results), "",
+    `${refused.filter((r) => r.treeframe.message.includes("Hint: ")).length} of TreeFrame's ${refused.length} refusals say what to write instead.`, "",
+    "## Where TreeFrame is ahead", "", "Features it draws right and another library does not.", "", ...feature(ahead(rows)), "",
+    "## Where TreeFrame falls short", "", "Features another library draws right and it does not.", "", ...feature(behind(rows)), "",
+    "## Where Chrome is not as the specification says", "",
+    ...table("Feature", ["Chrome", ...ENGINES.map(title), "The rule"], rules.map((r) => [r.label, mark(r.spec, "chrome"), ...ENGINES.map((e) => mark(r, e)), `${r.spec.rule} ([${r.spec.in}](${r.spec.link}))`])), "",
+    "## Files", "", "What each library writes by itself, by the first bytes of the file.", "", ...yes("Format", formats, { true: "✅ yes", false: "❌ no" }), "",
+    "## Mistakes", "", "Whether a mistake in a tree is an error, or a picture comes out all the same.", "", ...yes("Mistake", slips, { true: "✅ an error", false: "❌ a picture" }), "",
+    "# Every feature", "",
+    ...[...new Set(rows.map((r) => r.group))].flatMap((g) => [`## ${g}`, "", ...feature(rows.filter((r) => r.group === g)), ""]),
   ];
-  const refused = rows.filter((r) => r.treeframe.verdict === "error");
-  lines.push(`${refused.filter((r) => r.treeframe.message.includes("Hint: ")).length} of TreeFrame's ${refused.length} errors say what to write instead.`, "");
-  const yes = (list, words) => list.map((r) => `| ${r.label} | ${ENGINES.map((e) => words[r[e]]).join(" | ")} |`);
-  const head = (first) => [`| ${first} | ${ENGINES.map(title).join(" | ")} |`, "| --- | --- | --- | --- |"];
-  lines.push("## Files", "", "What each library writes by itself, by the first bytes of the file.", "", ...head("Format"), ...yes(formats, { true: "✅ yes", false: "❌ no" }), "");
-  lines.push("## Mistakes", "", "Whether a mistake in a tree is an error, or a picture comes out all the same.", "", ...head("Mistake"), ...yes(slips, { true: "✅ error", false: "❌ a picture" }), "");
-  for (const g of groups) {
-    lines.push(`## ${g}`, "", `| Feature | ${ENGINES.map(title).join(" | ")} |`, "| --- | --- | --- | --- |");
-    for (const r of rows.filter((x) => x.group === g)) {
-      lines.push(`| ${r.label} | ${ENGINES.map((e) => WORDS[r[e].verdict] + (r[e].verdict === "differs" ? ` (${r[e].off}%)` : "")).join(" | ")} |`);
-    }
-    lines.push("");
-  }
   return `${lines.join("\n").trimEnd()}\n`;
 }
 
@@ -400,14 +423,18 @@ async function measure() {
   for (const d of ["chrome", ...ENGINES]) mkdirSync(OUT + d, { recursive: true });
   await Promise.all([treeframe(), chrome(), ...Object.keys(drawers).map((e) => run(process.execPath, [fileURLToPath(import.meta.url), "--draw", e]))]);
   const vacuous = [];
+  const kept = [];
   const rows = cases.map((c) => {
-    const wanted = picture("chrome", c.id).rgb;
+    const wanted = [c.id, ...c.also.map((_, i) => `${c.id}+${i}`)].map((id) => picture("chrome", id).rgb);
     const plain = picture("chrome", `${c.id}-`).rgb;
     // A feature Chrome does not show would match whatever a library does.
-    if (JSON.stringify(c.spelled.chrome ?? c.tree) !== JSON.stringify(c.without) && Buffer.compare(wanted, plain) === 0) vacuous.push(c.label);
-    return { id: c.id, group: c.group, label: c.label, ...Object.fromEntries(ENGINES.map((e) => [e, judge(e, c, wanted, plain)])) };
+    if (JSON.stringify(c.spelled.chrome ?? c.tree) !== JSON.stringify(c.without) && Buffer.compare(wanted[0], plain) === 0) vacuous.push(c.label);
+    const spec = c.spec && { rule: c.spec.rule, in: c.spec.in, link: c.spec.link, chrome: judge("chrome", c, wanted, plain, `${c.id}!`) };
+    if (spec?.chrome.verdict === "match") kept.push(c.label);
+    return { id: c.id, group: c.group, label: c.label, spec, ...Object.fromEntries(ENGINES.map((e) => [e, judge(e, c, wanted, plain)])) };
   });
   if (vacuous.length) throw new Error(`Chrome draws these the same without the feature: ${vacuous.join(", ")}`);
+  if (kept.length) throw new Error(`Chrome keeps these rules now: ${kept.join(", ")}`);
   const pins = JSON.parse(readFileSync(at("../package.json"), "utf8")).dependencies;
   const versions = {
     treeframe: /^version = "(.*)"/m.exec(readFileSync(at("../../Cargo.toml"), "utf8"))[1],
@@ -444,6 +471,6 @@ if (mode === "--draw") {
   } else {
     writeFileSync(REPORT, text);
     writeFileSync(README, after);
-    console.log(text.slice(text.indexOf("## Totals"), text.indexOf("## Layout")));
+    console.log(text.slice(text.indexOf("## Scores"), text.indexOf("## Files")));
   }
 }

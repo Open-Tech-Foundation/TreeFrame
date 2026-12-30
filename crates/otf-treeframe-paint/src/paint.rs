@@ -6,6 +6,7 @@
 //! with an effect is a group in the same way.
 
 use std::collections::HashMap;
+use std::f32::consts::FRAC_PI_2;
 
 use otf_2d_engine_color::{BlendMode, BlendSpace, Color as EngineColor};
 use otf_2d_engine_draw::{Ink, parse_path};
@@ -36,6 +37,95 @@ use crate::walk::{
 
 fn encode(e: EncodeError) -> Error {
     Error::invalid(format!("painting: {e}"))
+}
+
+/// Refuses a glyph that is only a picture in its font: 2D-Engine draws none, and
+/// nothing would be there.
+fn bitmaps(
+    face: &Face,
+    glyphs: &[otf_fonts::PositionedGlyph],
+    size: f32,
+    text: &str,
+) -> Result<(), Error> {
+    let bad = |e| Error::invalid(format!("reading a font: {e}"));
+    if face.font.bitmap_sizes().map_err(bad)?.is_empty() {
+        return Ok(());
+    }
+    for glyph in glyphs {
+        let bitmap = face.font.bitmap(glyph.id, size.max(1.0)).map_err(bad)?;
+        if bitmap.is_some() {
+            let rest = text.get(glyph.cluster as usize..).unwrap_or_default();
+            let what: String = rest.chars().take(1).collect();
+            return Err(
+                Error::unsupported(format!("\"{what}\" is a bitmap in its font"))
+                    .with_subject(what)
+                    .with_hint(Some(
+                        "Give an emoji font with vector glyphs (COLR), such as Google Fonts' Noto Color Emoji.",
+                    )),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Whether a background is seen behind its box's border.
+fn shows_through(style: &ComputedStyle, border: &Sides) -> bool {
+    let sides = [
+        (border.top, &style.border_top_color, style.border_top_style),
+        (
+            border.right,
+            &style.border_right_color,
+            style.border_right_style,
+        ),
+        (
+            border.bottom,
+            &style.border_bottom_color,
+            style.border_bottom_style,
+        ),
+        (
+            border.left,
+            &style.border_left_color,
+            style.border_left_style,
+        ),
+    ];
+    sides.iter().any(|(width, color, line)| {
+        *width > 0.0
+            && (*line != BorderStyle::Solid || ink(color, &style.color).is_none_or(|c| c.a < 1.0))
+    })
+}
+
+fn line(path: &mut PathBuilder, from: (f32, f32), to: (f32, f32)) {
+    path.move_to(Point::new(f64::from(from.0), f64::from(from.1)));
+    path.line_to(Point::new(f64::from(to.0), f64::from(to.1)));
+}
+
+/// The stroke of a dashed or dotted border along a line `length` long. CSS
+/// leaves the spacing open and asks for corners that are symmetrical
+/// (Backgrounds 3 §3.2): a whole number of dots or dashes, one at each end of
+/// a line that is not `closed`, with about a width between them.
+fn dashes(style: BorderStyle, width: f32, length: f32, closed: bool) -> StrokeStyle {
+    let mut stroke = StrokeStyle::new(width);
+    // Thin dashes are longer, or they look like dots.
+    let (dash, gap) = match (style, width >= 3.0) {
+        (BorderStyle::Dotted, _) => (0.0, width * 2.0),
+        (_, true) => (width * 2.0, width),
+        (_, false) => (width * 3.0, width * 2.0),
+    };
+    if style == BorderStyle::Dotted {
+        stroke.start_cap = Cap::Round;
+        stroke.end_cap = Cap::Round;
+    }
+    let spare = if closed { 0.0 } else { dash };
+    let gaps = ((length - spare) / (dash + gap)).round();
+    if gaps >= 1.0 {
+        // For dots a hair less, or rounding can leave out the one at the end.
+        let hair = if dash > 0.0 { 0.0 } else { 0.002 };
+        let gap = (length - spare - hair) / gaps - dash;
+        if gap > 0.0 {
+            stroke.dash = Some(Dash::new(&[dash, gap], 0.0));
+        }
+    }
+    stroke
 }
 
 /// The font and image handles of one or more scenes.
@@ -845,6 +935,7 @@ impl<'p> Painter<'p, '_> {
         let b = &frag.border;
         self.background_fill(
             style,
+            b,
             x + b.left,
             y + b.top,
             (w - b.left - b.right).max(0.0),
@@ -1062,6 +1153,7 @@ impl<'p> Painter<'p, '_> {
     fn background_fill(
         &mut self,
         style: &ComputedStyle,
+        border: &Sides,
         x: f32,
         y: f32,
         w: f32,
@@ -1093,7 +1185,26 @@ impl<'p> Painter<'p, '_> {
                 .push_layer(blend, 1.0, Affine::IDENTITY, None)
                 .map_err(encode)?;
         }
-        self.background_image(style, x, y, w, h, area, outer)?;
+        // Under a border it starts again on each side, as `repeat` says (CSS
+        // Backgrounds 3 §2.4): drawn so where the border lets it be seen.
+        if w >= 1.0 && h >= 1.0 && shows_through(style, border) {
+            let across = |before: f32, after: f32, size: f32| {
+                -((before / size).ceil() as i32)..=(after / size).ceil() as i32
+            };
+            for row in across(border.top, border.bottom, h) {
+                for column in across(border.left, border.right, w) {
+                    let (x, y) = (x + column as f32 * w, y + row as f32 * h);
+                    let tile = rounded(x, y, w, h, [0.0; 4]);
+                    self.sb
+                        .push_layer(BlendMode::SrcOver, 1.0, outer, Some(&tile))
+                        .map_err(encode)?;
+                    self.background_image(style, x, y, w, h, area, outer)?;
+                    self.sb.pop_layer().map_err(encode)?;
+                }
+            }
+        } else {
+            self.background_image(style, x, y, w, h, area, outer)?;
+        }
         if mixes {
             self.sb.pop_layer().map_err(encode)?;
             self.sb.pop_layer().map_err(encode)?;
@@ -1440,6 +1551,9 @@ impl<'p> Painter<'p, '_> {
         {
             let Some(color) = first else { return Ok(()) };
             let width = b.top;
+            if r == [0.0; 4] {
+                return self.straight_dashes(first_style, color, width, [x, y, w, h], outer);
+            }
             let half = width / 2.0;
             let path = rounded(
                 x + half,
@@ -1448,14 +1562,10 @@ impl<'p> Painter<'p, '_> {
                 (h - width).max(0.0),
                 r.map(|v| (v - half).max(0.0)),
             );
-            let mut stroke = StrokeStyle::new(width);
-            if first_style == BorderStyle::Dotted {
-                stroke.start_cap = Cap::Round;
-                stroke.end_cap = Cap::Round;
-                stroke.dash = Some(Dash::new(&[0.0, width * 2.0], 0.0));
-            } else {
-                stroke.dash = Some(Dash::new(&[width * 3.0, width * 3.0], 0.0));
-            }
+            // As long as the line is, with its corners' quarter circles.
+            let corners: f32 = r.iter().map(|v| (v - half).max(0.0)).sum();
+            let length = 2.0 * (w + h - 2.0 * width) - corners * (2.0 - FRAC_PI_2);
+            let stroke = dashes(first_style, width, length, true);
             return self
                 .sb
                 .stroke(&stroke, outer, &solid(color), &path)
@@ -1501,7 +1611,14 @@ impl<'p> Painter<'p, '_> {
             vec![rounded(x, y, w, h, r), inset(b)]
         };
         let ring = ring(&contours);
-        if same_color {
+        let broken = |i: usize| {
+            let side = sides.get(i);
+            side.is_some_and(|(width, _, s)| {
+                *width > 0.0 && matches!(s, BorderStyle::Dashed | BorderStyle::Dotted)
+            })
+        };
+        let any_broken = (0..4).any(broken);
+        if same_color && !any_broken {
             let Some(color) = first else { return Ok(()) };
             return self
                 .sb
@@ -1520,7 +1637,8 @@ impl<'p> Painter<'p, '_> {
             [(x1, y1), (x0, y1), (ix0, iy1), (ix1, iy1)],
             [(x0, y1), (x0, y0), (ix0, iy0), (ix0, iy1)],
         ];
-        for ((quad, color), (width, _, _)) in quads.iter().zip(&colors).zip(&sides) {
+        for (i, ((quad, color), (width, _, _))) in quads.iter().zip(&colors).zip(&sides).enumerate()
+        {
             let Some(color) = color else { continue };
             if *width <= 0.0 || color.a <= 0.0 {
                 continue;
@@ -1535,6 +1653,15 @@ impl<'p> Painter<'p, '_> {
                 }
             }
             p.close();
+            if broken(i) {
+                let style = sides.get(i).map_or(BorderStyle::Solid, |s| s.2);
+                self.sb
+                    .push_layer(BlendMode::SrcOver, 1.0, outer, Some(&p.build()))
+                    .map_err(encode)?;
+                self.broken_side(i, style, *color, *width, [x, y, w, h], r, outer)?;
+                self.sb.pop_layer().map_err(encode)?;
+                continue;
+            }
             self.sb
                 .fill(
                     FillRule::NonZero,
@@ -1545,6 +1672,109 @@ impl<'p> Painter<'p, '_> {
                 .map_err(encode)?;
         }
         self.sb.pop_layer().map_err(encode)
+    }
+
+    /// A dashed or dotted border of one width and colour round a box with
+    /// square corners: each corner is a dot, or the end of two dashes. What
+    /// the upright sides share with the level ones is drawn once.
+    fn straight_dashes(
+        &mut self,
+        style: BorderStyle,
+        color: EngineColor,
+        width: f32,
+        [x, y, w, h]: [f32; 4],
+        outer: Affine,
+    ) -> Result<(), Error> {
+        let half = width / 2.0;
+        let dotted = style == BorderStyle::Dotted;
+        let end = if dotted { half } else { 0.0 };
+        let mut level = PathBuilder::new();
+        line(&mut level, (x + end, y + half), (x + w - end, y + half));
+        line(
+            &mut level,
+            (x + end, y + h - half),
+            (x + w - end, y + h - half),
+        );
+        let stroke = dashes(style, width, w - 2.0 * end, false);
+        self.sb
+            .stroke(&stroke, outer, &solid(color), &level.build())
+            .map_err(encode)?;
+        let mut stroke = dashes(style, width, h - 2.0 * end, false);
+        // Past the corner: a dot and the space after it, or a dash's start.
+        let past = if dotted {
+            stroke.dash.as_ref().map_or(h, |d| d.pattern.iter().sum())
+        } else {
+            if let Some(dash) = &stroke.dash {
+                stroke.dash = Some(Dash::new(&dash.pattern, width));
+            }
+            width
+        };
+        let (top, bottom) = (y + end + past, y + h - end - past);
+        // With dots, one alone in the middle is a line of no length.
+        if top > bottom + 0.01 || (!dotted && top >= bottom) {
+            return Ok(());
+        }
+        let mut upright = PathBuilder::new();
+        for x in [x + half, x + w - half] {
+            line(&mut upright, (x, top), (x, bottom.max(top)));
+        }
+        self.sb
+            .stroke(&stroke, outer, &solid(color), &upright.build())
+            .map_err(encode)
+    }
+
+    /// One dashed or dotted side (`i`: top, right, bottom, left) of a border
+    /// whose sides are not all alike, in the clip of its part of the border.
+    #[allow(clippy::too_many_arguments)]
+    fn broken_side(
+        &mut self,
+        i: usize,
+        style: BorderStyle,
+        color: EngineColor,
+        width: f32,
+        [x, y, w, h]: [f32; 4],
+        r: [f32; 4],
+        outer: Affine,
+    ) -> Result<(), Error> {
+        let half = width / 2.0;
+        let level = i.is_multiple_of(2);
+        let length = if level { w } else { h };
+        let end = if style == BorderStyle::Dotted {
+            half
+        } else {
+            0.0
+        };
+        let (path, length, closed) = if r == [0.0; 4] {
+            let mut p = PathBuilder::new();
+            let (x1, y1) = (x + w, y + h);
+            match i {
+                0 => line(&mut p, (x + end, y + half), (x1 - end, y + half)),
+                1 => line(&mut p, (x1 - half, y + end), (x1 - half, y1 - end)),
+                2 => line(&mut p, (x + end, y1 - half), (x1 - end, y1 - half)),
+                _ => line(&mut p, (x + half, y + end), (x + half, y1 - end)),
+            }
+            (p.build(), length - 2.0 * end, false)
+        } else {
+            let inner = r.map(|v| (v - half).max(0.0));
+            let path = rounded(
+                x + half,
+                y + half,
+                (w - width).max(0.0),
+                (h - width).max(0.0),
+                inner,
+            );
+            let corners: f32 = inner.iter().sum();
+            let round = 2.0 * (w + h - 2.0 * width) - corners * (2.0 - FRAC_PI_2);
+            (path, round, true)
+        };
+        self.sb
+            .stroke(
+                &dashes(style, width, length, closed),
+                outer,
+                &solid(color),
+                &path,
+            )
+            .map_err(encode)
     }
 
     /// An inline `svg`: its `viewBox` scaled into the content box, centred
@@ -1768,6 +1998,7 @@ impl<'p> Painter<'p, '_> {
                 if run.glyphs.is_empty() {
                     continue;
                 }
+                bitmaps(face, &run.glyphs, span.size, &text.text)?;
                 let font = self.font(face)?;
                 let glyphs: Vec<Glyph> = run
                     .glyphs
@@ -2040,7 +2271,16 @@ impl<'p> Painter<'p, '_> {
             let cut = [!piece.left, false, !piece.right, false];
             self.shadows(style, false, x, y, w, h, r, cut, outer)?;
             let area = rounded(x, y, w, h, r);
-            self.background_fill(style, x + image_x, y, image_w, h, &area, outer)?;
+            self.background_fill(
+                style,
+                &Sides::default(),
+                x + image_x,
+                y,
+                image_w,
+                h,
+                &area,
+                outer,
+            )?;
             let sides = Sides {
                 left: if piece.left { b.border.left } else { 0.0 },
                 right: if piece.right { b.border.right } else { 0.0 },

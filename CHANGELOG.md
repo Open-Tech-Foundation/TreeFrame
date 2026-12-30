@@ -48,9 +48,11 @@ pages and PDF stay there.
 - **otf-treeframe:** `Renderer` draws many frames as images, keeping the letters it has
   drawn. Each image is the one `Frame::to_image` gives.
 - Requirements: Rust 1.98.1, and an x86-64-v3 or 64-bit ARM CPU. Older CPUs are not supported.
-- `tsr bench` times a social card against Satori and Takumi, for the README's table.
+- `tsr bench` measures the time and memory a social card takes, against Satori and Takumi,
+  for the README's table.
 - `tsr compare` draws many features with TreeFrame, Takumi, Satori and Chrome, and writes
-  the README's feature table and `bench/compare/COMPARISON.md`.
+  the README's scores and `bench/compare/COMPARISON.md`. The CSS specifications decide what
+  is right, also where Chrome does not follow them.
 
 ### Changed from Typeset 0.2
 - Error codes are `ERR_TREEFRAME_*`, not `ERR_TYPESET_*`.
@@ -59,6 +61,9 @@ pages and PDF stay there.
 - `white-space`, `word-break` and `overflow-wrap` are each element's own inside a
   paragraph, `break-spaces` wraps at its spaces, and `word-spacing` and `text-align-last`
   are new `style` properties.
+- Dashed and dotted borders have whole dashes and dots, the same at every corner, closer
+  together than before.
+- A glyph that is a bitmap in its font is an error with a hint; it was left out.
 - Text moves by less than a pixel, to where Chrome has it, and what is below a line of only
   an image by up to 3 px.
 - An inline element with its own `dir` has its padding, border and margin on the sides its
@@ -71,3 +76,7 @@ pages and PDF stay there.
 - A space after preserved text was dropped.
 - A line of only kept spaces, or of only an empty padded element, had no height.
 - `overflow-wrap: break-word` made boxes narrower than their longest word.
+- A dashed or dotted border was solid unless all four sides were alike.
+- Content in a table cell with its own `height` was at the top, not where `vertical-align`
+  puts it, and `text-top`, `text-bottom` and lengths on a cell were not its baseline.
+- A gradient under a border that shows it ran on, where it should start again.

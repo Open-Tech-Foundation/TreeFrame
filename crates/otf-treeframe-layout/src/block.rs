@@ -53,6 +53,8 @@ pub(crate) struct Sizing {
     pub width: Option<f32>,
     /// The border-box height, imposed (stretched or flexed items).
     pub height: Option<f32>,
+    /// As if its `height` were `auto`: how high its content is.
+    pub content_height: bool,
     /// With an `auto` width, fit the content rather than fill the line.
     pub shrink: bool,
     /// The box starts a block formatting context: its margins do not
@@ -94,6 +96,7 @@ type LayoutKey = (
     Option<u32>,
     Option<u32>,
     Option<u32>,
+    bool,
     bool,
     bool,
 );
@@ -291,6 +294,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
             sizing.height.map(f32::to_bits),
             sizing.shrink,
             sizing.bfc,
+            sizing.content_height,
         );
         if let Some(laid) = self.laid.get(&key) {
             return Ok(laid.clone());
@@ -466,6 +470,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
             .map(|h| (h - caption_h.0 - caption_h.1).max(0.0));
         let known_h = given_h.or(image_height).or_else(|| {
             definite_box(style, style.height, cb_height, floor_h)
+                .filter(|_| !sizing.content_height)
                 .map(|h| clamp(h, min_h, max_h, floor_h))
         });
         let content_h_known = known_h.map(|h| (h - floor_h).max(0.0));
@@ -954,6 +959,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 shrink: true,
                 bfc: true,
                 rtl_parent: false,
+                content_height: false,
             };
             let mut laid = self.layout(b, avail.max(0.0), Some(cb.height), sizing)?;
             up.append(&mut laid.pending);

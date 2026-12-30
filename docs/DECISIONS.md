@@ -318,6 +318,22 @@ only gain is machines from before 2013 and low-end chips.
 *Rejected:* one kept inside the crate, which would be global state; one kept in `Frame` or
 `Resources`, which are shared and do not change.
 
+## D19: The specification decides, Chrome checks
+2026-12-30. Where a CSS specification says what to draw, TreeFrame draws that, also where
+Chrome does not.
+
+- **Chrome is the check** for all else: what CSS leaves open (dash lengths, how rows share
+  height, whole-pixel lines) and what it says and Chrome does.
+- **A difference on purpose cites its rule.** `tsr compare` has these under "Rules Chrome
+  breaks": it judges every library, Chrome too, by the picture the rule asks for, and
+  fails when Chrome starts to keep one.
+- *Changed by it:* content in a cell with its own `height`, `text-top` and the like on
+  cells, one dashed or dotted side among others, symmetrical corners of dashes, and
+  gradients under a see-through border.
+
+*Rejected:* Chrome's picture as the definition of right. It would copy its bugs, and
+change with its versions.
+
 ## Proposed
 
 *None.*

@@ -91,7 +91,7 @@ A tree, built directly in Rust or read from JSON by our own reader, with limits.
   reorder what is around it.
 - **`lang`:** a BCP 47 tag (`en`, `he-IL`, `sr-Latn`), checked for shape,
   inherited. It is its text's language for otf-fonts (language forms, line
-  breaks), each span having its own, and for `text-transform`, which reads a word across elements (Chrome does not).
+  breaks), each span having its own, and for `text-transform`, which reads a word across elements (CSS Text 3 §1.5; Chrome maps each alone).
   The root's is the document's language.
 - **Fields:** text the caller fills in at layout, such as a page number. A field is a
   node whose `type` is one of the names the caller gives the reader; it has no other
@@ -177,8 +177,13 @@ numbers (decimal, alpha, roman) are text ending a space before the item.
   colour's alpha.
 - One `background-blend-mode`, `mask-size`, `mask-position` and so on
   applies to every layer; lists of them are not read.
-- Known difference: a gradient background is not repeated under a
-  translucent border, where browsers start it again; it runs on instead.
+- A gradient background lies on the padding box and starts again under a border
+  that shows it.
+- **Dashed and dotted borders:** each side in its own style. A side has a whole number of
+  dashes (twice as long as wide, three times under 3 px) or round dots, one at each end,
+  about a width apart.
+- A glyph that is a bitmap in its font (`CBDT`, `sbix`) is an
+  `ERR_TREEFRAME_UNSUPPORTED`; colour glyphs are drawn from `COLR`.
 
 ## 5. Layout
 
@@ -212,7 +217,8 @@ positioning, `z-index`, overflow clipping and transforms.
   Both border models: collapsing (preflight's default; borders on the
   table, row groups, rows and cells merge per CSS 2 §17.6.2.1) and separate
   with `border-spacing`. `thead` first and `tfoot` last; cells stretch to
-  their row and align their content by `vertical-align` (middle by default).
+  their row and align their content by `vertical-align` (middle by default),
+  whatever their own `height`; `text-top`, `sub`, lengths and the like mean `baseline`.
   Height that a spanning cell or the table's own `height` adds is shared as
   Chrome shares it (measured: `row_heights_are_shared_as_in_chrome`). The
   backgrounds of rows and row groups show behind their cells only, a
@@ -226,11 +232,9 @@ positioning, `z-index`, overflow clipping and transforms.
   `colgroup` (and Tailwind's `table-column*`); table parts outside a table; other misplaced table content (text, a
   block, or a cell where a row or group belongs); dashed and dotted
   collapsed borders. Collapsed outer borders lie wholly inside the table's
-  box. This is deliberate: CSS 2.1 §17.6.2 puts half of each outside, but
-  Chrome and Firefox both draw them inside (a table with 1 px collapsed
-  borders around two 20 px cells measures 43 px, its left line at its
-  edge, checked in both). Templates are written and checked in browsers, so
-  matching them wins over the letter of CSS 2.1. Cells meet in the middle of
+  box, as in CSS Tables 3 and browsers (CSS 2.1 §17.6.2 put half of each
+  outside): a table with 1 px collapsed borders around two 20 px cells
+  measures 43 px. Cells meet in the middle of
   the lines between them, and lines are drawn on whole pixels, as in Chrome.
   Column widths are Chromium's algorithm (`table_layout_utils.cc`, CSS Tables
   3 §3.9.3), also for `colspan`, percentages and columns with a width.

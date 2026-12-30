@@ -768,7 +768,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 } else {
                     spanning.push((r, cell.rows, ch));
                 }
-                if cs.vertical_align == VerticalAlign::Baseline {
+                if on_baseline(cs.vertical_align) {
                     let base = laid.first_baseline.unwrap_or(ch);
                     above = above.max(base);
                     // How far down a spanning cell goes is not this row's.
@@ -776,7 +776,18 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         below = below.max(ch - base);
                     }
                 }
-                list.push((ch, laid.first_baseline));
+                // The cell's own `height` makes its row higher, not what is
+                // aligned in it (CSS 2 §17.5.3).
+                let natural = if definite(cs.height, None).is_some() {
+                    let content = Sizing {
+                        content_height: true,
+                        ..cell_sizing(w, None)
+                    };
+                    self.layout(cell.node, w, None, content)?.frag.rect.height
+                } else {
+                    ch
+                };
+                list.push((natural, laid.first_baseline));
             }
             heights.push(h.max(above + below));
             fixed.push(set);
@@ -834,9 +845,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 .cells
                 .iter()
                 .zip(naturals.get(r).into_iter().flatten())
-                .filter(|(cell, _)| {
-                    self.style(cell.node.style).vertical_align == VerticalAlign::Baseline
-                })
+                .filter(|(cell, _)| on_baseline(self.style(cell.node.style).vertical_align))
                 .filter_map(|(_, (_, b))| *b)
                 .fold(None, |m: Option<f32>, b| Some(m.map_or(b, |m| m.max(b))));
             let rx = mirror(first_x, cover_w);
@@ -859,8 +868,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 let cs = self.style(cell.node.style);
                 let dy = match cs.vertical_align {
                     VerticalAlign::Middle => (cell_h - natural) / 2.0,
-                    VerticalAlign::Bottom | VerticalAlign::TextBottom => cell_h - natural,
-                    VerticalAlign::Top | VerticalAlign::TextTop => 0.0,
+                    VerticalAlign::Bottom => cell_h - natural,
+                    VerticalAlign::Top => 0.0,
                     _ => match (max_base, base) {
                         (Some(m), Some(b)) => m - b,
                         _ => 0.0,
@@ -1127,6 +1136,15 @@ fn share(heights: &mut [f32], fixed: &[bool], spans: Option<&[bool]>, extra: f32
             };
         }
     }
+}
+
+/// Whether a cell's first line goes on its row's baseline: all but three values
+/// do that to a cell, `text-top` and lengths too (CSS 2 §17.5.3).
+fn on_baseline(align: VerticalAlign) -> bool {
+    !matches!(
+        align,
+        VerticalAlign::Top | VerticalAlign::Middle | VerticalAlign::Bottom
+    )
 }
 
 /// How a cell lays out: exactly `width` wide, stretched to `height` when

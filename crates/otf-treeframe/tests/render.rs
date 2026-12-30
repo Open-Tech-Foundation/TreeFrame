@@ -722,6 +722,102 @@ fn double_borders_draw_their_outer_and_inner_thirds() {
 }
 
 /// Underlined text "Hxxxx" on white at 40 px; the classes go on the <p>.
+/// A 60 × 40 box at 10, 10 on white, 80 × 60.
+fn bordered(style: &str) -> Vec<u8> {
+    let json = format!(
+        r##"{{"type": "div", "style": {{"width": 80, "height": 60, "padding": 10, "backgroundColor": "#ffffff"}},
+        "children": [{{"type": "div", "style": {{"boxSizing": "border-box", "width": 60, "height": 40, {style}}}}}]}}"##
+    );
+    rgba(
+        &tree(&json),
+        &resources(),
+        ImageOptions::new((80.0, 60.0)).base(Base::Tailwind),
+    )
+}
+
+#[test]
+fn one_side_can_be_dashed_or_dotted() {
+    let data = bordered(r##""borderBottom": "4px dashed #ff0000""##);
+    // Dashes of 8 with 5 spaces between 6: one at each end.
+    assert_eq!(pixel(&data, 80, 11, 48), RED);
+    assert_eq!(pixel(&data, 80, 68, 48), RED);
+    let spaces = (10..70)
+        .filter(|&x| pixel(&data, 80, x, 48) == WHITE)
+        .count();
+    assert!((8..=20).contains(&spaces), "{spaces}");
+    assert_eq!(pixel(&data, 80, 11, 11), WHITE);
+
+    // Each side in its own way, with round corners too.
+    for corners in ["", r#""borderRadius": 8, "#] {
+        let data = bordered(&format!(
+            r##"{corners}"borderTop": "4px dotted #ff0000", "borderBottom": "4px solid #0000ff""##
+        ));
+        let row = |y, color| {
+            (20..60)
+                .filter(|&x| pixel(&data, 80, x, y) == color)
+                .count()
+        };
+        assert_eq!(row(48, BLUE), 40, "{corners}");
+        assert!((8..=30).contains(&row(12, RED)), "{corners}");
+        assert!(row(12, WHITE) >= 8, "{corners}");
+    }
+}
+
+/// CSS Backgrounds 3 §3.2 asks for corners that are symmetrical.
+#[test]
+fn dashes_and_dots_are_the_same_at_every_corner() {
+    for style in [
+        r##""border": "4px dashed #ff0000""##,
+        r##""border": "4px dotted #ff0000""##,
+        r##""border": "1px dashed #ff0000""##,
+        r##""border": "3px dotted #ff0000""##,
+    ] {
+        let data = bordered(style);
+        assert!(count(&data, RED) > 20, "{style}");
+        for y in 0..60 {
+            for x in 0..80 {
+                let here = pixel(&data, 80, x, y);
+                assert!(
+                    near(here, pixel(&data, 80, 79 - x, y), 2),
+                    "{style} at {x}, {y}"
+                );
+                assert!(
+                    near(here, pixel(&data, 80, x, 59 - y), 2),
+                    "{style} at {x}, {y}"
+                );
+            }
+        }
+    }
+}
+
+/// CSS Backgrounds 3 §2.4: the image lies on the padding box and repeats.
+#[test]
+fn a_gradient_starts_again_under_a_border_that_shows_it() {
+    let gradient = r##""backgroundImage": "linear-gradient(to right, #ff0000, #0000ff)", "##;
+    let data = bordered(&format!(r##"{gradient}"border": "10px solid #00000000""##));
+    // Under the left border the end of the tile before, under the right one the
+    // start of the tile after.
+    let (left, right) = (pixel(&data, 80, 18, 30), pixel(&data, 80, 61, 30));
+    assert!(left[2] > 200 && left[0] < 60, "{left:?}");
+    assert!(right[0] > 200 && right[2] < 60, "{right:?}");
+    let start = pixel(&data, 80, 21, 30);
+    assert!(start[0] > 200 && start[2] < 60, "{start:?}");
+}
+
+#[test]
+fn a_bitmap_glyph_is_an_error_not_a_blank() {
+    let mut r = Resources::new();
+    r.add_font(include_bytes!("fonts/NotoColorEmoji-bitmap.ttf").as_slice())
+        .unwrap();
+    let page =
+        tree(r##"{"type": "div", "children": [{"type": "#text", "text": "\ud83d\ude00"}]}"##);
+    let options = ImageOptions::new((40.0, 40.0));
+    let e = render_image(&page, &r, &options).unwrap_err();
+    assert_eq!(e.code(), ErrorCode::Unsupported);
+    assert_eq!(e.subject(), Some("\u{1f600}"));
+    assert!(e.hint().unwrap().contains("COLR"), "{e}");
+}
+
 fn underlined(classes: &str) -> Vec<u8> {
     let json = format!(
         r##"{{"type": "p", "className": "h-full bg-white p-2 text-[40px] leading-none underline {classes}",

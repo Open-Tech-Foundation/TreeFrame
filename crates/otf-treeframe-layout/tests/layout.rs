@@ -656,6 +656,67 @@ fn cells_align_vertically_in_their_row() {
     close(rect(&page, 9), (60.0, 30.0, 20.0, 10.0));
 }
 
+/// CSS 2 §17.5.3: a cell's own `height` makes its row higher, and what is in it
+/// is aligned all the same.
+#[test]
+fn a_cells_own_height_leaves_its_content_in_the_middle() {
+    let row = |class: &str| {
+        lay(&el(
+            "table",
+            "",
+            &el("tr", "", &[td(class, 20, 10), td("", 20, 10)].join(",")),
+        ))
+    };
+    // table 0, tr 1, td 2 (div 3), td 4 (div 5).
+    for (class, y) in [
+        ("h-[40px]", 15.0),
+        ("h-[40px] align-top", 0.0),
+        ("h-[40px] align-bottom", 30.0),
+    ] {
+        let page = row(class);
+        close(rect(&page, 2), (0.0, 0.0, 20.0, 40.0));
+        close(rect(&page, 3), (0.0, y, 20.0, 10.0));
+        close(rect(&page, 5), (20.0, 15.0, 20.0, 10.0));
+    }
+}
+
+/// CSS 2 §17.5.3: values that are not for cells put them on the baseline.
+#[test]
+fn cells_take_other_vertical_aligns_as_baseline() {
+    let row = |class: &str| {
+        let cell = |class: &str, size: u32| {
+            el(
+                "td",
+                class,
+                &div(
+                    &format!("text-[{size}px]"),
+                    r##"{"type": "#text", "text": "A"}"##,
+                ),
+            )
+        };
+        lay(&el(
+            "table",
+            "",
+            &el(
+                "tr",
+                "",
+                &[cell("align-baseline", 40), cell(class, 10)].join(","),
+            ),
+        ))
+    };
+    let at = |class: &str| rect(&row(class), 5);
+    let baseline = at("align-baseline");
+    assert!(baseline.1 > 5.0, "{baseline:?}");
+    for class in [
+        "align-text-top",
+        "align-text-bottom",
+        "align-sub",
+        "align-super",
+    ] {
+        close(at(class), baseline);
+    }
+}
+
 #[test]
 fn row_groups_put_the_header_first_and_footer_last() {
     let page = lay(&el(
