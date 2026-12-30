@@ -7,6 +7,8 @@ versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-30
+
 The first release. Nodes, styles, layout and painting come from
 [Typeset](https://github.com/Open-Tech-Foundation/Typeset), with their history and tests;
 pages and PDF stay there.
