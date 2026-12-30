@@ -42,7 +42,7 @@ otf-pixels = { workspace = true, optional = true }
 [dev-dependencies]
 # The golden-image harness: unpublished on purpose, so a git dependency at a
 # commit, which `cargo publish` leaves out.
-otf-2d-engine-testing = { git = "https://github.com/Open-Tech-Foundation/2D-Engine", rev = "210893f0430ee0ee7319de5356a12d0f12b6929f" }
+otf-2d-engine-testing = { git = "https://github.com/Open-Tech-Foundation/2D-Engine", rev = "d329600dc99e935f62ad9db397058e417991e2f3" }
 # The reference tests read the generated JSON back with a second reader.
 serde_json = "1.0.157"
 

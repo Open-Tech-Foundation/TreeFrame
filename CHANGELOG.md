@@ -61,6 +61,8 @@ pages and PDF stay there.
 - `white-space`, `word-break` and `overflow-wrap` are each element's own inside a
   paragraph, `break-spaces` wraps at its spaces, and `word-spacing` and `text-align-last`
   are new `style` properties.
+- Shadows, opacity and other effects on small elements draw much faster in a large image:
+  2D-Engine 0.9 gives a layer only the room its content needs. No pixel changes.
 - Dashed and dotted borders have whole dashes and dots, the same at every corner, closer
   together than before.
 - A glyph that is a bitmap in its font is an error with a hint; it was left out.

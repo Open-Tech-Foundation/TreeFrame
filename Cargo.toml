@@ -10,8 +10,9 @@ members = [
     "crates/otf-treeframe",
 ]
 # cargo-fuzz needs its own workspace: it builds with sanitizer flags on nightly.
+# `bench` has a project for Takumi (D20).
 # `target` holds copies of other projects (scripts/typeset-check.sh).
-exclude = ["fuzz", "target"]
+exclude = ["bench", "fuzz", "target"]
 
 [workspace.package]
 version = "0.1.0"
@@ -28,12 +29,12 @@ otf-treeframe-nodes = { version = "0.1.0", path = "crates/otf-treeframe-nodes" }
 otf-treeframe-style = { version = "0.1.0", path = "crates/otf-treeframe-style", default-features = false }
 otf-treeframe-layout = { version = "0.1.0", path = "crates/otf-treeframe-layout", default-features = false }
 otf-treeframe-paint = { version = "0.1.0", path = "crates/otf-treeframe-paint" }
-otf-2d-engine-draw = { version = "0.8.0", default-features = false }
-otf-2d-engine-geom = "0.8.0"
-otf-2d-engine-color = "0.8.0"
-otf-2d-engine-scene = "0.8.0"
-otf-2d-engine-cpu = "0.8.0"
-otf-2d-engine-svg = "0.8.0"
+otf-2d-engine-draw = { version = "0.9.0", default-features = false }
+otf-2d-engine-geom = "0.9.0"
+otf-2d-engine-color = "0.9.0"
+otf-2d-engine-scene = "0.9.0"
+otf-2d-engine-cpu = "0.9.0"
+otf-2d-engine-svg = "0.9.0"
 # Decoding images and encoding rendered ones. `raw` carries pixels between
 # Pixels and the renderer.
 otf-pixels = { version = "0.11.0", default-features = false, features = ["raw", "png", "jpeg", "webp", "avif"] }
@@ -66,7 +67,7 @@ debug = "line-tables-only"
 # the released one, so there is one copy of each crate, and the tests and what
 # they test share its types.
 [patch."https://github.com/Open-Tech-Foundation/2D-Engine"]
-otf-2d-engine-color = "0.8.0"
-otf-2d-engine-geom = "0.8.0"
-otf-2d-engine-raster = "0.8.0"
-otf-2d-engine-scene = "0.8.0"
+otf-2d-engine-color = "0.9.0"
+otf-2d-engine-geom = "0.9.0"
+otf-2d-engine-raster = "0.9.0"
+otf-2d-engine-scene = "0.9.0"

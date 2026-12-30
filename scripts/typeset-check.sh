@@ -12,7 +12,7 @@
 #
 # OTF_TYPESET says where Typeset is (default: next to this repository) and
 # OTF_TYPESET_REV which commit to take, the last one on its own crates by
-# default.
+# default. OTF_PDF says where PDF is.
 set -euo pipefail
 unset OTF_BLESS
 moved="${1:-}"
@@ -32,17 +32,25 @@ copy() {
 }
 
 # raise <Cargo.toml>...: the released org crates in the versions this repository
-# asks for, and the PDF on those, so that each is there once.
+# asks for, so that each is there once.
 raise() {
     local name version
     while read -r name version; do
         sed -i -E "s/^($name[a-z-]* = (\{ version = )?)\"[^\"]+\"/\1\"$version\"/" "$@"
     done < <(sed -nE 's/^(otf-(fonts|2d-engine-draw|pixels)) = \{ version = "([^"]+)".*/\1 \3/p' "$root/Cargo.toml" |
         sed 's/otf-2d-engine-draw/otf-2d-engine/')
-    sed -i -E "s/^(otf-pdf = \{ version = )\"[^\"]+\"/\1\"0.7.0\"/" "$@"
     local testing
     testing="$(sed -nE 's/^otf-2d-engine-testing = .*rev = "([0-9a-f]+)".*/\1/p' "$root/crates/otf-treeframe/Cargo.toml")"
     sed -i -E "s/^(otf-2d-engine-testing = .*rev = )\"[0-9a-f]+\"/\1\"$testing\"/" "$@"
+}
+
+# PDF, which Typeset writes with, is not released on those versions yet: 0.7.0
+# with nothing but the versions it asks for raised.
+pdf() {
+    rm -rf "$work/pdf"
+    git clone -q --no-tags --no-checkout "$(cd "${OTF_PDF:-$root/../PDF}" && pwd)" "$work/pdf"
+    git -C "$work/pdf" checkout -q --detach 957abb7
+    raise "$work/pdf/Cargo.toml"
 }
 
 # Typeset on the crates of this repository: its own four are gone, and names
@@ -55,8 +63,11 @@ switch() {
         s#^otf-typeset-(style|layout) = .*#otf-treeframe-\1 = { path = "'"$root"'/crates/otf-treeframe-\1", default-features = false }#
         s#^otf-typeset-paint = .*#otf-treeframe-paint = { path = "'"$root"'/crates/otf-treeframe-paint" }#' Cargo.toml
     raise Cargo.toml crates/*/Cargo.toml
+    sed -i -E "s/^(otf-pdf = \{ version = )\"[^\"]+\"/\1\"0.7.0\"/" Cargo.toml
     cat >>Cargo.toml <<PATCH
 
+[patch.crates-io]
+$(for crate in "$work"/pdf/crates/*; do echo "${crate##*/} = { path = \"$crate\" }"; done)
 $(sed -n '/^\[patch\./,$p' "$root/Cargo.toml")
 PATCH
     sed -i -E '/^name = "otf-typeset-/,/^$/ s/^version = .*/version = "0.1.0"/
@@ -88,6 +99,7 @@ tests() {
 
 copy before
 copy after
+pdf
 (switch)
 rm -rf "$work"/target-{before,after}/tmp
 
