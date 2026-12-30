@@ -222,6 +222,14 @@ struct Repeat {
     borders: Vec<TableBorder>,
     /// Half the line between it and the rows.
     half: f32,
+    /// The space between it and the rows (`border-spacing`).
+    gap: f32,
+}
+
+impl Repeat {
+    fn height(&self) -> f32 {
+        self.frag.rect.height + self.gap
+    }
 }
 
 /// What a table or a cloned box that may break repeats.
@@ -237,11 +245,11 @@ struct Table {
 
 impl Table {
     fn head_height(&self) -> f32 {
-        self.edges.0 + self.head.as_ref().map_or(0.0, |r| r.frag.rect.height)
+        self.edges.0 + self.head.as_ref().map_or(0.0, Repeat::height)
     }
 
     fn foot_height(&self) -> f32 {
-        self.edges.1 + self.foot.as_ref().map_or(0.0, |r| r.frag.rect.height)
+        self.edges.1 + self.foot.as_ref().map_or(0.0, Repeat::height)
     }
 }
 
@@ -530,10 +538,11 @@ impl<'p> Walk<'p> {
                 .filter(|(middle, _)| (middle - at).abs() <= EPS)
                 .fold(0.0, |most: f32, (_, half)| most.max(half))
         };
-        let repeat = |c: &Fragment, inner: f32| Repeat {
+        let repeat = |c: &Fragment, inner: f32, gap: f32| Repeat {
             frag: c.clone(),
             borders: band(borders, c.rect.y, c.rect.y + c.rect.height),
             half: half(inner),
+            gap: gap.max(0.0),
         };
         let groups: Vec<&Fragment> = f
             .children
@@ -554,9 +563,16 @@ impl<'p> Walk<'p> {
             edges.0 += f.border.top + f.padding.top;
             edges.1 += f.border.bottom + f.padding.bottom;
         }
+        let end = |c: &Fragment| c.rect.y + c.rect.height;
+        // From the group beside each, or none.
+        let below = |c: &Fragment| groups.get(1).map_or(0.0, |next| next.rect.y - end(c));
+        let above = |c: &Fragment| match groups.as_slice() {
+            [.., before, _] => c.rect.y - end(before),
+            _ => 0.0,
+        };
         let table = Table {
-            head: head.map(|c| repeat(c, c.rect.y + c.rect.height)),
-            foot: foot.map(|c| repeat(c, c.rect.y)),
+            head: head.map(|c| repeat(c, end(c), below(c))),
+            foot: foot.map(|c| repeat(c, c.rect.y, above(c))),
             edges,
         };
         self.tables.insert(node, table);
@@ -957,8 +973,12 @@ impl<'s, 'p> Slice<'s, 'p> {
         let head_at = (starts_open && table_info.is_some_and(|t| t.head.is_some())).then_some(
             self.plan.area.y + around.heads + table_info.map_or(0.0, |t| t.edges.0) - top,
         );
-        let foot_at = (ends_open && table_info.is_some_and(|t| t.foot.is_some()))
-            .then_some(self.end() + self.feet_inside(around.open + 1) - top);
+        let foot_at = (ends_open && table_info.is_some_and(|t| t.foot.is_some())).then_some(
+            self.end()
+                + self.feet_inside(around.open + 1)
+                + (table_info.and_then(|t| t.foot.as_ref())).map_or(0.0, |r| r.gap)
+                - top,
+        );
         out.content = self.content(
             f,
             y,

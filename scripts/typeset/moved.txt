@@ -17,6 +17,9 @@
 #   writes letter-spaced words so that they read back whole. Pixels
 #   0.11 packs the PNGs in article, badge, masks and span-images.svg so too.
 #   Every page and image has the pixels it had.
+# - A repeated header has the table's border-spacing below it, as Chrome prints
+#   it: rows on the later pages of ua1/pass-repeated-header.pdf are 2 px lower
+#   than they were, less what the lines above moved.
 #
 # Each golden there is a rendering of Chrome's for is closer to it than before
 # (`tsr chrome:check`). Every PDF has the text it had, on the pages it had.
@@ -86,7 +89,7 @@ fcb9edc6c930bffdf5b97cd5c152648b07960a0cf9df615f77a0af5b7f3623b1  verapdf/3a/pas
 62e0c0de2131e38a575ff2d55a9db072d3e8ba957c01cee12bbc1931a663f88b  verapdf/ua1/fail-no-profile.pdf
 2f6bcde6be82592a67c39efc9067b5cf4d13db00e650a9b83320d2e48c4e6c6b  verapdf/ua1/pass-both.pdf
 b501e36cbef4518ea66f660ec21d697ae15df1aa0c99ff893e8941a805daa314  verapdf/ua1/pass-invoice.pdf
-0ded62111717ac35ad528a7ce20adef9192c3f938264e06505493ecd8b1187a4  verapdf/ua1/pass-repeated-header.pdf
+acc3daf18aad6f0ac02e0864aa92cd1af9bdce311eaaa317fd685cca7113892f  verapdf/ua1/pass-repeated-header.pdf
 3941fd14b1d4097e5d698b76721280a282eaab9be6e5d9ddcaf39e0f4ff8564f  verapdf/ua1/pass-report.pdf
 e2cee7a9a3976ea164a1408c5fcb9c77d4abc93bbfd81feb5c42df2741b519d1  verapdf/ua1/pass-small.pdf
 426bd257688f4f743b08a3bf62147b95ed47542d90972cf23e24e2dd08d8ff8c  verapdf/ua1/pass-statement.pdf

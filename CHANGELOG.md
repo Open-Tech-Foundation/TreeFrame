@@ -57,6 +57,8 @@ All notable changes to this project are documented here. The format follows
   direction puts them when it wraps, and no space before its end widens a line.
 - Lines are in whole pixels as in Chrome, whatever their `line-height`: text moves by less
   than a pixel, and a line of only an image is no longer too high (D15).
+- Fixed: a repeated `thead` or `tfoot` lost the `border-spacing` between it and the rows.
+- `tsr chrome:print`: the PDFs of `typeset:check` against Chrome's print.
 - Fixed: a space after preserved text was dropped; a line of only kept spaces, or of only
   an empty padded element, had no height; and `overflow-wrap: break-word` made boxes
   narrower than their longest word.

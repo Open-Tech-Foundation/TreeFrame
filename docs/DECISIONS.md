@@ -259,7 +259,8 @@ Typeset's tests write byte for byte (`tsr typeset:check`).
   *Why:* templates are written and checked in browsers. All 17 goldens it moves came
   closer to Chrome's rendering (`tsr chrome:check` prints how close).
 - **A line of only an object** is as high as its paragraph's font makes it. The bundled
-  font that has a glyph for our placeholder character no longer sets it.
+  font that has a glyph for our placeholder character no longer sets it. This moves what
+  is below by up to 3 px, to where Chrome prints it (`tsr chrome:print`).
 - **By element, not by paragraph:** `white-space`, `word-break`, `overflow-wrap` and
   `word-spacing` are each element's own, as Fonts takes them by span.
 - **Lines that Chrome has and we did not:** one of nothing but kept spaces, and one of an

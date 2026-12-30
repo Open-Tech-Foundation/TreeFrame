@@ -102,6 +102,10 @@ run = "./scripts/svg-check.sh"
 [tasks."chrome:text"]
 run = "node scripts/chrome/text.mjs crates/otf-treeframe/tests/fixtures/chrome-text.json"
 
+# The PDFs `typeset:check` wrote against Chrome's print of the same documents.
+[tasks."chrome:print"]
+run = "node scripts/chrome/print.mjs"
+
 # The golden documents against Chrome's rendering of the same trees as HTML
 # with the pinned Tailwind, and the element at each point of a grid over them
 # against Chrome's. Needs Node and Chrome.

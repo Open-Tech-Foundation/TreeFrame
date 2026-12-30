@@ -251,7 +251,7 @@ is the caller's: Typeset makes them pages.
 - **Lines:** orphans and widows default to 2. Headings keep with the next block
   (`break-after: avoid`).
 - **Tables:** `thead` and `tfoot` repeat in each area, and a row stays whole unless it
-  is taller than one.
+  is taller than one. The `border-spacing` beside a repeated one is there as well.
 - **Explicit breaks** come from `break-before`, `-after` and `-inside`.
 - **Boxes cut by a break** have no border, radius or padding at the cut, and run to
   the end of the area, as Chrome draws them (`box-decoration-break: slice`, the

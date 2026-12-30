@@ -838,3 +838,44 @@ fn fixed_boxes_are_placed_in_the_fixed_area() {
         }
     });
 }
+
+/// The spacing between a table's header, rows and footer is there around a
+/// repeated one too: the numbers are Chrome's, printing the same table on
+/// pages of 200 px (`tsr chrome:print`).
+#[test]
+fn border_spacing_stays_beside_a_repeated_header_and_footer() {
+    let row = |height: u32| {
+        let inner = format!(r#"{{"type": "div", "style": {{"height": {height}}}}}"#);
+        el(
+            "tr",
+            "",
+            &[el("td", r#""style": {"padding": 0},"#, &[inner])],
+        )
+    };
+    let spaced = r#""style": {"borderCollapse": "separate", "borderSpacing": 6},"#;
+    let (head, foot) = (el("thead", "", &[row(20)]), el("tfoot", "", &[row(20)]));
+    let body = el("tbody", "", &vec![row(40); 9]);
+    let on = |groups: &[String]| {
+        let json = el("table", spaced, groups);
+        let pages = cut(&json, 200.0, |_, _| Ok::<_, Error>(())).unwrap();
+        Pages { pages }
+    };
+    let tops = |pages: &Pages, node: usize| -> Vec<(usize, f32)> {
+        let found = pieces(pages, node);
+        found.iter().map(|(page, r, _)| (*page, r.y)).collect()
+    };
+    // table 0, thead 1, its row 2, tbody 5, its rows 6, 9, …, tfoot 33.
+    let both = on(&[head.clone(), body.clone(), foot.clone()]);
+    assert_eq!(tops(&both, 1), [(0, 6.0), (1, 0.0), (2, 0.0)]);
+    let rows: Vec<_> = (0..9).map(|i| at(&both, 6 + 3 * i)).collect();
+    let page = |n: usize, first: f32| [0.0, 46.0, 92.0].map(|y| (n, first + y));
+    assert_eq!(rows, [page(0, 32.0), page(1, 26.0), page(2, 26.0)].concat());
+    assert_eq!(tops(&both, 33), [(0, 170.0), (1, 164.0), (2, 164.0)]);
+    // One alone has it on its own side.
+    let headed = on(&[head, body.clone()]);
+    assert_eq!(at(&headed, 6 + 3 * 2), (0, 124.0));
+    assert_eq!(at(&headed, 6 + 3 * 3), (1, 26.0));
+    let footed = on(&[body, foot]);
+    assert_eq!(tops(&footed, 29), [(0, 144.0), (1, 138.0), (2, 138.0)]);
+    assert_eq!(at(&footed, 2 + 3 * 3), (1, 0.0));
+}
