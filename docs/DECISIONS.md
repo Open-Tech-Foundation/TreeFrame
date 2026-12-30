@@ -291,6 +291,18 @@ ascent to their descent. No other platform does.
 *Rejected:* a cache in `Fonts` or a global one, which would be shared state; keeping more
 than the last frame, which needs a limit to choose.
 
+## D17: Modern CPUs only
+2026-12-30. x86-64-v3 or 64-bit ARM. The README says which CPUs those are.
+
+- **A documented requirement, with no check when it runs.** Cargo has no way for a library
+  to set its users' CPU, so a program that wants AVX2 throughout asks for it when it is built.
+- *Why:* the organisation supports no legacy systems, and plain loops built for these CPUs
+  need no `unsafe` to be fast.
+- *Cost:* a program built for x86-64-v3 stops without a message on an older CPU.
+
+*Rejected:* a check at the start, which needs a part built for older CPUs; x86-64-v2, whose
+only gain is machines from before 2013 and low-end chips.
+
 ## Proposed
 
 *None.*

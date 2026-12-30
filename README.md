@@ -141,8 +141,7 @@ says so.
 cargo add otf-treeframe
 ```
 
-Requires Rust 1.98.1+, as the other OTF graphics crates (2D-Engine, Fonts,
-Pixels, PDF, Typeset) do. All features are on by default:
+All features are on by default:
 
 | Feature | Adds |
 | --- | --- |
@@ -155,6 +154,26 @@ Without any feature, `compose` still gives the layout, the 2D-Engine scene,
 hit-testing and the accessibility tree.
 
 TreeFrame never reads system fonts or files: fonts and images come from you.
+
+### Requirements
+
+| | |
+| --- | --- |
+| **Rust** | 1.98.1 or newer, as for the other OTF graphics crates (2D-Engine, Fonts, Pixels, PDF, Typeset) |
+| **CPU, x86** | x86-64-v3, which has AVX2: Intel Core from 2013 (Haswell), AMD from 2015 (Excavator, and every Ryzen). Many Pentium, Celeron and Atom chips made since lack it |
+| **CPU, ARM** | Any 64-bit ARM |
+
+Older CPUs are not supported. Nothing checks for one: TreeFrame may still run there,
+but we do not test it or fix problems with it. A virtual machine can hide AVX2 from its
+guest; giving it the host's CPU type shows it.
+
+If you build a program for x86 servers or desktops, build all of it for these CPUs:
+
+```sh
+RUSTFLAGS="-C target-cpu=x86-64-v3" cargo build --release
+```
+
+That program stops with an illegal instruction on an older CPU, so tell its users.
 
 ## Crates
 

@@ -49,7 +49,8 @@ never dropped.
 cargo add otf-treeframe-style
 ```
 
-Requires Rust 1.98.1+.
+Requires Rust 1.98.1+ and a modern CPU: x86-64-v3 (with AVX2) or 64-bit ARM
+([which ones](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/README.md#requirements)).
 
 ## Part of TreeFrame
 
