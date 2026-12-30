@@ -42,6 +42,7 @@ pages and PDF stay there.
 - **otf-treeframe-paint:** `paint` draws a layout into a scene, and `element_at`,
   `AccessTree` and `Places` read the same layout. `paint_tagged` takes a `Tagger`, which
   names the tags for a tagged PDF.
+- `tsr bench` times a social card against Satori and Takumi, for the README's table.
 
 ### Changed from Typeset 0.2
 - Error codes are `ERR_TREEFRAME_*`, not `ERR_TYPESET_*`.

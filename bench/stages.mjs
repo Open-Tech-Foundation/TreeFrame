@@ -39,9 +39,9 @@ const stages = [
   ["Layout", "TreeFrame, Fonts", same(t.layout)],
   ["Paint", "TreeFrame", same(t.paint)],
   ["Rasterise", "2D-Engine", same(t.rasterise)],
-  ["Straight alpha", "TreeFrame", same(t.pixels - t.rasterise)],
-  ["PNG: filter and write", "Pixels", same(t.encode0)],
-  ["PNG: compress", "Compress", LEVELS.map((l) => t[`encode${l}`] - t.encode0)],
+  ["Straight alpha", "Pixels", same(t.pixels - t.rasterise)],
+  // Not split in two: Pixels filters less at the low levels, and not at 0.
+  ["PNG", "Pixels, Compress", LEVELS.map((l) => t[`encode${l}`])],
 ];
 const sum = LEVELS.map((_, i) => stages.reduce((all, [, , ms]) => all + ms[i], 0));
 const whole = LEVELS.map((l) => t[`whole${l}`]);

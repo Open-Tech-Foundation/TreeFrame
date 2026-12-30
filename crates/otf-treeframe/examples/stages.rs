@@ -73,7 +73,7 @@ fn round(json: &[u8], resources: &Resources, t: &mut Times) -> Result<Vec<usize>
     let straight = t.time("pixels", || frame.to_image(&rgba))?;
 
     let mut sizes = Vec::new();
-    // Level 0 stores what Pixels filtered: the rest of a level is Compress.
+    // Filtering and compressing together: how much Pixels filters depends on the level.
     for level in [0, 1, 7] {
         let descriptor = ImageDescriptor::new(PIXELS.0, PIXELS.1, PixelFormat::Rgba8)?;
         let image = Image::from_raw(descriptor, straight.clone())?;

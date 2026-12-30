@@ -95,11 +95,11 @@ Each Satori entry links to the part of its own documentation it comes from;
 <!-- bench:start (written by `tsr bench`; do not edit) -->
 | Template | Library | Median time | File |
 | --- | --- | ---: | ---: |
-| Social card, 1200 × 630 | **TreeFrame** | 63.2 ms | 44 kB |
-|  | Takumi 2.23.2 | 2.90 ms | 33 kB |
-|  | Satori 0.67.1 + resvg-js 2.6.2 | 19.8 ms | 36 kB |
+| Social card, 1200 × 630 | **TreeFrame** | 17.2 ms | 42 kB |
+|  | Takumi 2.23.2 | 2.83 ms | 33 kB |
+|  | Satori 0.67.1 + resvg-js 2.6.2 | 19.5 ms | 36 kB |
 
-Measured 2026-12-29 on Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz, Node v26.15.0.
+Measured 2026-12-30 on Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz, Node v26.15.0.
 <!-- bench:end -->
 
 The same template in every library, from its tree to a PNG file, each in a

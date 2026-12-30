@@ -1,17 +1,17 @@
 {
   "machine": {
     "cpu": "Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz",
-    "date": "2026-12-29"
+    "date": "2026-12-30"
   },
-  "rounds": 48,
+  "rounds": 218,
   "levels": [
     7,
     1,
     0
   ],
   "bytes": [
-    43583,
-    44051,
+    42258,
+    43910,
     3024928
   ],
   "stages": [
@@ -19,90 +19,81 @@
       "name": "Read the tree",
       "owner": "TreeFrame",
       "ms": [
-        0.04,
-        0.04,
-        0.04
+        0.0392,
+        0.0392,
+        0.0392
       ]
     },
     {
       "name": "Styles",
       "owner": "TreeFrame",
       "ms": [
-        0.044,
-        0.044,
-        0.044
+        0.0448,
+        0.0448,
+        0.0448
       ]
     },
     {
       "name": "Layout",
       "owner": "TreeFrame, Fonts",
       "ms": [
-        0.406,
-        0.406,
-        0.406
+        0.324,
+        0.324,
+        0.324
       ]
     },
     {
       "name": "Paint",
       "owner": "TreeFrame",
       "ms": [
-        0.0298,
-        0.0298,
-        0.0298
+        0.0315,
+        0.0315,
+        0.0315
       ]
     },
     {
       "name": "Rasterise",
       "owner": "2D-Engine",
       "ms": [
-        3.93,
-        3.93,
-        3.93
+        3.79,
+        3.79,
+        3.79
       ]
     },
     {
       "name": "Straight alpha",
-      "owner": "TreeFrame",
-      "ms": [
-        0.327,
-        0.327,
-        0.327
-      ]
-    },
-    {
-      "name": "PNG: filter and write",
       "owner": "Pixels",
       "ms": [
-        44.8,
-        44.8,
-        44.8
+        0.79,
+        0.79,
+        0.79
       ]
     },
     {
-      "name": "PNG: compress",
-      "owner": "Compress",
+      "name": "PNG",
+      "owner": "Pixels, Compress",
       "ms": [
-        13.9,
-        3.64,
-        0
+        11.3,
+        4.72,
+        4.84
       ]
     },
     {
       "name": "Sum",
       "owner": "",
       "ms": [
-        63.5,
-        53.2,
-        49.6
+        16.3,
+        9.74,
+        9.87
       ]
     },
     {
       "name": "Measured in one call",
       "owner": "",
       "ms": [
-        62.5,
-        52.3,
-        47.1
+        15.4,
+        8.74,
+        7.91
       ]
     }
   ]
