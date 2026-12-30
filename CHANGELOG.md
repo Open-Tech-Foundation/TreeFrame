@@ -50,6 +50,7 @@ All notable changes to this project are documented here. The format follows
 - `white-space`, `word-break` and `overflow-wrap` are each element's own inside a
   paragraph, `break-spaces` wraps at its spaces, and `word-spacing` and `text-align-last`
   are new `style` properties (D15).
+- Glyph runs in the scene say their letter spacing, so a PDF keeps spaced words whole.
 - `max_text_work`, an option of `compose` and `layout`: a paragraph that takes more steps
   to lay out is an `ERR_TREEFRAME_LIMIT` with a hint.
 - An inline element with its own `dir` has its padding, border and margin on the sides its

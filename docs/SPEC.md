@@ -270,7 +270,7 @@ is the caller's: Typeset makes them pages.
 | Output | What it is |
 |---|---|
 | **Layout** | `Frame::layout`: each box with its element, position and size |
-| **Scene** | `Frame::scene`: a 2D-Engine scene, plus the fonts and images its handles name; handles can be shared between scenes |
+| **Scene** | `Frame::scene`: a 2D-Engine scene, plus the fonts and images its handles name; handles can be shared between scenes; glyph runs say their letter spacing |
 | **Hit-testing** | `element_at(x, y)`: the topmost element there, in paint order, respecting clips, transforms and rounded corners |
 | **Accessibility tree** | `access()`: each part's role, name, states and language, in reading order. `places()`: its bounds and the text it shows. No platform API and no PDF: callers map it (Typeset to PDF tags, the browser to the operating system) |
 | **Image and SVG** | `Frame::to_image` and `to_svg`, helpers on the scene: PNG, JPEG, WebP or AVIF through Pixels; SVG through 2D-Engine |

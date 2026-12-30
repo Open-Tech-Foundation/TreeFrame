@@ -15,7 +15,7 @@ use otf_2d_engine_geom::{
 use otf_2d_engine_scene::{
     BoxShadow, Cap, ColorStop, ContentTag, Dash, DropShadow, EncodeError, Extend, FillRule,
     FontIdentity, FontRef, Glyph, GlyphOptions, ImageRef, Join, LayerOptions, MaskKind, Paint,
-    PaintColor, Sampling, Scene, SceneBuilder, SceneUnit, SourceText, StrokeStyle, Tiling,
+    PaintColor, Sampling, Scene, SceneBuilder, SceneUnit, SourceText, StrokeStyle, TextRun, Tiling,
 };
 use otf_fonts::{FaceId, PositionedRun};
 use otf_treeframe_layout::{Content, Face, Fragment, InlineBox, Rect, Sides, TableBorder, Text};
@@ -1815,6 +1815,16 @@ impl<'p> Painter<'p, '_> {
                     },
                     clusters: &clusters,
                 });
+                // The glyphs are in their places; the spacing says why.
+                let letter_spacing = Some(px(style.letter_spacing, span.size));
+                let (black, filled) = (solid(EngineColor::BLACK), solid(color));
+                let draws = |paint| TextRun {
+                    transform: place,
+                    options,
+                    text: source,
+                    letter_spacing,
+                    ..TextRun::new(font, span.size, paint, &glyphs)
+                };
                 let shadows = text_shadows(&style);
                 // The layer casts its shadows at its content's opacity;
                 // CSS casts text's as if it were opaque. Text that is not
@@ -1834,15 +1844,10 @@ impl<'p> Painter<'p, '_> {
                         .push_layer_with_shadows(&LayerOptions::default(), &moved, place, None)
                         .map_err(encode)?;
                     self.sb
-                        .draw_glyphs(
-                            font,
-                            span.size,
-                            Affine::translate(away).then(place),
-                            &solid(EngineColor::BLACK),
-                            &glyphs,
-                            options,
-                            source,
-                        )
+                        .draw_text_run(&TextRun {
+                            transform: Affine::translate(away).then(place),
+                            ..draws(&black)
+                        })
                         .map_err(encode)?;
                     self.sb.pop_layer().map_err(encode)?;
                     self.close(artifact)?;
@@ -1854,17 +1859,7 @@ impl<'p> Painter<'p, '_> {
                         .map_err(encode)?;
                 }
                 if color.a > 0.0 {
-                    self.sb
-                        .draw_glyphs(
-                            font,
-                            span.size,
-                            place,
-                            &solid(color),
-                            &glyphs,
-                            options,
-                            source,
-                        )
-                        .map_err(encode)?;
+                    self.sb.draw_text_run(&draws(&filled)).map_err(encode)?;
                 }
                 // Decorations: the span's and its boxes', each in its own
                 // box's colour.

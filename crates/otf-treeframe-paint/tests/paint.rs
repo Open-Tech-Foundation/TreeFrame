@@ -252,3 +252,48 @@ fn tags_change_no_drawing() {
         assert!(tagged.tags().len() > plain.tags().len());
     }
 }
+
+/// Glyph runs say what letter spacing their positions hold, so that a PDF
+/// writer can keep spaced words whole.
+#[test]
+fn glyph_runs_say_their_letter_spacing() {
+    let (tree, styles) = read(
+        r##"{"type": "div", "children": [
+            {"type": "p", "style": {"margin": 0, "fontSize": 20, "letterSpacing": "0.1em"}, "children": [
+                {"type": "#text", "text": "AV"},
+                {"type": "span", "style": {"fontSize": 10}, "children": [
+                    {"type": "#text", "text": "same"}]},
+                {"type": "span", "style": {"letterSpacing": -0.5}, "children": [
+                    {"type": "#text", "text": "tight"}]},
+                {"type": "span", "style": {"letterSpacing": "normal"}, "children": [
+                    {"type": "#text", "text": "none"}]}]},
+            {"type": "p", "style": {"margin": 0, "textAlign": "justify", "wordSpacing": 4, "width": 70}, "children": [
+                {"type": "#text", "text": "one two three"}]},
+            {"type": "p", "style": {"margin": 0, "letterSpacing": 3, "color": "#0008", "textShadow": "1px 1px red"},
+             "children": [{"type": "#text", "text": "cast"}]},
+            {"type": "p", "style": {"margin": 0, "letterSpacing": 1, "width": 40, "overflow": "hidden",
+                "textOverflow": "ellipsis", "whiteSpace": "nowrap"},
+             "children": [{"type": "#text", "text": "one two three"}]}]}"##,
+    );
+    let laid = pages(&tree, &styles);
+    let (images, cancel) = (ImageSizes::default(), CancelToken::new());
+    let scene = paint(
+        &laid.styles,
+        &laid.pages[0],
+        &images,
+        &mut Registry::new(),
+        &cancel,
+    )
+    .unwrap();
+    let mut found: Vec<f32> = Vec::new();
+    for run in scene.glyph_runs() {
+        assert_eq!(run.letter_spacing_known, 1);
+        found.push(run.letter_spacing);
+    }
+    // The inherited spacing is a length, whatever size the text is. Words
+    // that are spaced or justified are not letter-spaced. The text that casts
+    // a shadow is there twice, and the ellipsis has a run of its own.
+    assert_eq!(&found[..4], [2.0, 2.0, -0.5, 0.0]);
+    let rest: Vec<f32> = found[4..].iter().copied().filter(|v| *v != 0.0).collect();
+    assert_eq!(rest, [3.0, 3.0, 1.0, 1.0]);
+}
