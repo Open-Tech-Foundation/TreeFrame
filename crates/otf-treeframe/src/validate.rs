@@ -187,8 +187,8 @@ pub(crate) fn json_string(out: &mut String, text: &str) {
 /// images, then what layout checks before measuring (table structure and
 /// collapsed borders, an inline element's `lang` and `dir`, `vertical-align`
 /// on inline boxes, masks on inline elements, SVG paint and paths, text with
-/// no font). With [`ValidateOptions::image`], what
-/// [`Frame::to_image`](crate::Frame) would stop at comes last: the quality or
+/// no font). With image options (`ValidateOptions::image`, of the `raster`
+/// feature), what `Frame::to_image` would stop at comes last: the quality or
 /// compression level, the scale, the output's pixels.
 ///
 /// The first diagnostic is the error [`compose`](crate::compose) returns with

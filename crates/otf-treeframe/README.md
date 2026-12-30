@@ -31,7 +31,7 @@ has every output:
 - `scene()`, `fonts()` and `images()`: a [2D-Engine](https://crates.io/crates/otf-2d-engine-scene)
   scene and what its handles name, for a renderer of your own;
 - `access()` and `places()`: what the frame means to a screen reader (roles,
-  names, states, reading order), and where each part is.
+  names, states, reading order), and where each part is;
 - `element_at(x, y)`: the topmost element there, as browsers'
   `document.elementFromPoint` gives it;
 - `to_png()` and `to_image(options)`: PNG, JPEG, WebP or AVIF, or raw RGBA;

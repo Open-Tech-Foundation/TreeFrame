@@ -113,18 +113,25 @@ the template and the script; run it yourself with `tsr bench`.
 | Area | |
 | --- | --- |
 | 📐 **Layout** | Block flow with collapsing margins; inline text with real shaping, bidi and line breaking (through [otf-fonts](https://github.com/Open-Tech-Foundation/Fonts)); flexbox; grid; tables; `relative`, `absolute` and `fixed` positioning and `z-index`; left to right and right to left (`dir`, `rtl:`) |
-| ✂️ **Fragmentation** | Content flowed through areas of given sizes, with `break-*`, orphans and widows, and repeated table headers; Typeset uses it for pages |
+| ✂️ **Fragmentation** | A layout cut into pieces of a given height, with `break-*`, orphans and widows, and repeated table headers and footers, for pages (in `otf-treeframe-layout`) |
 | 🎨 **Style** | `style` objects of CSS properties over base styles: plain HTML's, or Tailwind's preflight; a theme with a colour scheme |
 | 🌬️ **Tailwind** | Utilities with breakpoints, `dark:`, arbitrary values and theme overrides |
 | 🖌️ **Painting** | Borders, rounded corners, box and text shadows, rings, gradients, masks, blend modes, opacity, transforms, text decorations, images with `object-fit`, and inline SVG |
 | 🖱️ **Hit-testing** | The topmost element at a point, in paint order, through clips, transforms and rounded corners |
 | ♿ **Accessibility** | Roles, names, states, reading order and bounds of every element, for PDF tags or a screen reader |
 
-## Used by
+What is not in these is an error, not a guess:
+[SUPPORTED.md](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/SUPPORTED.md)
+lists every tag, property and class it takes, and what to use in place of common
+ones it does not. Where drawing differs from a browser's,
+[SPEC.md](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/SPEC.md)
+says so.
 
-| Project | Uses TreeFrame for |
+## Built for
+
+| Project | What TreeFrame is for in it |
 | --- | --- |
-| [**Typeset**](https://github.com/Open-Tech-Foundation/Typeset) | Documents: it adds pages, headers and footers, numbering and PDF output on top |
+| [**Typeset**](https://github.com/Open-Tech-Foundation/Typeset) | Documents: it adds pages, headers and footers, numbering and PDF output on top. It moves to TreeFrame in the first release round |
 | **OTF Web Browser** | Its own interface: tabs, the address bar and menus. Web pages use the browser's own engine |
 
 ## Install
@@ -166,12 +173,13 @@ TreeFrame never reads system fonts or files: fonts and images come from you.
 | **One walk** | The scene, hit-testing and the accessibility tree's positions come from one walk of the boxes, so they always agree. |
 | **One engine, two entry points** | `compose` once, or keep a `Document` and `apply` changes; an update gives exactly what a fresh `compose` gives. |
 | **Built for live use** | Stable node identity, layout cacheable per node, paint that can use layers, damage reporting; text is reused across frames, the rest comes later. |
-| **Own the stack** | Text from otf-fonts, scenes from 2D-Engine, images from otf-pixels; nothing outside the Open Tech Foundation's crates at run time. |
+| **Own the stack** | Text from otf-fonts, scenes from 2D-Engine, images from otf-pixels. The few other crates come in through these, such as HarfRust, Skrifa and ICU4X for text. |
 
 ## Documentation
 
 | Doc | Purpose |
 | --- | --- |
+| [SUPPORTED.md](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/SUPPORTED.md) | Every tag, property and class it takes, for writing trees |
 | [SPEC.md](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/SPEC.md) | What it does: input, styles, layout, outputs, entry points, limits |
 | [DECISIONS.md](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/DECISIONS.md) | Each decision, what was rejected, and the open questions |
 | [PLAN.md](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/PLAN.md) | Milestones and their checks |

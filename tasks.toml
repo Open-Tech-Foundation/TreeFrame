@@ -36,9 +36,10 @@ run = "cargo clippy -p otf-treeframe -p otf-treeframe-paint -p otf-treeframe-lay
 run = "cargo test --workspace --doc"
 
 # `missing_docs = "deny"` fails an undocumented public item; this also catches
-# broken intra-doc links.
+# broken intra-doc links, without the default features (links to what a feature
+# adds) and then with them, which leaves the full docs in target/doc.
 [tasks.doc]
-run = "cargo doc --workspace --no-deps"
+run = "cargo doc -p otf-treeframe --no-deps --no-default-features && cargo doc --workspace --no-deps"
 env = { RUSTDOCFLAGS = "-D warnings" }
 
 # The declared `rust-version` is a promise about consuming the library, so it

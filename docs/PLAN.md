@@ -98,7 +98,7 @@ benchmark is committed with its first numbers.
 
 ## M4: First release
 
-- [ ] Public API documented, with examples; README with what it does and does not
+- [x] Public API documented, with examples; README with what it does and does not
 - [ ] Changelog complete for 0.1.0
 - [ ] Released in the org's release round, before Typeset
 
