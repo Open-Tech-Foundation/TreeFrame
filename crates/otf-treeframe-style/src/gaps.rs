@@ -67,8 +67,7 @@ const MASKS: &str = "Masks combine with `mask-intersect` or `mask-add`, repeat w
                      (`mask-repeat`, `mask-no-repeat`) and are linear, radial or images.";
 const MASK_INHERIT: &str = "Only the mask's opacity counts: use `black`, `transparent` or an \
                             opacity such as `black/50`.";
-const BACKGROUND_IMAGES: &str = "Background images are not supported: put an `img` behind the \
-                                 content (`absolute inset-0 h-full w-full object-cover`).";
+const ATTACHMENT: &str = "Nothing scrolls here: a background lies on its box, so leave this out.";
 
 /// The classes, variants and `style` properties TreeFrame refuses.
 pub const GAPS: &[Gap] = &[
@@ -117,8 +116,6 @@ pub const GAPS: &[Gap] = &[
             "-mask-conic*",
             "mask-subtract",
             "mask-exclude",
-            "mask-repeat-round",
-            "mask-repeat-space",
             "mask-type-*",
             "mask-clip-fill",
             "mask-clip-stroke",
@@ -233,50 +230,16 @@ pub const GAPS: &[Gap] = &[
     ),
     class(&["outline", "outline-*"], OUTLINES),
     class(
-        &["bg-conic", "bg-conic-*", "-bg-conic-*"],
-        "Use `bg-radial` or `bg-linear-to-*`.",
-    ),
-    class(
         &[
-            "bg-linear-0*",
-            "bg-linear-1*",
-            "bg-linear-2*",
-            "bg-linear-3*",
-            "bg-linear-4*",
-            "bg-linear-5*",
-            "bg-linear-6*",
-            "bg-linear-7*",
-            "bg-linear-8*",
-            "bg-linear-9*",
-            "bg-linear-[*",
-            "-bg-linear-*",
+            "bg-*/longer",
+            "bg-*/shorter",
+            "bg-*/increasing",
+            "bg-*/decreasing",
+            "bg-*/hsl",
         ],
-        "Use `bg-linear-to-*` with a side or corner, such as `bg-linear-to-br`.",
+        "Use `/srgb`, `/oklab` or `/oklch`, or no modifier.",
     ),
-    class(
-        &[
-            "bg-[url(*",
-            "bg-[image:*",
-            "bg-cover",
-            "bg-contain",
-            "bg-auto",
-            "bg-center",
-            "bg-top*",
-            "bg-bottom*",
-            "bg-left*",
-            "bg-right*",
-            "bg-repeat*",
-            "bg-no-repeat",
-            "bg-fixed",
-            "bg-local",
-            "bg-scroll",
-            "bg-origin-*",
-            "bg-clip-*",
-            "bg-size-*",
-            "bg-position-*",
-        ],
-        BACKGROUND_IMAGES,
-    ),
+    class(&["bg-fixed", "bg-local", "bg-scroll"], ATTACHMENT),
     class(
         &["container"],
         "Use `mx-auto max-w-*`, such as `mx-auto max-w-3xl`.",
@@ -571,16 +534,10 @@ pub const GAPS: &[Gap] = &[
         &["font-variant-numeric", "font-feature-settings"],
         "Not supported yet: numbers use the font's default figures.",
     ),
+    property(&["background-attachment"], ATTACHMENT),
     property(
-        &[
-            "background-size",
-            "background-position*",
-            "background-repeat",
-            "background-attachment",
-            "background-origin",
-            "background-clip",
-        ],
-        BACKGROUND_IMAGES,
+        &["background-position-*", "background-repeat-*"],
+        "Give both axes in one: `backgroundPosition: \"right 10px top\"`, `backgroundRepeat: \"repeat no-repeat\"`.",
     ),
     property(
         &["content"],
@@ -688,11 +645,7 @@ pub const GAPS: &[Gap] = &[
         "Use `lineClamp` alone.",
     ),
     property(
-        &[
-            "-webkit-text-stroke*",
-            "-webkit-text-fill-color",
-            "paint-order",
-        ],
+        &["-webkit-text-stroke*", "paint-order"],
         "Text is filled in `color`, with no outline: `textShadow` can set it off.",
     ),
     property(
@@ -757,7 +710,6 @@ pub const GAPS: &[Gap] = &[
         &["-webkit-mask*"],
         "Use `maskImage` and the other `mask` longhands, without the prefix.",
     ),
-    property(&["-webkit-background-clip"], BACKGROUND_IMAGES),
     property(
         &[
             "offset*",
@@ -909,23 +861,13 @@ pub const GAPS: &[Gap] = &[
     ),
     value(
         &[
-            "background*: *conic-gradient(*",
-            "mask-image: *conic-gradient(*",
+            "background*: *image-set(*",
+            "background*: *cross-fade(*",
+            "background*: *element(*",
         ],
-        "Use `linear-gradient()` or `radial-gradient()`.",
+        "Use `url()` with the key of one image, or a gradient.",
     ),
-    value(
-        &["background*: *repeating-*", "mask-image: *repeating-*"],
-        "Write the stops out in one `linear-gradient()` or `radial-gradient()`.",
-    ),
-    value(
-        &["background*: *url(*", "background*: *image-set(*"],
-        BACKGROUND_IMAGES,
-    ),
-    value(
-        &["background*: *), *-gradient(*", "background*: *), url(*"],
-        "A box has one background image: put another box behind it, absolutely placed, for each further one.",
-    ),
+    value(&["background: *fixed*", "background: *local*"], ATTACHMENT),
     value(
         &[
             "border*style: groove",

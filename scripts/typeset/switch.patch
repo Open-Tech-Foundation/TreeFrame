@@ -1,8 +1,8 @@
 diff --git a/crates/otf-typeset/src/images.rs b/crates/otf-typeset/src/images.rs
-index fa077ae..b51fec7 100644
+index 5b8500c..ddc9033 100644
 --- a/crates/otf-typeset/src/images.rs
 +++ b/crates/otf-typeset/src/images.rs
-@@ -5,7 +5,9 @@ use std::io::Cursor;
+@@ -5,24 +5,26 @@ use std::io::Cursor;
  use std::sync::Arc;
  
  use otf_pixels::{EncodeOptions, Format, Image, ImageDescriptor, Orientation, PixelFormat};
@@ -13,6 +13,26 @@ index fa077ae..b51fec7 100644
  
  use crate::{DecodedImage, Resources};
  
+ /// The images a tree uses, decoded.
+ #[derive(Default)]
+ pub(crate) struct Decoded {
+-    /// `img` elements' by their index in document order, then masks'.
++    /// `img` elements' by their index in document order, then those styles name.
+     pub images: HashMap<usize, DecodedImage>,
+     /// The number of each image a mask names, by key.
+-    pub masks: HashMap<String, usize>,
++    pub named: HashMap<String, usize>,
+ }
+ 
+ impl Decoded {
+     /// The size layout asks for, of an `img` or a mask's image.
+     pub(crate) fn size(&self, node: usize, source: &ImageSource) -> Option<(f32, f32)> {
+         let image = self.images.get(&node).or_else(|| match source {
+-            ImageSource::Key(key) => self.images.get(self.masks.get(key)?),
++            ImageSource::Key(key) => self.images.get(self.named.get(key)?),
+             ImageSource::Bytes(_) => None,
+         })?;
+         Some((image.width as f32, image.height as f32))
 @@ -50,7 +52,7 @@ pub(crate) fn decode(
      struct Frame<'t> {
          children: &'t [Node],
@@ -22,8 +42,33 @@ index fa077ae..b51fec7 100644
      }
      let root = tree.root();
      let mut path = NodePath::new();
+@@ -61,9 +63,12 @@ pub(crate) fn decode(
+         if let Some(current) = node.take() {
+             options.go_on()?;
+             if !matches!(current, Node::Text(_)) {
+-                let images = styles.get(index).map_or(&[][..], |s| &s.mask_image);
+-                for image in images {
+-                    let otf_treeframe_style::MaskImage::Url(key) = image else {
++                let named = styles
++                    .get(index)
++                    .into_iter()
++                    .flat_map(|s| s.background_image.iter().chain(&s.mask_image));
++                for image in named {
++                    let otf_treeframe_style::LayerImage::Url(key) = image else {
+                         continue;
+                     };
+                     if masks.iter().any(|(k, _)| k == key) {
+@@ -146,7 +151,7 @@ pub(crate) fn decode(
+     }
+     for (key, image) in masks {
+         out.images.insert(index, image);
+-        out.masks.insert(key, index);
++        out.named.insert(key, index);
+         index += 1;
+     }
+     Ok(out)
 diff --git a/crates/otf-typeset/src/lib.rs b/crates/otf-typeset/src/lib.rs
-index 9af64ee..e0d60b6 100644
+index 6ec8625..167498a 100644
 --- a/crates/otf-typeset/src/lib.rs
 +++ b/crates/otf-typeset/src/lib.rs
 @@ -77,14 +77,19 @@
@@ -123,8 +168,17 @@ index 9af64ee..e0d60b6 100644
          (page.width, page.height, page.styles, vec![page.root])
      };
      #[cfg(feature = "raster")]
+@@ -432,7 +440,7 @@ pub(crate) fn lay_out(
+             .iter()
+             .map(|(node, d)| (*node, (d.width as f32, d.height as f32)))
+             .collect(),
+-        masks: decoded.masks,
++        named: decoded.named,
+     };
+     #[cfg(feature = "raster")]
+     let decoded = decoded.images;
 diff --git a/crates/otf-typeset/src/page.rs b/crates/otf-typeset/src/page.rs
-index a333b90..16e08b0 100644
+index 5a2465e..4e03560 100644
 --- a/crates/otf-typeset/src/page.rs
 +++ b/crates/otf-typeset/src/page.rs
 @@ -173,11 +173,11 @@ pub(crate) fn turned(width: f32, height: f32, wide: bool) -> (f32, f32) {
@@ -142,7 +196,7 @@ index a333b90..16e08b0 100644
          )))
      }
 diff --git a/crates/otf-typeset/src/pdf.rs b/crates/otf-typeset/src/pdf.rs
-index a3fcdc4..013e5b5 100644
+index f9c378a..559ce95 100644
 --- a/crates/otf-typeset/src/pdf.rs
 +++ b/crates/otf-typeset/src/pdf.rs
 @@ -14,12 +14,14 @@ use otf_pdf::write::{
@@ -153,7 +207,8 @@ index a3fcdc4..013e5b5 100644
 -use otf_treeframe_paint::{Registry, Tags, paint_tagged};
 +use otf_treeframe_paint::{AccessTree, Registry, Tagger, Tags, paint_tagged};
  use otf_treeframe_style::{
-     BackgroundImage, BlendMode as CssBlend, Color, ComputedStyle, Isolation, Length,
+-    BackgroundImage, BlendMode as CssBlend, Color, ComputedStyle, Isolation, Length,
++    BlendMode as CssBlend, Color, ComputedStyle, Isolation, LayerImage, Length,
  };
 -use otf_treeframe_nodes::{Error, HeaderScope, Href, Node, Tag, Text, Tree};
 +use otf_treeframe_nodes::{HeaderScope, Href, Node, Tag, Text};
@@ -201,8 +256,46 @@ index a3fcdc4..013e5b5 100644
          )?);
      }
  
+@@ -664,14 +668,17 @@ fn uses(style: &ComputedStyle, feature: &str) -> bool {
+                 || style.box_shadow.iter().any(|s| partly(&s.color))
+         }
+         "a gradient with varying opacity" => {
+-            let stops = match &style.background_image {
+-                BackgroundImage::Linear(g) => &g.stops,
+-                BackgroundImage::Radial(g) => &g.stops,
+-                BackgroundImage::None => return false,
+-            };
+-            stops
+-                .iter()
+-                .any(|s| alpha(&s.color, &style.color).is_some_and(|a| a < 1.0))
++            style.background_image.iter().any(|image| {
++                let stops = match image {
++                    LayerImage::Linear(g) => &g.stops,
++                    LayerImage::Radial(g) => &g.stops,
++                    LayerImage::Conic(g) => &g.stops,
++                    _ => return false,
++                };
++                stops
++                    .iter()
++                    .any(|s| alpha(&s.color, &style.color).is_some_and(|a| a < 1.0))
++            })
+         }
+         "a box shadow" => style.box_shadow.iter().any(|s| shows(&s.color)),
+         "a drop shadow" => {
+@@ -679,7 +686,10 @@ fn uses(style: &ComputedStyle, feature: &str) -> bool {
+                 || style.text_shadow.iter().any(|s| shows(&s.color))
+         }
+         "a blend mode" => blends || style.background_blend_mode != CssBlend::Normal,
+-        "a soft mask" => !style.mask_image.is_empty(),
++        "a soft mask" => {
++            !style.mask_image.is_empty()
++                || style.background_clip.contains(&otf_treeframe_style::LayerBox::Text)
++        }
+         "an isolated or knockout group" => {
+             style.isolation != Isolation::Auto
+                 || blends
 diff --git a/crates/otf-typeset/src/raster.rs b/crates/otf-typeset/src/raster.rs
-index 386f1bf..d896d8c 100644
+index 55e5505..841c4ac 100644
 --- a/crates/otf-typeset/src/raster.rs
 +++ b/crates/otf-typeset/src/raster.rs
 @@ -4,7 +4,7 @@
@@ -215,7 +308,7 @@ index 386f1bf..d896d8c 100644
  use crate::{Color, PageOptions, Resources, render_page};
  
 diff --git a/crates/otf-typeset/src/reference.rs b/crates/otf-typeset/src/reference.rs
-index e9fbe96..afa56a5 100644
+index b9882e6..cd2ea45 100644
 --- a/crates/otf-typeset/src/reference.rs
 +++ b/crates/otf-typeset/src/reference.rs
 @@ -28,7 +28,9 @@ use otf_treeframe_style::Theme;
@@ -230,7 +323,7 @@ index e9fbe96..afa56a5 100644
  use crate::validate::json_string;
  use crate::{PageSize, Unit};
 diff --git a/crates/otf-typeset/src/svg.rs b/crates/otf-typeset/src/svg.rs
-index 0ab3b8c..6e17cf1 100644
+index 9df5c3a..c9f3117 100644
 --- a/crates/otf-typeset/src/svg.rs
 +++ b/crates/otf-typeset/src/svg.rs
 @@ -5,7 +5,7 @@ use std::borrow::Cow;
@@ -243,7 +336,7 @@ index 0ab3b8c..6e17cf1 100644
  use crate::{DecodedImage, PageOptions, Resources, render_page};
  
 diff --git a/crates/otf-typeset/src/validate.rs b/crates/otf-typeset/src/validate.rs
-index 6757e53..5b54260 100644
+index 89638c6..43b2522 100644
 --- a/crates/otf-typeset/src/validate.rs
 +++ b/crates/otf-typeset/src/validate.rs
 @@ -9,7 +9,7 @@
@@ -300,7 +393,7 @@ index 6757e53..5b54260 100644
          return Ok(None);
      }
 diff --git a/crates/otf-typeset/tests/reference.rs b/crates/otf-typeset/tests/reference.rs
-index 69c21d0..1d9dea5 100644
+index 4705784..6ba5942 100644
 --- a/crates/otf-typeset/tests/reference.rs
 +++ b/crates/otf-typeset/tests/reference.rs
 @@ -19,7 +19,7 @@ fn files() -> Vec<(&'static str, String)> {
@@ -321,3 +414,35 @@ index 69c21d0..1d9dea5 100644
      assert_eq!(schema["$ref"], "#/$defs/node");
  }
  
+diff --git a/crates/otf-typeset/tests/render.rs b/crates/otf-typeset/tests/render.rs
+index f2999a4..7e7b27a 100644
+--- a/crates/otf-typeset/tests/render.rs
++++ b/crates/otf-typeset/tests/render.rs
+@@ -932,17 +932,16 @@ fn translucent_fills_keep_their_colour_on_transparent() {
+ }
+ 
+ #[test]
+-fn conic_gradients_are_unsupported() {
+-    for class in ["bg-conic from-red-500 to-blue-500", "bg-conic-90"] {
+-        let json = format!(r#"{{"type": "div", "className": "{class}"}}"#);
+-        let err = render_image(
+-            &tree(&json),
+-            &resources(),
+-            &ImageOptions::new((10.0, 10.0)).base(Base::Tailwind),
+-        )
+-        .unwrap_err();
+-        assert_eq!(err.code(), ErrorCode::Unsupported, "{class}: {err}");
+-    }
++fn conic_gradients_are_drawn() {
++    let json = r#"{"type": "div", "className": "h-full bg-conic from-red-500 to-blue-500"}"#;
++    let data = rgba(
++        &tree(json),
++        &resources(),
++        ImageOptions::new((10.0, 10.0)).base(Base::Tailwind),
++    );
++    // Red just after the top, blue just before it.
++    let (after, before) = (pixel(&data, 10, 5, 0), pixel(&data, 10, 4, 0));
++    assert!(after[0] > after[2] && before[2] > before[0], "{after:?} {before:?}");
+ }
+ 
+ /// Images and SVG take the scheme too, and it leaves the page's own

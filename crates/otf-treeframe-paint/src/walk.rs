@@ -19,7 +19,7 @@ use otf_2d_engine_geom::{Affine, Path, PathBuilder, Point, Rect as GeomRect, Rec
 use otf_treeframe_layout::{Content, Fragment, InlineBox, InlinePiece, Sides, TableBorder, Text};
 use otf_treeframe_nodes::Error;
 use otf_treeframe_style::{
-    BlendMode, ComputedStyle, Display, Isolation, Length, Overflow, Radius, ZIndex,
+    BlendMode, ComputedStyle, Display, Isolation, Length, Overflow, Position, Radius, ZIndex,
 };
 
 /// What goes along with [`Walk::page`]: told of everything on the page, the
@@ -433,6 +433,41 @@ impl Walk<'_> {
             v.pop_clip()?;
         }
         v.leave(frag);
+        Ok(())
+    }
+
+    /// The text inside a box, of its in-flow descendants too: what
+    /// `background-clip: text` cuts to (CSS Backgrounds 4 §3.1). Nothing fades
+    /// or blends in it, so the order does not matter.
+    pub fn text<V: Visitor>(&self, v: &mut V, at: &Place<'_>) -> Result<(), Error> {
+        let (frag, x, y, space) = (at.frag, at.x, at.y, at.space);
+        let clip = self.clip_of(at);
+        if let Some(clip) = &clip {
+            v.push_clip(clip, space, BlendMode::Normal)?;
+        }
+        if let Some(marker) = &frag.marker {
+            self.text(
+                v,
+                &self.place(marker, x + marker.rect.x, y + marker.rect.y, space),
+            )?;
+        }
+        if let Content::Text(text) = &frag.content {
+            for group in std::iter::once(None).chain((0..text.groups.len()).map(Some)) {
+                v.lines(text, group, x + text.x, y + text.y, space)?;
+            }
+        }
+        for child in &frag.children {
+            let style = self.looks.get(child.style);
+            if matches!(style.position, Position::Absolute | Position::Fixed) {
+                continue;
+            }
+            let (x, y) = (x + child.rect.x, y + child.rect.y);
+            let space = turned(style, x, y, child.rect.width, child.rect.height, space);
+            self.text(v, &self.place(child, x, y, space))?;
+        }
+        if clip.is_some() {
+            v.pop_clip()?;
+        }
         Ok(())
     }
 

@@ -1679,8 +1679,8 @@
    "group": "Text",
    "label": "background-clip: text",
    "treeframe": {
-    "verdict": "error",
-    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"backgroundClip\" at div > div[1]. Hint: Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`)."
+    "verdict": "match",
+    "off": 0
    },
    "takumi": {
     "verdict": "match",
@@ -1985,8 +1985,8 @@
    "group": "Colour and backgrounds",
    "label": "linear-gradient in oklch",
    "treeframe": {
-    "verdict": "error",
-    "message": "ERR_TREEFRAME_INVALID: style property \"backgroundImage\": gradient colour space \"oklch\" at div > div[1]"
+    "verdict": "match",
+    "off": 0
    },
    "takumi": {
     "verdict": "match",
@@ -2019,8 +2019,8 @@
    "group": "Colour and backgrounds",
    "label": "conic-gradient",
    "treeframe": {
-    "verdict": "error",
-    "message": "ERR_TREEFRAME_INVALID: style property \"backgroundImage\": background-image \"conic-gradient()\" (TreeFrame draws linear and radial gradients) at div > div[1]. Hint: Use `linear-gradient()` or `radial-gradient()`."
+    "verdict": "match",
+    "off": 0
    },
    "takumi": {
     "verdict": "match",
@@ -2036,8 +2036,8 @@
    "group": "Colour and backgrounds",
    "label": "repeating-linear-gradient",
    "treeframe": {
-    "verdict": "error",
-    "message": "ERR_TREEFRAME_INVALID: style property \"backgroundImage\": background-image \"repeating-linear-gradient()\" (TreeFrame draws linear and radial gradients) at div > div[1]. Hint: Write the stops out in one `linear-gradient()` or `radial-gradient()`."
+    "verdict": "match",
+    "off": 0
    },
    "takumi": {
     "verdict": "match",
@@ -2053,8 +2053,8 @@
    "group": "Colour and backgrounds",
    "label": "repeating-radial-gradient",
    "treeframe": {
-    "verdict": "error",
-    "message": "ERR_TREEFRAME_INVALID: style property \"backgroundImage\": background-image \"repeating-radial-gradient()\" (TreeFrame draws linear and radial gradients) at div > div[1]. Hint: Write the stops out in one `linear-gradient()` or `radial-gradient()`."
+    "verdict": "match",
+    "off": 0
    },
    "takumi": {
     "verdict": "match",
@@ -2070,8 +2070,8 @@
    "group": "Colour and backgrounds",
    "label": "several backgrounds",
    "treeframe": {
-    "verdict": "error",
-    "message": "ERR_TREEFRAME_INVALID: style property \"backgroundImage\": \"#2563eb80), linear-gradient(0deg\" is not a colour (expected a hex digit at byte 9) at div > div[1]. Hint: A box has one background image: put another box behind it, absolutely placed, for each further one."
+    "verdict": "match",
+    "off": 0
    },
    "takumi": {
     "verdict": "match",
@@ -2087,8 +2087,8 @@
    "group": "Colour and backgrounds",
    "label": "background-image: url()",
    "treeframe": {
-    "verdict": "error",
-    "message": "ERR_TREEFRAME_INVALID: style property \"backgroundImage\": background-image \"url()\" (TreeFrame draws linear and radial gradients) at div > div[1]. Hint: Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`)."
+    "verdict": "match",
+    "off": 0
    },
    "takumi": {
     "verdict": "match",
@@ -2104,8 +2104,8 @@
    "group": "Colour and backgrounds",
    "label": "background-size, position, repeat",
    "treeframe": {
-    "verdict": "error",
-    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"backgroundSize\" at div > div[1]. Hint: Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`)."
+    "verdict": "match",
+    "off": 0
    },
    "takumi": {
     "verdict": "match",
@@ -2121,8 +2121,8 @@
    "group": "Colour and backgrounds",
    "label": "background-clip / origin",
    "treeframe": {
-    "verdict": "error",
-    "message": "ERR_TREEFRAME_UNSUPPORTED: style property \"backgroundClip\" at div > div[1]. Hint: Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`)."
+    "verdict": "match",
+    "off": 0
    },
    "takumi": {
     "verdict": "match",
@@ -2153,7 +2153,7 @@
   {
    "id": "126",
    "group": "Colour and backgrounds",
-   "label": "background-blend-mode",
+   "label": "background-size: cover",
    "treeframe": {
     "verdict": "match",
     "off": 0
@@ -2170,6 +2170,244 @@
   {
    "id": "127",
    "group": "Colour and backgrounds",
+   "label": "background-size: contain, repeated",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "128",
+   "group": "Colour and backgrounds",
+   "label": "background-repeat: space, round",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "129",
+   "group": "Colour and backgrounds",
+   "label": "a grid of lines",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "130",
+   "group": "Colour and backgrounds",
+   "label": "a pattern of dots",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "ignored",
+    "off": 0.94
+   }
+  },
+  {
+   "id": "131",
+   "group": "Colour and backgrounds",
+   "label": "background shorthand with layers",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "132",
+   "group": "Colour and backgrounds",
+   "label": "repeating-conic-gradient",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "133",
+   "group": "Colour and backgrounds",
+   "label": "conic-gradient as a pie",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "134",
+   "group": "Colour and backgrounds",
+   "label": "repeating-radial-gradient, from 10px",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 9.76
+   }
+  },
+  {
+   "id": "135",
+   "group": "Colour and backgrounds",
+   "label": "gradient stops past the ends",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 9.82
+   }
+  },
+  {
+   "id": "136",
+   "group": "Colour and backgrounds",
+   "label": "gradient text in a span",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 1.6
+   }
+  },
+  {
+   "id": "137",
+   "group": "Colour and backgrounds",
+   "label": "-webkit-text-fill-color",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "138",
+   "group": "Colour and backgrounds",
+   "label": "gradient text of a faded child",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "139",
+   "group": "Colour and backgrounds",
+   "label": "gradient text of an absolute child",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "differs",
+    "off": 3.66
+   }
+  },
+  {
+   "id": "140",
+   "group": "Colour and backgrounds",
+   "label": "background-blend-mode",
+   "treeframe": {
+    "verdict": "match",
+    "off": 0
+   },
+   "takumi": {
+    "verdict": "match",
+    "off": 0
+   },
+   "satori": {
+    "verdict": "match",
+    "off": 0
+   }
+  },
+  {
+   "id": "141",
+   "group": "Colour and backgrounds",
    "label": "light-dark()",
    "treeframe": {
     "verdict": "error",
@@ -2185,7 +2423,7 @@
    }
   },
   {
-   "id": "128",
+   "id": "142",
    "group": "Borders and effects",
    "label": "border: solid",
    "treeframe": {
@@ -2202,7 +2440,7 @@
    }
   },
   {
-   "id": "129",
+   "id": "143",
    "group": "Borders and effects",
    "label": "border: dashed",
    "treeframe": {
@@ -2219,7 +2457,7 @@
    }
   },
   {
-   "id": "130",
+   "id": "144",
    "group": "Borders and effects",
    "label": "border: dotted",
    "treeframe": {
@@ -2236,7 +2474,7 @@
    }
   },
   {
-   "id": "131",
+   "id": "145",
    "group": "Borders and effects",
    "label": "border: dashed, one side",
    "treeframe": {
@@ -2253,7 +2491,7 @@
    }
   },
   {
-   "id": "132",
+   "id": "146",
    "group": "Borders and effects",
    "label": "border: dashed and dotted sides",
    "treeframe": {
@@ -2270,7 +2508,7 @@
    }
   },
   {
-   "id": "133",
+   "id": "147",
    "group": "Borders and effects",
    "label": "border: dashed, 1px",
    "treeframe": {
@@ -2287,7 +2525,7 @@
    }
   },
   {
-   "id": "134",
+   "id": "148",
    "group": "Borders and effects",
    "label": "border: double",
    "treeframe": {
@@ -2304,7 +2542,7 @@
    }
   },
   {
-   "id": "135",
+   "id": "149",
    "group": "Borders and effects",
    "label": "border: inset / groove",
    "treeframe": {
@@ -2321,7 +2559,7 @@
    }
   },
   {
-   "id": "136",
+   "id": "150",
    "group": "Borders and effects",
    "label": "different colour per side",
    "treeframe": {
@@ -2338,7 +2576,7 @@
    }
   },
   {
-   "id": "137",
+   "id": "151",
    "group": "Borders and effects",
    "label": "border-radius",
    "treeframe": {
@@ -2355,7 +2593,7 @@
    }
   },
   {
-   "id": "138",
+   "id": "152",
    "group": "Borders and effects",
    "label": "elliptical corners",
    "treeframe": {
@@ -2372,7 +2610,7 @@
    }
   },
   {
-   "id": "139",
+   "id": "153",
    "group": "Borders and effects",
    "label": "border-radius with border",
    "treeframe": {
@@ -2389,7 +2627,7 @@
    }
   },
   {
-   "id": "140",
+   "id": "154",
    "group": "Borders and effects",
    "label": "border-image",
    "treeframe": {
@@ -2406,7 +2644,7 @@
    }
   },
   {
-   "id": "141",
+   "id": "155",
    "group": "Borders and effects",
    "label": "outline",
    "treeframe": {
@@ -2423,7 +2661,7 @@
    }
   },
   {
-   "id": "142",
+   "id": "156",
    "group": "Borders and effects",
    "label": "box-shadow",
    "treeframe": {
@@ -2440,7 +2678,7 @@
    }
   },
   {
-   "id": "143",
+   "id": "157",
    "group": "Borders and effects",
    "label": "box-shadow: spread, several",
    "treeframe": {
@@ -2457,7 +2695,7 @@
    }
   },
   {
-   "id": "144",
+   "id": "158",
    "group": "Borders and effects",
    "label": "box-shadow: inset",
    "treeframe": {
@@ -2474,7 +2712,7 @@
    }
   },
   {
-   "id": "145",
+   "id": "159",
    "group": "Borders and effects",
    "label": "opacity",
    "treeframe": {
@@ -2491,7 +2729,7 @@
    }
   },
   {
-   "id": "146",
+   "id": "160",
    "group": "Borders and effects",
    "label": "overflow: hidden",
    "treeframe": {
@@ -2508,7 +2746,7 @@
    }
   },
   {
-   "id": "147",
+   "id": "161",
    "group": "Borders and effects",
    "label": "overflow: hidden with round corners",
    "treeframe": {
@@ -2525,7 +2763,7 @@
    }
   },
   {
-   "id": "148",
+   "id": "162",
    "group": "Borders and effects",
    "label": "filter: blur()",
    "treeframe": {
@@ -2542,7 +2780,7 @@
    }
   },
   {
-   "id": "149",
+   "id": "163",
    "group": "Borders and effects",
    "label": "filter: drop-shadow()",
    "treeframe": {
@@ -2559,7 +2797,7 @@
    }
   },
   {
-   "id": "150",
+   "id": "164",
    "group": "Borders and effects",
    "label": "filter: grayscale(), brightness()",
    "treeframe": {
@@ -2576,7 +2814,7 @@
    }
   },
   {
-   "id": "151",
+   "id": "165",
    "group": "Borders and effects",
    "label": "backdrop-filter",
    "treeframe": {
@@ -2593,7 +2831,7 @@
    }
   },
   {
-   "id": "152",
+   "id": "166",
    "group": "Borders and effects",
    "label": "mix-blend-mode",
    "treeframe": {
@@ -2610,7 +2848,7 @@
    }
   },
   {
-   "id": "153",
+   "id": "167",
    "group": "Borders and effects",
    "label": "mask-image: gradient",
    "treeframe": {
@@ -2627,7 +2865,7 @@
    }
   },
   {
-   "id": "154",
+   "id": "168",
    "group": "Borders and effects",
    "label": "mask-image: url()",
    "treeframe": {
@@ -2644,12 +2882,12 @@
    }
   },
   {
-   "id": "155",
+   "id": "169",
    "group": "Borders and effects",
    "label": "mask-composite",
    "treeframe": {
     "verdict": "error",
-    "message": "ERR_TREEFRAME_INVALID: style property \"maskImage\": \"#000000 0\" is not a colour (expected a hex digit at byte 7) at div > div[1]"
+    "message": "ERR_TREEFRAME_INVALID: style property \"maskComposite\": mask-composite \"exclude\" at div > div[1]"
    },
    "takumi": {
     "verdict": "match",
@@ -2661,7 +2899,7 @@
    }
   },
   {
-   "id": "156",
+   "id": "170",
    "group": "Borders and effects",
    "label": "clip-path: circle()",
    "treeframe": {
@@ -2678,7 +2916,7 @@
    }
   },
   {
-   "id": "157",
+   "id": "171",
    "group": "Borders and effects",
    "label": "clip-path: polygon()",
    "treeframe": {
@@ -2695,7 +2933,7 @@
    }
   },
   {
-   "id": "158",
+   "id": "172",
    "group": "Borders and effects",
    "label": "clip-path: inset(round)",
    "treeframe": {
@@ -2712,7 +2950,7 @@
    }
   },
   {
-   "id": "159",
+   "id": "173",
    "group": "Transforms",
    "label": "rotate",
    "treeframe": {
@@ -2729,7 +2967,7 @@
    }
   },
   {
-   "id": "160",
+   "id": "174",
    "group": "Transforms",
    "label": "scale",
    "treeframe": {
@@ -2746,7 +2984,7 @@
    }
   },
   {
-   "id": "161",
+   "id": "175",
    "group": "Transforms",
    "label": "translate",
    "treeframe": {
@@ -2763,7 +3001,7 @@
    }
   },
   {
-   "id": "162",
+   "id": "176",
    "group": "Transforms",
    "label": "transform: rotate() scale()",
    "treeframe": {
@@ -2780,7 +3018,7 @@
    }
   },
   {
-   "id": "163",
+   "id": "177",
    "group": "Transforms",
    "label": "transform: skewX()",
    "treeframe": {
@@ -2797,7 +3035,7 @@
    }
   },
   {
-   "id": "164",
+   "id": "178",
    "group": "Transforms",
    "label": "transform: matrix()",
    "treeframe": {
@@ -2814,7 +3052,7 @@
    }
   },
   {
-   "id": "165",
+   "id": "179",
    "group": "Transforms",
    "label": "transform-origin",
    "treeframe": {
@@ -2831,7 +3069,7 @@
    }
   },
   {
-   "id": "166",
+   "id": "180",
    "group": "Transforms",
    "label": "3D: perspective, rotateY()",
    "treeframe": {
@@ -2848,7 +3086,7 @@
    }
   },
   {
-   "id": "167",
+   "id": "181",
    "group": "Images and SVG",
    "label": "img",
    "treeframe": {
@@ -2865,7 +3103,7 @@
    }
   },
   {
-   "id": "168",
+   "id": "182",
    "group": "Images and SVG",
    "label": "object-fit: cover",
    "treeframe": {
@@ -2882,7 +3120,7 @@
    }
   },
   {
-   "id": "169",
+   "id": "183",
    "group": "Images and SVG",
    "label": "object-fit: contain",
    "treeframe": {
@@ -2899,7 +3137,7 @@
    }
   },
   {
-   "id": "170",
+   "id": "184",
    "group": "Images and SVG",
    "label": "object-position",
    "treeframe": {
@@ -2916,7 +3154,7 @@
    }
   },
   {
-   "id": "171",
+   "id": "185",
    "group": "Images and SVG",
    "label": "object-fit: none",
    "treeframe": {
@@ -2933,12 +3171,12 @@
    }
   },
   {
-   "id": "172",
+   "id": "186",
    "group": "Images and SVG",
    "label": "img with radius and border",
    "treeframe": {
     "verdict": "match",
-    "off": 0.01
+    "off": 0.02
    },
    "takumi": {
     "verdict": "match",
@@ -2950,7 +3188,7 @@
    }
   },
   {
-   "id": "173",
+   "id": "187",
    "group": "Images and SVG",
    "label": "svg: path, rect, circle",
    "treeframe": {
@@ -2967,7 +3205,7 @@
    }
   },
   {
-   "id": "174",
+   "id": "188",
    "group": "Images and SVG",
    "label": "svg: strokes and dashes",
    "treeframe": {
@@ -2984,7 +3222,7 @@
    }
   },
   {
-   "id": "175",
+   "id": "189",
    "group": "Images and SVG",
    "label": "svg: transform on g",
    "treeframe": {
@@ -3001,7 +3239,7 @@
    }
   },
   {
-   "id": "176",
+   "id": "190",
    "group": "Images and SVG",
    "label": "svg: linearGradient",
    "treeframe": {
@@ -3018,7 +3256,7 @@
    }
   },
   {
-   "id": "177",
+   "id": "191",
    "group": "Images and SVG",
    "label": "svg: use",
    "treeframe": {
@@ -3035,7 +3273,7 @@
    }
   },
   {
-   "id": "178",
+   "id": "192",
    "group": "Images and SVG",
    "label": "svg: text",
    "treeframe": {
@@ -3052,7 +3290,7 @@
    }
   },
   {
-   "id": "179",
+   "id": "193",
    "group": "Rules Chrome breaks",
    "label": "lowercase: a final sigma in an element of its own",
    "spec": {
@@ -3078,7 +3316,7 @@
    }
   },
   {
-   "id": "180",
+   "id": "194",
    "group": "Rules Chrome breaks",
    "label": "capitalize: Dutch “ij” across elements",
    "spec": {
@@ -3104,7 +3342,7 @@
    }
   },
   {
-   "id": "181",
+   "id": "195",
    "group": "Rules Chrome breaks",
    "label": "collapsed borders: none on the right",
    "spec": {
@@ -3130,7 +3368,7 @@
    }
   },
   {
-   "id": "182",
+   "id": "196",
    "group": "Ways to write styles",
    "label": "a stylesheet with class selectors",
    "treeframe": {
@@ -3147,7 +3385,7 @@
    }
   },
   {
-   "id": "183",
+   "id": "197",
    "group": "Ways to write styles",
    "label": "::before with content",
    "treeframe": {
@@ -3164,7 +3402,7 @@
    }
   },
   {
-   "id": "184",
+   "id": "198",
    "group": "Ways to write styles",
    "label": "@media (min-width)",
    "treeframe": {
@@ -3181,7 +3419,7 @@
    }
   },
   {
-   "id": "185",
+   "id": "199",
    "group": "Ways to write styles",
    "label": "Tailwind classes",
    "treeframe": {

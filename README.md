@@ -83,11 +83,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 <!-- compare:start (written by `tsr compare`; do not edit) -->
 |  | TreeFrame | Takumi | Satori |
 | --- | ---: | ---: | ---: |
-| **Features drawn right** | **82 of 111** | **110 of 111** | **97 of 111** |
-| The same, by how many templates use each | 92% | 100% | 94% |
-| Templates with nothing it draws wrong or refuses | 42% | 95% | 63% |
+| **Features drawn right** | **95 of 119** | **118 of 119** | **105 of 119** |
+| The same, by how many templates use each | 93% | 100% | 94% |
+| Templates with nothing it draws wrong or refuses | 48% | 95% | 63% |
 | Drawn wrong or left out, with no error | ❌ 2 | ❌ 1 | ❌ 14 |
-| Refused with an error | 27 | 0 | 0 |
+| Refused with an error | 22 | 0 | 0 |
 | Mistakes in a tree it reports | ✅ 6 of 6 | ❌ 0 of 6 | ❌ 2 of 6 |
 | File formats it writes | 5 of 9 | 8 of 9 | 1 of 9 |
 
@@ -97,13 +97,13 @@ Right, by group (✅ all, ⚠️ half or more, ❌ fewer):
 | --- | ---: | ---: | ---: |
 | Layout | ⚠️ 27 of 35 | ✅ 35 of 35 | ✅ 35 of 35 |
 | Tables and lists | ✅ 10 of 10 | ✅ 10 of 10 | ❌ 2 of 10 |
-| Text | ⚠️ 21 of 28 | ⚠️ 27 of 28 | ⚠️ 22 of 28 |
-| Colour and backgrounds | ❌ 4 of 9 | ✅ 9 of 9 | ✅ 9 of 9 |
+| Text | ⚠️ 22 of 28 | ⚠️ 27 of 28 | ⚠️ 22 of 28 |
+| Colour and backgrounds | ⚠️ 16 of 17 | ✅ 17 of 17 | ✅ 17 of 17 |
 | Borders and effects | ⚠️ 16 of 19 | ✅ 19 of 19 | ✅ 19 of 19 |
 | Transforms | ❌ 0 of 2 | ✅ 2 of 2 | ✅ 2 of 2 |
 | Images and SVG | ⚠️ 4 of 8 | ✅ 8 of 8 | ✅ 8 of 8 |
 
-The features are those that at least 1% of 300 public templates use (100 social cards, 100 invoices, reports, certificates, 100 templates in agent skills), counted by a script. Whether a template has nothing drawn wrong goes by these features one at a time, not by drawing the template. How its styles are written does not count.
+The features are those that at least 1% of 300 public templates use (100 social cards, 100 invoices, reports, certificates, 100 templates in agent skills), counted by a script, and those of the batches in docs/PLAN.md begun so far, however rare. Whether a template has nothing drawn wrong goes by these features one at a time, not by drawing the template. How its styles are written does not count.
 
 **Where TreeFrame is ahead:**
 
@@ -129,9 +129,7 @@ The features are those that at least 1% of 300 public templates use (100 social 
 | var() | 33% | ❌ refused | ✅ right | ✅ right |
 | transform: rotate() scale() | 14% | ❌ refused | ✅ right | ✅ right |
 | grid: repeat(auto-fit, minmax()) | 11% | ❌ refused | ✅ right | ✅ right |
-| several backgrounds | 9% | ❌ refused | ✅ right | ✅ right |
 | min() / max() / clamp() | 9% | ❌ refused | ✅ right | ✅ right |
-| background-size, position, repeat | 9% | ❌ refused | ✅ right | ✅ right |
 | aspect-ratio | 8% | ❌ refused | ✅ right | ✅ right |
 | svg: text | 8% | ❌ refused | ✅ right | ✅ right |
 | svg: strokes and dashes | 7% | ❌ refused | ✅ right | ✅ right |
@@ -140,8 +138,6 @@ The features are those that at least 1% of 300 public templates use (100 social 
 | calc() | 5% | ❌ refused | ✅ right | ✅ right |
 | text-decoration: underline | 4% | ⚠️ differs (0.96%) | ✅ right | ⚠️ differs (0.44%) |
 | text-wrap: balance | 3% | ❌ refused | ✅ right | ✅ right |
-| background-image: url() | 3% | ❌ refused | ✅ right | ✅ right |
-| background-clip: text | 3% | ❌ refused | ✅ right | ✅ right |
 | color-mix() | 3% | ❌ refused | ✅ right | ✅ right |
 | filter: grayscale(), brightness() | 3% | ❌ refused | ✅ right | ✅ right |
 | float | 2% | ❌ refused | ✅ right | ✅ right |
@@ -150,7 +146,6 @@ The features are those that at least 1% of 300 public templates use (100 social 
 | text-indent | 2% | ❌ refused | ✅ right | ✅ right |
 | transform-origin | 2% | ❌ refused | ✅ right | ✅ right |
 | svg: linearGradient | 2% | ❌ refused | ✅ right | ✅ right |
-| repeating-linear-gradient | 2% | ❌ refused | ✅ right | ✅ right |
 | backdrop-filter | 2% | ❌ refused | ✅ right | ✅ right |
 | svg: transform on g | 2% | ❌ refused | ✅ right | ✅ right |
 | decoration colour, style, thickness | 1% | ⚠️ differs (1.32%) | ✅ right | ⚠️ differs (2.03%) |

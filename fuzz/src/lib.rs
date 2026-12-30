@@ -200,8 +200,18 @@ const STYLES: &[(&str, &[&str])] = &[
         &[
             "linear-gradient(red, transparent)",
             "radial-gradient(circle, blue, lime 40%)",
+            "url(a), linear-gradient(in oklch, red, blue)",
+            "repeating-linear-gradient(9deg, red 0 3px, blue 3px 7px)",
+            "repeating-radial-gradient(circle, red 2px, blue 9px)",
+            "conic-gradient(from 1rad at 10% 90%, red, blue 40% 60%, lime)",
         ],
     ),
+    ("backgroundSize", &["cover", "contain, 7px", "0.01px 3px"]),
+    ("backgroundPosition", &["right 3px bottom", "50% -9px"]),
+    ("backgroundRepeat", &["space round", "no-repeat", "repeat-x"]),
+    ("backgroundOrigin", &["content-box", "border-box"]),
+    ("backgroundClip", &["text", "text, content-box", "padding-box"]),
+    ("WebkitTextFillColor", &["transparent", "#f008"]),
     (
         "maskImage",
         &[

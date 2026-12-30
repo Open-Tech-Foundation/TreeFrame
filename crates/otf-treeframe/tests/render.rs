@@ -1035,18 +1035,282 @@ fn translucent_fills_keep_their_colour_on_transparent() {
     );
 }
 
+/// A 100 × 60 box with this style on a white page, and a red and blue image,
+/// `half`, 20 × 10 px, red on its left.
+fn backed(style: &str) -> Vec<u8> {
+    let mut r = resources();
+    let px: Vec<u8> = (0..200)
+        .flat_map(|i| if i % 20 < 10 { RED } else { BLUE })
+        .collect();
+    let half = Image::from_raw(
+        ImageDescriptor::new(20, 10, PixelFormat::Rgba8).unwrap(),
+        px,
+    )
+    .unwrap()
+    .output(Format::Png, EncodeOptions::default())
+    .bytes()
+    .unwrap();
+    r.add_image("half", half);
+    let json = format!(
+        r##"{{"type": "div", "style": {{"width": 100, "height": 60, "boxSizing": "border-box", {style}}}}}"##
+    );
+    rgba(&tree(&json), &r, ImageOptions::new((100.0, 60.0)))
+}
+
 #[test]
-fn conic_gradients_are_unsupported() {
-    for class in ["bg-conic from-red-500 to-blue-500", "bg-conic-90"] {
-        let json = format!(r#"{{"type": "div", "className": "{class}"}}"#);
-        let err = render_image(
-            &tree(&json),
-            &resources(),
-            &ImageOptions::new((10.0, 10.0)).base(Base::Tailwind),
-        )
-        .unwrap_err();
-        assert_eq!(err.code(), ErrorCode::Unsupported, "{class}: {err}");
+fn a_background_image_is_sized_placed_and_repeated() {
+    let at = |style: &str, x, y| pixel(&backed(style), 100, x, y);
+    // As it is, repeated from the corner.
+    let plain = r#""backgroundImage": "url(half)""#;
+    for (x, color) in [(5, RED), (15, BLUE), (25, RED), (95, BLUE)] {
+        assert_eq!(at(plain, x, 55), color, "{x}");
     }
+    let once = |more: &str| format!(r#"{plain}, "backgroundRepeat": "no-repeat", {more}"#);
+    // Covering 100 × 60 it is 120 × 60: 10 px go on each side.
+    let cover = once(r#""backgroundSize": "cover", "backgroundPosition": "center""#);
+    assert_eq!((at(&cover, 44, 30), at(&cover, 56, 30)), (RED, BLUE));
+    let cover = once(r#""backgroundSize": "cover""#);
+    assert_eq!((at(&cover, 54, 30), at(&cover, 66, 30)), (RED, BLUE));
+    // Contained it is 100 × 50, at the bottom.
+    let contain = once(r#""backgroundSize": "contain", "backgroundPosition": "bottom""#);
+    assert_eq!((at(&contain, 40, 5), at(&contain, 40, 15)), (WHITE, RED));
+    // From the right and bottom edges.
+    let corner = once(r#""backgroundPosition": "right 10px bottom 5px""#);
+    assert_eq!((at(&corner, 72, 46), at(&corner, 88, 54)), (RED, BLUE));
+    assert_eq!((at(&corner, 92, 50), at(&corner, 85, 57)), (WHITE, WHITE));
+    // One size gives the other: 40 × 20.
+    let wide = once(r#""backgroundSize": "40px""#);
+    assert_eq!((at(&wide, 30, 18), at(&wide, 30, 22)), (BLUE, WHITE));
+}
+
+/// CSS Backgrounds 3 §3.4: `space` keeps the size and spreads whole images,
+/// `round` resizes them to fit.
+#[test]
+fn backgrounds_space_and_round_to_whole_images() {
+    let image = r##""backgroundImage": "linear-gradient(#ff0000, #ff0000)", "backgroundSize": "30px 30px""##;
+    // Three of 30 px in 100: 5 px between them; two of 30 fill 60.
+    let data = backed(&format!(r#"{image}, "backgroundRepeat": "space""#));
+    for (x, color) in [
+        (1, RED),
+        (29, RED),
+        (32, WHITE),
+        (36, RED),
+        (67, WHITE),
+        (98, RED),
+    ] {
+        assert_eq!(pixel(&data, 100, x, 45), color, "{x}");
+    }
+    // One only: it stays where its position puts it.
+    let one = r##""backgroundImage": "linear-gradient(#ff0000, #ff0000)", "backgroundSize": "60px 60px", "backgroundPosition": "right", "backgroundRepeat": "space""##;
+    let data = backed(one);
+    assert_eq!(
+        (pixel(&data, 100, 35, 5), pixel(&data, 100, 45, 5)),
+        (WHITE, RED)
+    );
+    // 100 / 20 is five already; 100 / 45 rounds to two of 50 px.
+    let round = r#""backgroundImage": "url(half)", "backgroundSize": "45px 60px", "backgroundRepeat": "round""#;
+    let data = backed(round);
+    for (x, color) in [(22, RED), (28, BLUE), (48, BLUE), (52, RED), (78, BLUE)] {
+        assert_eq!(pixel(&data, 100, x, 30), color, "{x}");
+    }
+}
+
+#[test]
+fn backgrounds_stack_with_the_first_on_top() {
+    let data = backed(
+        r##""background": "linear-gradient(#0000ff, #0000ff) 0 0 / 20px 20px no-repeat, linear-gradient(#ff0000, #ff0000) 0 0 / 40px 40px no-repeat #000000""##,
+    );
+    let at = |x, y| pixel(&data, 100, x, y);
+    assert_eq!(
+        (at(10, 10), at(30, 30), at(50, 50)),
+        (BLUE, RED, [0, 0, 0, 255])
+    );
+}
+
+#[test]
+fn background_boxes_clip_and_place() {
+    let boxes =
+        r##""border": "10px solid #00000000", "padding": "10px", "backgroundColor": "#ff0000""##;
+    let at = |clip: &str, x| {
+        pixel(
+            &backed(&format!(r#"{boxes}, "backgroundClip": "{clip}""#)),
+            100,
+            x,
+            30,
+        )
+    };
+    assert_eq!((at("border-box", 5), at("padding-box", 5)), (RED, WHITE));
+    assert_eq!((at("padding-box", 15), at("content-box", 15)), (RED, WHITE));
+    assert_eq!(at("content-box", 25), RED);
+    let data = backed(
+        r##""padding": "10px", "backgroundImage": "url(half)", "backgroundRepeat": "no-repeat", "backgroundOrigin": "content-box""##,
+    );
+    assert_eq!(
+        (pixel(&data, 100, 5, 15), pixel(&data, 100, 15, 15)),
+        (WHITE, RED)
+    );
+}
+
+#[test]
+fn gradients_repeat() {
+    let at = |image: &str, x, y| {
+        pixel(
+            &backed(&format!(r#""backgroundImage": "{image}""#)),
+            100,
+            x,
+            y,
+        )
+    };
+    let stripes = "repeating-linear-gradient(90deg, #ff0000 0 10px, #0000ff 10px 20px)";
+    for (x, color) in [(5, RED), (15, BLUE), (25, RED), (95, BLUE)] {
+        assert_eq!(at(stripes, x, 30), color, "{x}");
+    }
+    // The first stop is not at the centre: the turn before it shows there.
+    let rings = "repeating-radial-gradient(circle at 0 0, #ff0000 10px 20px, #0000ff 20px 30px)";
+    for (x, color) in [(4, BLUE), (15, RED), (25, BLUE), (35, RED)] {
+        assert_eq!(at(rings, x, 0), color, "{x}");
+    }
+    // All stops on one point: the last colour.
+    let none = "repeating-linear-gradient(#ff0000 5px, #0000ff 5px)";
+    assert_eq!(at(none, 50, 30), BLUE);
+}
+
+#[test]
+fn conic_gradients_turn_clockwise_from_the_top() {
+    let at = |image: &str, x, y| {
+        pixel(
+            &backed(&format!(r#""backgroundImage": "{image}""#)),
+            100,
+            x,
+            y,
+        )
+    };
+    let pie = "conic-gradient(#ff0000 0 25%, #0000ff 25%)";
+    assert_eq!(
+        (at(pie, 60, 10), at(pie, 60, 50), at(pie, 40, 10)),
+        (RED, BLUE, BLUE)
+    );
+    let pie = "conic-gradient(from 180deg at 20px 20px, #ff0000 0 90deg, #0000ff 0)";
+    assert_eq!((at(pie, 10, 30), at(pie, 30, 30)), (RED, BLUE));
+    let rays = "repeating-conic-gradient(#ff0000 0 90deg, #0000ff 0 180deg)";
+    assert_eq!(
+        (at(rays, 60, 10), at(rays, 60, 50), at(rays, 40, 50)),
+        (RED, BLUE, RED)
+    );
+}
+
+/// Oklch goes round the hues, where Oklab passes through grey.
+#[test]
+fn gradients_blend_in_oklch() {
+    let middle = |space: &str| {
+        let style = format!(
+            r##""backgroundImage": "linear-gradient(90deg in {space}, #ff0000, #0000ff)""##
+        );
+        pixel(&backed(&style), 100, 50, 30)
+    };
+    let ([r, g, b, _], [r2, _, b2, _]) = (middle("oklch"), middle("oklab"));
+    // Chrome 159 draws (185, 0, 195) and (139, 83, 163) here.
+    assert!(
+        r.abs_diff(185) < 6 && g < 6 && b.abs_diff(195) < 6,
+        "{r} {g} {b}"
+    );
+    assert!(r2.abs_diff(139) < 6 && b2.abs_diff(163) < 6, "{r2} {b2}");
+}
+
+/// Transparent text in a 160 × 60 page, over what `style` cuts to it.
+fn cut_to_text(style: &str, children: &str) -> Vec<u8> {
+    let json = format!(
+        r##"{{"type": "div", "style": {{"fontSize": 40, "height": 60, {style}}}, "children": [{children}]}}"##
+    );
+    rgba(&tree(&json), &resources(), ImageOptions::new((160.0, 60.0)))
+}
+
+#[test]
+fn a_background_can_be_cut_to_the_text() {
+    let text = r##"{"type": "#text", "text": "HHH"}"##;
+    let gradient = r##""color": "transparent", "backgroundImage": "linear-gradient(#ff0000, #ff0000)", "backgroundClip": "text""##;
+    let data = cut_to_text(gradient, text);
+    // The letters are red, and nothing else is painted.
+    let red = count(&data, RED);
+    assert!(red > 300 && red < 160 * 60 / 2, "{red}");
+    assert!(count(&data, WHITE) > 160 * 60 / 2);
+    // The same letters in red ink cover the same pixels.
+    let plain = cut_to_text(r##""color": "#ff0000""##, text);
+    assert_eq!(red, count(&plain, RED));
+    // Text of elements inside counts, their boxes do not.
+    let inner = r##"{"type": "div", "style": {"border": "4px solid transparent"}, "children": [{"type": "#text", "text": "HHH"}]}"##;
+    let data = cut_to_text(gradient, inner);
+    assert_eq!(count(&data, RED), red);
+    // So does text that is faded, moved or in a stacking context, but not that of
+    // an absolute box, which is out of flow (CSS Backgrounds 4 §3.1).
+    let child = |style: &str| {
+        let inner = format!(
+            r##"{{"type": "div", "style": {{{style}}}, "children": [{{"type": "#text", "text": "HHH"}}]}}"##
+        );
+        count(&cut_to_text(gradient, &inner), RED)
+    };
+    for style in [
+        r#""position": "relative""#,
+        r#""position": "relative", "zIndex": 1"#,
+        r#""opacity": 0.5"#,
+        r#""translate": "20px 0""#,
+        r#""display": "inline-block""#,
+    ] {
+        assert_eq!(child(style), red, "{style}");
+    }
+    assert_eq!(child(r#""position": "absolute""#), 0);
+    // The colour under the images is cut too.
+    let colored = cut_to_text(
+        r##""color": "transparent", "backgroundColor": "#ff0000", "backgroundClip": "text""##,
+        text,
+    );
+    assert_eq!(count(&colored, RED), red);
+}
+
+#[test]
+fn a_spans_background_is_cut_to_its_own_text() {
+    let page = |clip: &str| {
+        let json = format!(
+            r##"{{"type": "p", "style": {{"margin": 0, "fontSize": 40, "color": "#0000ff"}}, "children": [
+                {{"type": "#text", "text": "HH"}},
+                {{"type": "span", "style": {{"WebkitTextFillColor": "transparent", "backgroundColor": "#ff0000", "WebkitBackgroundClip": "{clip}"}},
+                  "children": [{{"type": "#text", "text": "HH"}}]}}]}}"##
+        );
+        rgba(&tree(&json), &resources(), ImageOptions::new((160.0, 60.0)))
+    };
+    let (cut, whole) = (page("text"), page("border-box"));
+    let (red, blue) = (count(&cut, RED), count(&cut, BLUE));
+    assert!(red > 200 && red.abs_diff(blue) < red / 4, "{red} {blue}");
+    assert!(count(&whole, RED) > red * 2);
+}
+
+#[test]
+fn text_fill_colour_wins_over_colour_and_is_inherited() {
+    let page = |style: &str| {
+        let json = format!(
+            r##"{{"type": "div", "style": {{"fontSize": 40, {style}}}, "children": [
+                {{"type": "p", "style": {{"margin": 0}}, "children": [{{"type": "#text", "text": "HHH"}}]}}]}}"##
+        );
+        rgba(&tree(&json), &resources(), ImageOptions::new((160.0, 60.0)))
+    };
+    let filled = page(r##""color": "#0000ff", "WebkitTextFillColor": "#ff0000""##);
+    assert_eq!((count(&filled, BLUE), count(&filled, RED) > 300), (0, true));
+    assert_eq!(filled, page(r##""color": "#ff0000""##));
+}
+
+#[test]
+fn a_background_image_that_is_missing_is_an_error() {
+    let t = tree(
+        r#"{"type": "div", "children": [{"type": "div", "className": "h-4 bg-[url(my_photo.png)] bg-cover"}]}"#,
+    );
+    let options = ImageOptions::new((20.0, 20.0)).base(Base::Tailwind);
+    let e = render_image(&t, &resources(), &options).unwrap_err();
+    assert_eq!(e.code(), ErrorCode::Invalid);
+    assert!(
+        e.to_string()
+            .contains("image \"my_photo.png\": no image has this key at div > div[1]"),
+        "{e}"
+    );
 }
 
 /// Images and SVG take the scheme too, and it leaves the page's own

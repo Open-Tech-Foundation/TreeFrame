@@ -294,7 +294,7 @@ fn compose_focused(
             .iter()
             .map(|(node, d)| (*node, (d.width as f32, d.height as f32)))
             .collect(),
-        masks: decoded.masks,
+        named: decoded.named,
     };
     #[cfg(not(feature = "raster"))]
     let sizes = ImageSizes::default();

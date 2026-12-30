@@ -127,7 +127,7 @@ fn a_mask_whose_image_has_no_size_is_an_error() {
     let error = go(&images).unwrap_err();
     assert_eq!(error.code(), ErrorCode::Invalid);
     assert!(error.to_string().contains("star"), "{error}");
-    images.masks.insert("star".to_owned(), 7);
+    images.named.insert("star".to_owned(), 7);
     images.sizes.insert(7, (8.0, 8.0));
     go(&images).unwrap();
 }

@@ -794,10 +794,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let bord = border(s);
         !s.background_color.is_transparent()
             || !s.box_shadow.is_empty()
-            || !matches!(
-                s.background_image,
-                otf_treeframe_style::BackgroundImage::None
-            )
+            || !s.background_image.is_empty()
             || bord.horizontal() + bord.vertical() > 0.0
     }
 

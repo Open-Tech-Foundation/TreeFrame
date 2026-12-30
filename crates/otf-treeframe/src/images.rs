@@ -12,17 +12,17 @@ use crate::{DecodedImage, Resources};
 /// The images a tree uses, decoded.
 #[derive(Default)]
 pub(crate) struct Decoded {
-    /// `img` elements' by their index in document order, then masks'.
+    /// `img` elements' by their index in document order, then those styles name.
     pub images: HashMap<usize, DecodedImage>,
-    /// The number of each image a mask names, by key.
-    pub masks: HashMap<String, usize>,
+    /// The number of each image a style names, by key.
+    pub named: HashMap<String, usize>,
 }
 
 impl Decoded {
-    /// The size layout asks for, of an `img` or a mask's image.
+    /// The size layout asks for, of an `img` or an image a style names.
     pub(crate) fn size(&self, node: usize, source: &ImageSource) -> Option<(f32, f32)> {
         let image = self.images.get(&node).or_else(|| match source {
-            ImageSource::Key(key) => self.images.get(self.masks.get(key)?),
+            ImageSource::Key(key) => self.images.get(self.named.get(key)?),
             ImageSource::Bytes(_) => None,
         })?;
         Some((image.width as f32, image.height as f32))
@@ -30,7 +30,7 @@ impl Decoded {
 }
 
 /// Decodes every `img` in `tree`, by its index among the tree's elements in
-/// document order, and every image a mask in `styles` names. Each key decodes once however often it is used. Errors
+/// document order, and every image a background or mask in `styles` names. Each key decodes once however often it is used. Errors
 /// name the element; with `problems`, each is kept there and decoding goes on,
 /// until the pixel limit stops it.
 pub(crate) fn decode(
@@ -42,7 +42,7 @@ pub(crate) fn decode(
 ) -> Result<Decoded, Error> {
     let max_pixels = options.max_image_pixels;
     let mut out = Decoded::default();
-    let mut masks: Vec<(String, DecodedImage)> = Vec::new();
+    let mut named_images: Vec<(String, DecodedImage)> = Vec::new();
     let mut by_key: HashMap<String, DecodedImage> = HashMap::new();
     let mut total: u64 = 0;
     let mut index = 0usize;
@@ -61,16 +61,19 @@ pub(crate) fn decode(
         if let Some(current) = node.take() {
             options.go_on()?;
             if !matches!(current, Node::Text(_)) {
-                let images = styles.get(index).map_or(&[][..], |s| &s.mask_image);
-                for image in images {
-                    let otf_treeframe_style::MaskImage::Url(key) = image else {
+                let named = styles
+                    .get(index)
+                    .into_iter()
+                    .flat_map(|s| s.background_image.iter().chain(&s.mask_image));
+                for image in named {
+                    let otf_treeframe_style::LayerImage::Url(key) = image else {
                         continue;
                     };
-                    if masks.iter().any(|(k, _)| k == key) {
+                    if named_images.iter().any(|(k, _)| k == key) {
                         continue;
                     }
                     match keyed(key, resources, &mut by_key, &mut total, max_pixels) {
-                        Ok(decoded) => masks.push((key.clone(), decoded)),
+                        Ok(decoded) => named_images.push((key.clone(), decoded)),
                         Err(e) => {
                             let e = e.at(&path);
                             let stop = e.code() == otf_treeframe_nodes::ErrorCode::Limit;
@@ -144,9 +147,9 @@ pub(crate) fn decode(
         path.push(Segment::child(child.name(), *count).with_id(child.id()));
         node = Some(child);
     }
-    for (key, image) in masks {
+    for (key, image) in named_images {
         out.images.insert(index, image);
-        out.masks.insert(key, index);
+        out.named.insert(key, index);
         index += 1;
     }
     Ok(out)

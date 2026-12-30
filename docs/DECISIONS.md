@@ -364,6 +364,20 @@ measured.
 *Rejected:* the full list of CSS features as the goal; leaving out features because we do
 not have them.
 
+## D22: Features come in batches, by what an agent may be asked to make
+2026-12-31. Adds to D21: what 300 templates use today is not all that a template may need.
+
+- **Six batches** ([PLAN](PLAN.md#template-features)) go by the kinds of thing people ask
+  for. The counts of D21 set the order.
+- **The scores count a batch's features too, from the start of that batch,** however rare
+  they are and whether TreeFrame draws them or not.
+- `var()` comes last in its batch: Tailwind's colours, the theme and the caller's own
+  language do most of its work.
+- *Why:* rare features such as a conic gradient make a whole kind of template, here a pie
+  chart. A score without them would hide what we lack.
+
+*Rejected:* only what the sample uses; everything a browser has.
+
 ## Proposed
 
 *None.*

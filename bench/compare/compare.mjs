@@ -345,13 +345,21 @@ const each = (make) => ENGINES.map(make);
 const USAGE = JSON.parse(readFileSync(at("../usage/counts.json"), "utf8"));
 const COMMON = 0.01;
 const WRITTEN = "Ways to write styles";
+// The features of the batches begun so far (docs/PLAN.md, D22) count as well,
+// however rare. Their variants, such as a grid of lines, do not count again.
+const PLANNED = new Set([
+  "background-image: url()", "background-size, position, repeat", "background-size: cover", "background-repeat: space, round",
+  "several backgrounds", "background-clip / origin", "background-clip: text", "-webkit-text-fill-color",
+  "linear-gradient in oklch", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "repeating-conic-gradient",
+  "calc()", "min() / max() / clamp()", "var()", "color-mix()",
+]);
 const using = (r) => {
   const i = USAGE.labels.indexOf(r.label);
   return i < 0 ? 0 : USAGE.templates.filter((t) => t.includes(i)).length;
 };
 // How styles are written is a choice of each library, not something it draws.
 const writing = (rows) => rows.filter((r) => r.group === WRITTEN);
-const common = (rows) => rows.filter((r) => r.group !== WRITTEN && using(r) >= COMMON * USAGE.templates.length).sort((a, b) => using(b) - using(a));
+const common = (rows) => rows.filter((r) => r.group !== WRITTEN && (PLANNED.has(r.label) || using(r) >= COMMON * USAGE.templates.length)).sort((a, b) => using(b) - using(a));
 const used = (r) => percent(using(r), USAGE.templates.length);
 const kinds = () => Object.entries(USAGE.kinds).map(([kind, n]) => `${n} ${KINDS[kind].title.toLowerCase()}`).join(", ");
 
@@ -390,7 +398,7 @@ const others = ENGINES.filter((e) => e !== "treeframe");
 const ahead = (rows) => common(rows).filter((r) => right(r, "treeframe") && others.some((e) => !right(r, e)));
 const behind = (rows) => common(rows).filter((r) => !right(r, "treeframe") && others.some((e) => right(r, e)));
 const feature = (rows) => table("Feature", ["Templates that use it", ...each(title)], rows.map((r) => [r.label, used(r), ...each((e) => mark(r, e))]));
-const CHOICE = () => `The features are those that at least ${COMMON * 100}% of ${USAGE.templates.length} public templates use (${kinds()}), counted by a script. Whether a template has nothing drawn wrong goes by these features one at a time, not by drawing the template. How its styles are written does not count.`;
+const CHOICE = () => `The features are those that at least ${COMMON * 100}% of ${USAGE.templates.length} public templates use (${kinds()}), counted by a script, and those of the batches in docs/PLAN.md begun so far, however rare. Whether a template has nothing drawn wrong goes by these features one at a time, not by drawing the template. How its styles are written does not count.`;
 const RULE = `A picture is right when at most ${MATCH}% of its pixels are not as in the picture the CSS specifications ask for. Chrome draws that picture; where Chrome breaks a rule, the specification wins.`;
 const madeBy = ({ versions, date }) => `Drawn ${date} with TreeFrame ${versions.treeframe}, Takumi ${versions.takumi}, Satori ${versions.satori} (its SVG drawn by resvg-js ${versions.resvg}) and ${versions.chrome}. Templates counted ${USAGE.date}.`;
 
@@ -422,7 +430,7 @@ function report(results) {
   const lines = [
     "# TreeFrame, Takumi and Satori, feature by feature", "",
     "<!-- Written by `tsr compare` from results.json and ../usage/counts.json. Do not edit. -->", "",
-    `${rows.length} features, each a small tree drawn by every library; the ${counted.length} that templates use make the scores. ${RULE}`, "",
+    `${rows.length} features, each a small tree drawn by every library; ${counted.length} make the scores. ${RULE}`, "",
     CHOICE(), "", madeBy(results), "",
     "To reproduce it, run `tsr compare`: it needs Node and Chrome or Chromium. The pictures are then in `target/compare/index.html`, side by side. [cases.mjs](cases.mjs) has the trees. `tsr usage` counts the templates again: [sources.json](../usage/sources.json) lists them, one from each repository, and [detectors.mjs](../usage/detectors.mjs) says how each feature is found in one.", "",
     "| | What it means |", "| --- | --- |",
@@ -441,7 +449,7 @@ function report(results) {
     "## Files", "", "What each library writes by itself, by the first bytes of the file.", "", ...yes("Format", formats, { true: "✅ yes", false: "❌ no" }), "",
     "## Mistakes", "", "Whether a mistake in a tree is an error, or a picture comes out all the same.", "", ...yes("Mistake", slips, { true: "✅ an error", false: "❌ a picture" }), "",
     "## Features that templates use", "", ...groups(counted),
-    "## Rare features", "", `Used by fewer than ${COMMON * 100}% of the templates, or not looked for in them. Not in the scores.`, "", ...groups(rare),
+    "## Rare features", "", `Used by fewer than ${COMMON * 100}% of the templates, or not looked for in them, and in no batch begun so far. Not in the scores.`, "", ...groups(rare),
   ];
   return `${lines.join("\n").trimEnd()}\n`;
 }

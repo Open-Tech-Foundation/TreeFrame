@@ -157,6 +157,11 @@ const SUPPORTED = [
   new RegExp(`^bg-${COLOR}$`),
   /^bg-linear-to-(t|tr|r|br|b|bl|l|tl)$/,
   /^bg-radial$/,
+  /^bg-conic$/,
+  /^-?bg-(linear|conic)-\d+$/,
+  /^bg-(none|auto|cover|contain|center|top|bottom|left|right|top-left|top-right|bottom-left|bottom-right|left-top|left-bottom|right-top|right-bottom)$/,
+  /^bg-(repeat|no-repeat|repeat-x|repeat-y|repeat-round|repeat-space)$/,
+  /^bg-(clip-(border|padding|content|text)|origin-(border|padding|content))$/,
   new RegExp(`^(from|via|to)-(${COLOR}|\\d+%)$`),
   /^opacity-\d+$/,
   /^shadow(-(2xs|xs|sm|md|lg|xl|2xl|inner|none|initial))?$/,
@@ -175,7 +180,7 @@ const SUPPORTED = [
   /^text-shadow-(2xs|xs|sm|md|lg|none|initial)$/,
   /^drop-shadow(-(xs|sm|md|lg|xl|2xl|none))?$/,
   new RegExp(`^(text|drop)-shadow-${COLOR}$`),
-  /^mask-(none|add|intersect|alpha|luminance|match|auto|cover|contain|repeat|no-repeat|repeat-x|repeat-y|circle|ellipse|no-clip)$/,
+  /^mask-(none|add|intersect|alpha|luminance|match|auto|cover|contain|repeat|no-repeat|repeat-x|repeat-y|repeat-round|repeat-space|circle|ellipse|no-clip)$/,
   /^mask-(center|top|bottom|left|right|top-left|top-right|bottom-left|bottom-right)$/,
   /^mask-(clip|origin)-(border|padding|content)$/,
   /^-?mask-linear-\d+$/,
@@ -204,7 +209,13 @@ const EXTRA = [
   'tracking-[0.1em]', 'align-[4px]', 'align-[-0.25em]', 'align-[10%]', 'opacity-[0.15]', 'rotate-[30deg]', 'grid-cols-[200px_1fr_auto]',
   'grid-rows-[auto_1fr]', 'col-span-[3]', 'row-span-[2]', 'line-clamp-[7]', 'font-[650]', 'text-green-600/20',
   'bg-red-500/[0.35]', 'border-blue-500/50', 'text-black/75', 'text-sm/6', 'text-lg/[1.75]',
-  'bg-radial/srgb', 'bg-radial/oklab', 'bg-radial-[at_25%_25%]', 'bg-radial-[circle_at_center]',
+  'bg-linear-to-r/srgb', 'bg-linear-to-tl/oklch', 'bg-linear-45', '-bg-linear-30', 'bg-linear-45/oklch', 'bg-linear-[to_right]', 'bg-linear-[0.25turn]',
+  'bg-linear-[25deg,red_5%,yellow_60%,lime_90%,teal]', 'bg-radial-[at_50%_75%,red_10%,blue]', 'bg-conic-[from_45deg,red,blue_50%]',
+  'bg-conic', 'bg-conic/oklch', 'bg-conic-180', '-bg-conic-45', 'bg-conic-45/srgb', 'bg-conic-[from_45deg_at_25%_top]',
+  'bg-[url(a_b.png)]', "bg-[url('a.png')]", 'bg-[image:url(a.png)]', 'bg-[linear-gradient(45deg,red,blue)]', 'bg-[url(a.png),linear-gradient(red,blue)]',
+  'bg-[repeating-linear-gradient(45deg,red_0_10px,blue_10px_20px)]', 'bg-[length:10px_20px]', 'bg-[size:50%]', 'bg-[position:1px_2px]', 'bg-[50%]', 'bg-[center_top_1rem]',
+  'bg-size-[auto_100px]', 'bg-size-[10px,cover]', 'bg-position-[center_top_1rem]', 'bg-position-[1px_2px,right]', 'bg-[color:red]',
+  'bg-radial/srgb', 'bg-radial/oklab', 'bg-radial/oklch', 'bg-radial-[at_25%_25%]', 'bg-radial-[circle_at_center]',
   'bg-radial-[ellipse_at_top]', 'bg-radial-[closest-side]', 'bg-radial-[circle_40px_at_right_10px_bottom_20%]',
   'bg-radial-[60%_40%_at_left]', 'bg-radial-[farthest-side_at_top_left]', 'bg-radial-[closest-corner_circle]',
   'text-xs/tight', '-translate-x-1/2', '-rotate-12', 'scale-[1.7]', 'md:p-4', 'print:hidden',
@@ -229,6 +240,9 @@ const SETS = [
   'bg-linear-to-br from-red-500 via-green-500 to-blue-500',
   'bg-linear-to-b from-red-500 from-10% via-green-500 via-30% to-blue-500 to-90%',
   'bg-linear-to-l from-white/0 to-black',
+  'bg-conic from-red-500 via-amber-500 to-red-500', 'bg-conic-90 from-10% from-white to-black', 'bg-conic bg-linear-to-r from-red-500',
+  'bg-linear-to-r from-red-500 to-blue-500 bg-clip-text text-transparent', 'bg-[url(a.png)] bg-cover bg-center bg-no-repeat', 'bg-cover bg-contain',
+  'bg-linear-[25deg,red_5%,yellow_60%] bg-white',
   'bg-radial from-red-500 to-blue-500',
   'bg-radial/srgb from-sky-400 via-white to-indigo-900',
   'bg-radial-[at_25%_25%] from-red-500 to-blue-500',
@@ -261,12 +275,12 @@ const SETS = [
 
 // Classes Tailwind generates that TreeFrame must refuse (docs/SPEC.md §4).
 const UNSUPPORTED = [
-  'float-left', 'shadow-inherit', 'text-shadow-inherit', 'drop-shadow-inherit', 'mix-blend-plus-lighter', 'mask-t-from-inherit', 'mask-x-to-inherit', 'mask-radial-from-inherit', 'mask-linear-to-inherit', 'mask-conic-90', 'mask-conic-from-20%', 'mask-subtract', 'mask-exclude', 'mask-repeat-round', 'mask-repeat-space', 'mask-type-alpha', 'mask-clip-fill', 'mask-origin-view', 'inset-shadow-inherit', 'ring-inherit', 'inset-ring-inherit', 'ring-offset-inherit', 'blur-sm', 'inline-flex', 'inline-table',
+  'float-left', 'shadow-inherit', 'text-shadow-inherit', 'drop-shadow-inherit', 'mix-blend-plus-lighter', 'mask-t-from-inherit', 'mask-x-to-inherit', 'mask-radial-from-inherit', 'mask-linear-to-inherit', 'mask-conic-90', 'mask-conic-from-20%', 'mask-subtract', 'mask-exclude', 'mask-type-alpha', 'mask-clip-fill', 'mask-origin-view', 'inset-shadow-inherit', 'ring-inherit', 'inset-ring-inherit', 'ring-offset-inherit', 'blur-sm', 'inline-flex', 'inline-table',
   'table-column', 'table-column-group',
   'sticky', 'overflow-scroll', 'hover:p-2', 'focus:underline', 'dark:hover:bg-black', 'group-hover:flex',
   'peer-checked:block', 'before:content-none', 'animate-spin', 'transition', 'cursor-pointer',
   'grid-flow-col', 'col-start-2', 'order-1', 'aspect-square',
-  'outline', 'bg-conic', 'bg-conic-90', 'bg-[url(x.png)]', 'container', 'columns-2',
+  'outline', 'bg-fixed', 'bg-conic/longer', 'bg-linear-to-r/hsl', 'container', 'columns-2',
   'underline-offset-2', 'indent-4',
   'list-inside', 'list-image-none', 'list-[upper-roman]', 'select-none', 'skew-x-6', 'rotate-x-45', 'backdrop-blur', 'filter',
   'p-4!', 'w-dvh', 'h-lh', 'font-stretch-condensed', 'text-wrap', 'wrap-break-word',
@@ -597,7 +611,7 @@ for (const c of [...singles, ...SETS.flatMap((s) => s.split(' '))]) cssOf(c);
 // A gradient piece alone paints nothing, so each is checked inside a whole
 // gradient: a direction with stops, or stops with a direction.
 const GRADIENT_STOP = /^(from|via|to)-/;
-const GRADIENT_DIRECTION = /^bg-(linear-to-|radial)/;
+const GRADIENT_DIRECTION = /^-?bg-(linear|radial|conic)(?!.*,)/;
 // So are shadow and ring colours, offsets and `ring-inset`, which only set
 // variables: each is checked on a shadow or a ring.
 const SHADOW_PIECE = /^(inset-shadow|shadow|inset-ring|ring-offset|ring)-/;

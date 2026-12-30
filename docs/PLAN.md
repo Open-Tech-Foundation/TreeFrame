@@ -106,6 +106,43 @@ benchmark is committed with its first numbers.
 
 **Done when:** the release round's checks pass.
 
+## Template features
+
+What an agent may be asked to make decides what is here: cards, invoices, certificates,
+charts, tickets, labels, posters, CVs, slides and menus ([D22](DECISIONS.md)). It does not
+hold up the first release: what is done by then is in it.
+
+1. **Values and backgrounds**
+   - [x] Image backgrounds with size, position and repeat, several layers, gradient text,
+     conic and repeating gradients, Oklch gradients
+   - [ ] `calc()`, `min()`, `max()`, `clamp()`
+   - [ ] `color-mix()`, `data:` image URLs
+   - [ ] `var()`
+2. **Layout**
+   - [ ] Grid `auto-fit`, auto rows and flow, named areas, `place-*`, `justify-items`
+   - [ ] `aspect-ratio`, `order`, `visibility`, `display: contents`, logical margins and
+     padding, `object-position`, every `object-fit`, the `ch` unit
+   - [ ] `col`, `dl`, `del` and `time` tags
+3. **Text**
+   - [ ] Underlines that leave room for letters, and their offset; `text-indent`,
+     `tab-size`, balanced titles, text outlines, list marker position
+   - [ ] Aligned digits, font features, small caps
+4. **SVG**
+   - [ ] Text, gradients, dashes, `transform`, opacity, `use`, clip paths, markers, patterns
+   - [ ] SVG files as images
+5. **Transforms and shapes**
+   - [ ] `transform` and its origin, `clip-path`, `outline`, elliptical corners
+6. **Effects**
+   - [ ] `blur()`, `grayscale()`, `brightness()` and the like, `backdrop-filter`
+
+When someone asks: `float`, columns, vertical text, automatic hyphens, ruby,
+`border-image`, subgrid. Not planned: stylesheets, animation, sticky boxes, 3D, form
+controls.
+
+**Done when,** for each batch: it follows the CSS specifications and is checked against
+Chrome, `style` objects and Tailwind classes both have it, what is left out is an error with
+a hint, and `tsr compare` counts its features.
+
 ## Later
 
 - Areas of different sizes in one layout: a first page, mixed orientations

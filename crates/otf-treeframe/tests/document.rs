@@ -147,6 +147,8 @@ const CLASSES: &[&str] = &[
     "absolute top-2 left-4 z-10",
     "overflow-hidden h-6",
     "opacity-50 rotate-3",
+    "bg-[url(avatar.png)] bg-cover",
+    "bg-linear-to-r from-red-500 to-blue-500 bg-clip-text text-transparent",
     "grid grid-cols-2",
 ];
 const STYLES: &[(&str, &[&str])] = &[

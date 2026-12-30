@@ -2,9 +2,9 @@
 
 <!-- Written by `tsr compare` from results.json and ../usage/counts.json. Do not edit. -->
 
-186 features, each a small tree drawn by every library; the 111 that templates use make the scores. A picture is right when at most 0.3% of its pixels are not as in the picture the CSS specifications ask for. Chrome draws that picture; where Chrome breaks a rule, the specification wins.
+200 features, each a small tree drawn by every library; 119 make the scores. A picture is right when at most 0.3% of its pixels are not as in the picture the CSS specifications ask for. Chrome draws that picture; where Chrome breaks a rule, the specification wins.
 
-The features are those that at least 1% of 300 public templates use (100 social cards, 100 invoices, reports, certificates, 100 templates in agent skills), counted by a script. Whether a template has nothing drawn wrong goes by these features one at a time, not by drawing the template. How its styles are written does not count.
+The features are those that at least 1% of 300 public templates use (100 social cards, 100 invoices, reports, certificates, 100 templates in agent skills), counted by a script, and those of the batches in docs/PLAN.md begun so far, however rare. Whether a template has nothing drawn wrong goes by these features one at a time, not by drawing the template. How its styles are written does not count.
 
 Drawn 2026-12-30 with TreeFrame 0.1.0, Takumi 2.25.1, Satori 0.67.2 (its SVG drawn by resvg-js 2.6.2) and Google Chrome 159.0.8154.112. Templates counted 2026-12-30.
 
@@ -23,11 +23,11 @@ A library may have chosen another default, which counts as a difference here. Ea
 
 |  | TreeFrame | Takumi | Satori |
 | --- | ---: | ---: | ---: |
-| **Features drawn right** | **82 of 111** | **110 of 111** | **97 of 111** |
-| The same, by how many templates use each | 92% | 100% | 94% |
-| Templates with nothing it draws wrong or refuses | 42% | 95% | 63% |
+| **Features drawn right** | **95 of 119** | **118 of 119** | **105 of 119** |
+| The same, by how many templates use each | 93% | 100% | 94% |
+| Templates with nothing it draws wrong or refuses | 48% | 95% | 63% |
 | Drawn wrong or left out, with no error | ❌ 2 | ❌ 1 | ❌ 14 |
-| Refused with an error | 27 | 0 | 0 |
+| Refused with an error | 22 | 0 | 0 |
 | Mistakes in a tree it reports | ✅ 6 of 6 | ❌ 0 of 6 | ❌ 2 of 6 |
 | File formats it writes | 5 of 9 | 8 of 9 | 1 of 9 |
 
@@ -37,13 +37,13 @@ Right, by group (✅ all, ⚠️ half or more, ❌ fewer):
 | --- | ---: | ---: | ---: |
 | Layout | ⚠️ 27 of 35 | ✅ 35 of 35 | ✅ 35 of 35 |
 | Tables and lists | ✅ 10 of 10 | ✅ 10 of 10 | ❌ 2 of 10 |
-| Text | ⚠️ 21 of 28 | ⚠️ 27 of 28 | ⚠️ 22 of 28 |
-| Colour and backgrounds | ❌ 4 of 9 | ✅ 9 of 9 | ✅ 9 of 9 |
+| Text | ⚠️ 22 of 28 | ⚠️ 27 of 28 | ⚠️ 22 of 28 |
+| Colour and backgrounds | ⚠️ 16 of 17 | ✅ 17 of 17 | ✅ 17 of 17 |
 | Borders and effects | ⚠️ 16 of 19 | ✅ 19 of 19 | ✅ 19 of 19 |
 | Transforms | ❌ 0 of 2 | ✅ 2 of 2 | ✅ 2 of 2 |
 | Images and SVG | ⚠️ 4 of 8 | ✅ 8 of 8 | ✅ 8 of 8 |
 
-56 of TreeFrame's 64 refusals, common or rare, say what to write instead.
+48 of TreeFrame's 55 refusals, common or rare, say what to write instead.
 
 ## Where TreeFrame is ahead
 
@@ -73,9 +73,7 @@ Features another library draws right and it does not.
 | var() | 33% | ❌ refused | ✅ right | ✅ right |
 | transform: rotate() scale() | 14% | ❌ refused | ✅ right | ✅ right |
 | grid: repeat(auto-fit, minmax()) | 11% | ❌ refused | ✅ right | ✅ right |
-| several backgrounds | 9% | ❌ refused | ✅ right | ✅ right |
 | min() / max() / clamp() | 9% | ❌ refused | ✅ right | ✅ right |
-| background-size, position, repeat | 9% | ❌ refused | ✅ right | ✅ right |
 | aspect-ratio | 8% | ❌ refused | ✅ right | ✅ right |
 | svg: text | 8% | ❌ refused | ✅ right | ✅ right |
 | svg: strokes and dashes | 7% | ❌ refused | ✅ right | ✅ right |
@@ -84,8 +82,6 @@ Features another library draws right and it does not.
 | calc() | 5% | ❌ refused | ✅ right | ✅ right |
 | text-decoration: underline | 4% | ⚠️ differs (0.96%) | ✅ right | ⚠️ differs (0.44%) |
 | text-wrap: balance | 3% | ❌ refused | ✅ right | ✅ right |
-| background-image: url() | 3% | ❌ refused | ✅ right | ✅ right |
-| background-clip: text | 3% | ❌ refused | ✅ right | ✅ right |
 | color-mix() | 3% | ❌ refused | ✅ right | ✅ right |
 | filter: grayscale(), brightness() | 3% | ❌ refused | ✅ right | ✅ right |
 | float | 2% | ❌ refused | ✅ right | ✅ right |
@@ -94,7 +90,6 @@ Features another library draws right and it does not.
 | text-indent | 2% | ❌ refused | ✅ right | ✅ right |
 | transform-origin | 2% | ❌ refused | ✅ right | ✅ right |
 | svg: linearGradient | 2% | ❌ refused | ✅ right | ✅ right |
-| repeating-linear-gradient | 2% | ❌ refused | ✅ right | ✅ right |
 | backdrop-filter | 2% | ❌ refused | ✅ right | ✅ right |
 | svg: transform on g | 2% | ❌ refused | ✅ right | ✅ right |
 | decoration colour, style, thickness | 1% | ⚠️ differs (1.32%) | ✅ right | ⚠️ differs (2.03%) |
@@ -229,7 +224,7 @@ Whether a mistake in a tree is an error, or a picture comes out all the same.
 | colour emoji (COLR font) | 4% | ✅ right | ❌ ignored | ❌ ignored |
 | text-wrap: balance | 3% | ❌ refused | ✅ right | ✅ right |
 | word-break: break-all | 3% | ✅ right | ✅ right | ✅ right |
-| background-clip: text | 3% | ❌ refused | ✅ right | ✅ right |
+| background-clip: text | 3% | ✅ right | ✅ right | ✅ right |
 | text-align: justify | 2% | ✅ right | ✅ right | ✅ right |
 | text-underline-offset | 2% | ❌ refused | ✅ right | ✅ right |
 | text-shadow | 2% | ✅ right | ✅ right | ⚠️ differs (0.39%) |
@@ -247,12 +242,20 @@ Whether a mistake in a tree is an error, or a picture comes out all the same.
 | hex, rgb(), hsl() colours | 77% | ✅ right | ✅ right | ✅ right |
 | linear-gradient | 20% | ✅ right | ✅ right | ✅ right |
 | radial-gradient | 12% | ✅ right | ✅ right | ✅ right |
-| several backgrounds | 9% | ❌ refused | ✅ right | ✅ right |
-| background-size, position, repeat | 9% | ❌ refused | ✅ right | ✅ right |
-| background-image: url() | 3% | ❌ refused | ✅ right | ✅ right |
+| several backgrounds | 9% | ✅ right | ✅ right | ✅ right |
+| background-size, position, repeat | 9% | ✅ right | ✅ right | ✅ right |
+| background-image: url() | 3% | ✅ right | ✅ right | ✅ right |
 | currentColor | 3% | ✅ right | ✅ right | ✅ right |
 | color-mix() | 3% | ❌ refused | ✅ right | ✅ right |
-| repeating-linear-gradient | 2% | ❌ refused | ✅ right | ✅ right |
+| repeating-linear-gradient | 2% | ✅ right | ✅ right | ✅ right |
+| conic-gradient | 0% | ✅ right | ✅ right | ✅ right |
+| linear-gradient in oklch | 0% | ✅ right | ✅ right | ✅ right |
+| repeating-radial-gradient | 0% | ✅ right | ✅ right | ✅ right |
+| background-clip / origin | 0% | ✅ right | ✅ right | ✅ right |
+| background-size: cover | 0% | ✅ right | ✅ right | ✅ right |
+| background-repeat: space, round | 0% | ✅ right | ✅ right | ✅ right |
+| repeating-conic-gradient | 0% | ✅ right | ✅ right | ✅ right |
+| -webkit-text-fill-color | 0% | ✅ right | ✅ right | ✅ right |
 
 ### Borders and effects
 
@@ -300,7 +303,7 @@ Whether a mistake in a tree is an error, or a picture comes out all the same.
 
 ## Rare features
 
-Used by fewer than 1% of the templates, or not looked for in them. Not in the scores.
+Used by fewer than 1% of the templates, or not looked for in them, and in no batch begun so far. Not in the scores.
 
 ### Layout
 
@@ -360,11 +363,17 @@ Used by fewer than 1% of the templates, or not looked for in them. Not in the sc
 | Feature | Templates that use it | TreeFrame | Takumi | Satori |
 | --- | ---: | ---: | ---: | ---: |
 | oklch() | 1% | ✅ right | ✅ right | ✅ right |
-| linear-gradient in oklch | 0% | ❌ refused | ✅ right | ✅ right |
-| conic-gradient | 0% | ❌ refused | ✅ right | ✅ right |
-| repeating-radial-gradient | 0% | ❌ refused | ✅ right | ✅ right |
-| background-clip / origin | 0% | ❌ refused | ✅ right | ✅ right |
 | gradient under a see-through border | 0% | ✅ right | ✅ right | ✅ right |
+| background-size: contain, repeated | 0% | ✅ right | ✅ right | ✅ right |
+| a grid of lines | 0% | ✅ right | ✅ right | ✅ right |
+| a pattern of dots | 0% | ✅ right | ✅ right | ❌ ignored |
+| background shorthand with layers | 0% | ✅ right | ✅ right | ✅ right |
+| conic-gradient as a pie | 0% | ✅ right | ✅ right | ✅ right |
+| repeating-radial-gradient, from 10px | 0% | ✅ right | ✅ right | ⚠️ differs (9.76%) |
+| gradient stops past the ends | 0% | ✅ right | ✅ right | ⚠️ differs (9.82%) |
+| gradient text in a span | 0% | ✅ right | ✅ right | ⚠️ differs (1.6%) |
+| gradient text of a faded child | 0% | ✅ right | ✅ right | ✅ right |
+| gradient text of an absolute child | 0% | ✅ right | ✅ right | ⚠️ differs (3.66%) |
 | background-blend-mode | 0% | ✅ right | ✅ right | ✅ right |
 | light-dark() | 0% | ❌ refused | ✅ right | ✅ right |
 

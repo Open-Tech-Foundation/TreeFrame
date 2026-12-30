@@ -35,6 +35,10 @@ pages and PDF stay there.
 - **otf-treeframe-style:** a hint on each common CSS property and value that is refused,
   such as `transform`, `calc()` and `display: contents`. The values are gaps of a new kind,
   `GapKind::Value`, listed in `docs/SUPPORTED.md`.
+- **otf-treeframe-style, otf-treeframe-paint:** backgrounds in layers, each an image or a
+  gradient with its own size, position, repeat, origin and clip, as `style` properties, the
+  `background` shorthand and Tailwind classes. Conic and repeating gradients, and blending
+  in Oklch. `background-clip: text` and `-webkit-text-fill-color`, for gradient text.
 - **otf-treeframe-layout:** block, inline, flex, grid and table layout, and positioning,
   left to right and right to left. Lines are in whole pixels, as in Chrome.
 - **otf-treeframe-layout:** `fragment` and `layout_fixed` cut a layout into pieces, for

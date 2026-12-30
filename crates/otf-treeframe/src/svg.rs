@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 
 use otf_2d_engine_geom::Size;
-use otf_2d_engine_svg::{EncodedImage, SvgError, render_svg as write_svg};
+use otf_2d_engine_svg::{EncodedImage, SvgError, Unsupported, render_svg as write_svg};
 use otf_treeframe_nodes::Error;
 
 use crate::{DecodedImage, Frame};
@@ -54,7 +54,7 @@ impl Frame {
     ///
     /// `ERR_TREEFRAME_INVALID` for an ID prefix that is not an XML name;
     /// `ERR_TREEFRAME_UNSUPPORTED` for what SVG 1.1 cannot express (a colour
-    /// glyph); `ERR_TREEFRAME_CANCELLED` once composing's token is cancelled.
+    /// glyph, a conic gradient); `ERR_TREEFRAME_CANCELLED` once composing's token is cancelled.
     pub fn to_svg_with(&self, options: &SvgOptions) -> Result<String, Error> {
         self.cancel.check()?;
         let fonts: Vec<_> = self.fonts.iter().map(|face| face.font.clone()).collect();
@@ -105,7 +105,14 @@ fn png(_: &DecodedImage) -> Result<Vec<u8>, Error> {
 fn error(e: SvgError) -> Error {
     match e {
         SvgError::Unsupported { feature, .. } => {
-            Error::unsupported(format!("{feature} in SVG output"))
+            let e = Error::unsupported(format!("{feature} in SVG output"));
+            if feature == Unsupported::ConicGradient {
+                e.with_hint(Some(
+                    "SVG has linear and radial gradients only: use one of those, or write an image.",
+                ))
+            } else {
+                e
+            }
         }
         SvgError::InvalidIdPrefix => Error::invalid("the SVG ID prefix is not an XML name"),
         other => Error::invalid(format!("writing SVG: {other}")),

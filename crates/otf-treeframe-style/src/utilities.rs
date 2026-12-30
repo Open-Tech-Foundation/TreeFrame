@@ -207,8 +207,12 @@ fn split_outside_brackets(text: &str, sep: char) -> Vec<&str> {
 fn arbitrary(inner: &str) -> String {
     let mut out = String::with_capacity(inner.len());
     let mut chars = inner.chars().peekable();
+    // A `url()` keeps its underscores.
+    let mut url = false;
     while let Some(c) = chars.next() {
+        url = (url && c != ')') || (c == '(' && out.ends_with("url"));
         match c {
+            c if url => out.push(c),
             '\\' if chars.peek() == Some(&'_') => {
                 out.push('_');
                 chars.next();
@@ -322,7 +326,11 @@ pub(crate) const ROOTS: &[&str] = &[
     "line-clamp",
     "align",
     "bg-linear-to",
+    "bg-linear",
     "bg-radial",
+    "bg-conic",
+    "bg-size",
+    "bg-position",
     "bg",
     "from",
     "via",
@@ -454,6 +462,36 @@ pub(crate) const STATIC_CLASSES: &[&str] = &[
     "truncate",
     "grow",
     "shrink",
+    "bg-none",
+    "bg-auto",
+    "bg-cover",
+    "bg-contain",
+    "bg-center",
+    "bg-top",
+    "bg-bottom",
+    "bg-left",
+    "bg-right",
+    "bg-top-left",
+    "bg-top-right",
+    "bg-bottom-left",
+    "bg-bottom-right",
+    "bg-left-top",
+    "bg-left-bottom",
+    "bg-right-top",
+    "bg-right-bottom",
+    "bg-repeat",
+    "bg-no-repeat",
+    "bg-repeat-x",
+    "bg-repeat-y",
+    "bg-repeat-round",
+    "bg-repeat-space",
+    "bg-clip-border",
+    "bg-clip-padding",
+    "bg-clip-content",
+    "bg-clip-text",
+    "bg-origin-border",
+    "bg-origin-padding",
+    "bg-origin-content",
 ];
 
 /// Splits `-mt-2/50` into its parts, or `None` if no root matches.
@@ -621,11 +659,11 @@ impl Class<'_> {
     }
 }
 
-fn mask_box(name: &str) -> Option<values::MaskBox> {
+fn mask_box(name: &str) -> Option<values::LayerBox> {
     Some(match name {
-        "border" => values::MaskBox::Border,
-        "padding" => values::MaskBox::Padding,
-        "content" => values::MaskBox::Content,
+        "border" => values::LayerBox::Border,
+        "padding" => values::LayerBox::Padding,
+        "content" => values::LayerBox::Content,
         _ => return None,
     })
 }
@@ -900,8 +938,130 @@ fn statics(utility: &str) -> Option<Effects> {
         )),
         "grow" => s(FlexGrow(1.0), "flex-grow"),
         "shrink" => s(FlexShrink(1.0), "flex-shrink"),
+        "bg-none" => s(BackgroundImage(Vec::new()), "background-image"),
+        "bg-auto" | "bg-cover" | "bg-contain" => s(
+            BackgroundSize(values::background_size(utility.strip_prefix("bg-")?).ok()?),
+            "background-size",
+        ),
+        "bg-center" | "bg-top" | "bg-bottom" | "bg-left" | "bg-right" | "bg-top-left"
+        | "bg-top-right" | "bg-bottom-left" | "bg-bottom-right" | "bg-left-top"
+        | "bg-left-bottom" | "bg-right-top" | "bg-right-bottom" => {
+            let at = utility.strip_prefix("bg-")?.replace('-', " ");
+            s(
+                BackgroundPosition(values::background_position(&at).ok()?),
+                "background-position",
+            )
+        }
+        "bg-repeat" | "bg-no-repeat" | "bg-repeat-x" | "bg-repeat-y" | "bg-repeat-round"
+        | "bg-repeat-space" => {
+            let name = utility.strip_prefix("bg-")?;
+            let name = match name {
+                "repeat-round" => "round",
+                "repeat-space" => "space",
+                _ => name,
+            };
+            s(
+                BackgroundRepeat(values::background_repeat(name).ok()?),
+                "background-repeat",
+            )
+        }
+        "bg-clip-border" | "bg-clip-padding" | "bg-clip-content" => s(
+            BackgroundClip(vec![mask_box(utility.strip_prefix("bg-clip-")?)?]),
+            "background-clip",
+        ),
+        "bg-clip-text" => s(
+            BackgroundClip(vec![values::LayerBox::Text]),
+            "background-clip",
+        ),
+        "bg-origin-border" | "bg-origin-padding" | "bg-origin-content" => s(
+            BackgroundOrigin(vec![mask_box(utility.strip_prefix("bg-origin-")?)?]),
+            "background-origin",
+        ),
         _ => None,
     }
+}
+
+/// The space a gradient class's modifier names: Oklab without one.
+fn gradient_space(modifier: Option<&Value>) -> Option<values::Interpolation> {
+    match modifier {
+        None => Some(values::Interpolation::Oklab),
+        Some(m) => match m.named()? {
+            "oklab" => Some(values::Interpolation::Oklab),
+            "oklch" | "shorter" => Some(values::Interpolation::Oklch),
+            "srgb" => Some(values::Interpolation::Srgb),
+            _ => None,
+        },
+    }
+}
+
+/// `--tw-gradient-position` and the `background-image` that reads it.
+fn gradient_effects(position: Effect, kind: GradientKind, count: u8) -> Effects {
+    (
+        vec![
+            (Target::Element, position),
+            (Target::Element, Effect::Deferred(Deferred::Gradient(kind))),
+        ],
+        sort(&["background-image", "--tw-gradient-position"], count),
+    )
+}
+
+/// `bg-linear-[25deg,red_5%,blue]` and the like: colours and all.
+fn whole_gradient(class: &Class<'_>, kind: &str, text: &str) -> Result<Effect, Error> {
+    let css = format!("{kind}-gradient({text})");
+    let image = class.parse(values::background_image(&css))?.pop();
+    Ok(Effect::GradientStops(
+        image.unwrap_or(values::LayerImage::None),
+    ))
+}
+
+fn background_size(class: &Class<'_>, text: &str) -> Result<Effects, Error> {
+    one(
+        D::BackgroundSize(class.parse(values::background_size(text))?),
+        &["background-size"],
+        1,
+    )
+}
+
+fn background_position(class: &Class<'_>, text: &str) -> Result<Effects, Error> {
+    one(
+        D::BackgroundPosition(class.parse(values::background_position(text))?),
+        &["background-position"],
+        1,
+    )
+}
+
+/// `bg-[…]` when it is no colour: an image, a size or a position, by its
+/// type hint or by what it looks like.
+fn background_effects(class: &Class<'_>, text: &str) -> Result<Option<Effects>, Error> {
+    let image = |text: &str| {
+        one(
+            D::BackgroundImage(class.parse(values::background_image(text))?),
+            &["background-image"],
+            1,
+        )
+    };
+    match text.split_once(':') {
+        Some(("image" | "url", rest)) => return image(rest).map(Some),
+        Some(("length" | "size" | "bg-size", rest)) => {
+            return background_size(class, rest).map(Some);
+        }
+        Some(("position" | "percentage", rest)) => {
+            return background_position(class, rest).map(Some);
+        }
+        Some(("color", _)) => return Ok(None),
+        _ => {}
+    }
+    let pictured = values::commas(text)
+        .first()
+        .and_then(|first| values::function(first))
+        .is_some_and(|(name, _)| name == "url" || name.ends_with("-gradient"));
+    if pictured {
+        return image(text).map(Some);
+    }
+    if values::color(text).is_err() && values::background_position(text).is_ok() {
+        return background_position(class, text).map(Some);
+    }
+    Ok(None)
 }
 
 /// Keyword utilities: `<root>-<name>` setting one property from a table.
@@ -982,11 +1142,15 @@ fn keyword_effects(root: &str, name: &str) -> Option<Effects> {
                 "repeat" | "no-repeat" | "repeat-x" | "repeat-y" => {
                     (MaskRepeat(values::mask_repeat(name).ok()?), "mask-repeat")
                 }
+                "repeat-round" | "repeat-space" => {
+                    let name = name.strip_prefix("repeat-")?;
+                    (MaskRepeat(values::mask_repeat(name).ok()?), "mask-repeat")
+                }
                 "clip-border" | "clip-padding" | "clip-content" => (
                     MaskClip(mask_box(name.strip_prefix("clip-")?)?),
                     "mask-clip",
                 ),
-                "no-clip" => (MaskClip(values::MaskBox::NoClip), "mask-clip"),
+                "no-clip" => (MaskClip(values::LayerBox::NoClip), "mask-clip"),
                 "origin-border" | "origin-padding" | "origin-content" => (
                     MaskOrigin(mask_box(name.strip_prefix("origin-")?)?),
                     "mask-origin",
@@ -1810,16 +1974,41 @@ fn functional(parts: &Parts<'_>, class: &Class<'_>) -> Result<Option<Effects>, E
             if neg {
                 return Ok(None);
             }
+            if modifier.is_none()
+                && let Value::Arbitrary(text) = value
+                && let Some(effects) = background_effects(class, text)?
+            {
+                return Ok(Some(effects));
+            }
+            let hinted = Value::Arbitrary(match value {
+                Value::Arbitrary(text) => text.strip_prefix("color:").unwrap_or(text).to_owned(),
+                _ => String::new(),
+            });
+            let value = if matches!(value, Value::Arbitrary(_)) {
+                &hinted
+            } else {
+                value
+            };
             let Some(color) = class.color(value, modifier)? else {
                 return Ok(None);
             };
             one(BackgroundColor(color), &["background-color"], 1)?
         }
-        "bg-linear-to" => {
-            if neg || modifier.is_some() {
+        "bg-size" | "bg-position" => {
+            let (Value::Arbitrary(text), None, false) = (value, modifier, neg) else {
                 return Ok(None);
+            };
+            if root == "bg-size" {
+                background_size(class, text)?
+            } else {
+                background_position(class, text)?
             }
+        }
+        // Tailwind blends its gradients in Oklab; `/srgb` and `/oklch` pick
+        // another space, and an arbitrary value says all of it itself.
+        "bg-linear-to" => {
             let (x, y) = match value.named() {
+                _ if neg => return Ok(None),
                 Some("t") => (0, -1),
                 Some("tr") => (1, -1),
                 Some("r") => (1, 0),
@@ -1830,57 +2019,94 @@ fn functional(parts: &Parts<'_>, class: &Class<'_>) -> Result<Option<Effects>, E
                 Some("tl") => (-1, -1),
                 _ => return Ok(None),
             };
-            (
-                vec![
-                    (
-                        Target::Element,
-                        Effect::GradientDirection(GradientDirection::To { x, y }),
-                    ),
-                    (
-                        Target::Element,
-                        Effect::Deferred(Deferred::Gradient(GradientKind::Linear)),
-                    ),
-                ],
-                sort(&["background-image", "--tw-gradient-position"], 3),
+            let Some(space) = gradient_space(modifier) else {
+                return Ok(None);
+            };
+            gradient_effects(
+                Effect::LinearPrelude(GradientDirection::To { x, y }, Some(space)),
+                GradientKind::Linear,
+                3,
             )
         }
-        // `bg-radial` is `radial-gradient(in oklab, …)`; `/srgb` or `/oklab`
-        // picks the space; `bg-radial-[…]` holds the shape, size and centre.
-        "bg-radial" => {
-            if neg {
-                return Ok(None);
+        "bg-linear" => match value {
+            Value::Named(n) => {
+                let (Some(deg), Some(space)) = (whole(n), gradient_space(modifier)) else {
+                    return Ok(None);
+                };
+                let deg = if neg { -(deg as f32) } else { deg as f32 };
+                gradient_effects(
+                    Effect::LinearPrelude(GradientDirection::Angle(deg), Some(space)),
+                    GradientKind::Linear,
+                    3,
+                )
             }
-            let mut prelude = match value {
-                Value::None => values::RadialPrelude {
-                    shape: values::RadialShape::Ellipse,
-                    size: values::RadialSize::Extent(values::RadialExtent::FarthestCorner),
-                    center: values::GradientCenter::CENTER,
-                    interpolation: Some(values::Interpolation::Oklab),
-                },
-                Value::Arbitrary(text) => class.parse(values::radial_prelude(text))?,
-                Value::Named(_) => return Ok(None),
-            };
-            match (modifier, value) {
-                (None, _) => {}
-                (Some(Value::Named(m)), Value::None) if m == "srgb" || m == "oklab" => {
-                    prelude.interpolation = Some(if m == "srgb" {
-                        values::Interpolation::Srgb
+            Value::Arbitrary(text) if !neg && modifier.is_none() => {
+                let effect = if values::commas(text).len() > 1 {
+                    whole_gradient(class, "linear", text)?
+                } else {
+                    match class.parse(values::linear_prelude(text))? {
+                        Some((Some(direction), space)) => Effect::LinearPrelude(direction, space),
+                        Some((None, space)) => {
+                            Effect::LinearPrelude(GradientDirection::To { x: 0, y: 1 }, space)
+                        }
+                        None => return Err(class.invalid(format!("\"{text}\" is no direction"))),
+                    }
+                };
+                gradient_effects(effect, GradientKind::Linear, 2)
+            }
+            _ => return Ok(None),
+        },
+        "bg-radial" => {
+            let effect = match value {
+                _ if neg => return Ok(None),
+                Value::None => {
+                    let Some(space) = gradient_space(modifier) else {
+                        return Ok(None);
+                    };
+                    Effect::RadialPrelude(values::RadialPrelude {
+                        shape: values::RadialShape::Ellipse,
+                        size: values::RadialSize::Extent(values::RadialExtent::FarthestCorner),
+                        center: values::GradientCenter::CENTER,
+                        interpolation: Some(space),
+                    })
+                }
+                Value::Arbitrary(text) if modifier.is_none() => {
+                    if values::commas(text).len() > 1 {
+                        whole_gradient(class, "radial", text)?
                     } else {
-                        values::Interpolation::Oklab
-                    });
+                        Effect::RadialPrelude(class.parse(values::radial_prelude(text))?)
+                    }
                 }
                 _ => return Ok(None),
-            }
-            (
-                vec![
-                    (Target::Element, Effect::RadialPrelude(prelude)),
-                    (
-                        Target::Element,
-                        Effect::Deferred(Deferred::Gradient(GradientKind::Radial)),
-                    ),
-                ],
-                sort(&["background-image", "--tw-gradient-position"], 2),
-            )
+            };
+            gradient_effects(effect, GradientKind::Radial, 2)
+        }
+        "bg-conic" => {
+            let turned = |from: f32, space| {
+                Effect::ConicPrelude(values::ConicPrelude {
+                    from,
+                    center: values::GradientCenter::CENTER,
+                    interpolation: Some(space),
+                })
+            };
+            let effect = match (value, gradient_space(modifier)) {
+                (Value::None, Some(space)) if !neg => turned(0.0, space),
+                (Value::Named(n), Some(space)) => {
+                    let Some(deg) = whole(n) else {
+                        return Ok(None);
+                    };
+                    turned(if neg { -(deg as f32) } else { deg as f32 }, space)
+                }
+                (Value::Arbitrary(text), _) if !neg && modifier.is_none() => {
+                    if values::commas(text).len() > 1 {
+                        whole_gradient(class, "conic", text)?
+                    } else {
+                        Effect::ConicPrelude(class.parse(values::conic_prelude(text))?)
+                    }
+                }
+                _ => return Ok(None),
+            };
+            gradient_effects(effect, GradientKind::Conic, 2)
         }
         "from" | "via" | "to" => {
             if neg {

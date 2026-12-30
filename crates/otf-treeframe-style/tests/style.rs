@@ -307,12 +307,11 @@ fn transforms_and_gradients_combine_their_classes() {
     assert_eq!(d.translate.y, Length::Percent(-50.0));
     assert_eq!((d.scale.x, d.scale.y), (1.5, 1.0));
     assert_eq!(d.rotate, 45.0);
-    assert_eq!(
-        one("bg-linear-to-r").background_image,
-        otf_treeframe_style::BackgroundImage::None
-    );
-    let otf_treeframe_style::BackgroundImage::Linear(g) =
-        one("bg-linear-to-r from-current to-red-500/50").background_image
+    assert_eq!(one("bg-linear-to-r").background_image, []);
+    let Some(otf_treeframe_style::LayerImage::Linear(g)) =
+        one("bg-linear-to-r from-current to-red-500/50")
+            .background_image
+            .pop()
     else {
         panic!()
     };
@@ -750,10 +749,10 @@ fn table_displays_in_style_objects_and_classes() {
 #[test]
 fn radial_gradient_classes() {
     use otf_treeframe_style::{
-        BackgroundImage, GradientCenter, Interpolation, RadialExtent, RadialShape, RadialSize,
+        GradientCenter, Interpolation, LayerImage, RadialExtent, RadialShape, RadialSize,
     };
-    let radial = |class: &str| match one(class).background_image {
-        BackgroundImage::Radial(g) => g,
+    let radial = |class: &str| match one(class).background_image.pop() {
+        Some(LayerImage::Radial(g)) => g,
         other => panic!("{class}: {other:?}"),
     };
     let g = radial("bg-radial from-red-500 to-blue-500");
@@ -804,19 +803,19 @@ fn radial_gradient_classes() {
         )
     );
     // Stops alone paint nothing; the last gradient class wins.
-    assert_eq!(one("bg-radial").background_image, BackgroundImage::None);
+    assert_eq!(one("bg-radial").background_image, []);
     assert!(matches!(
-        one("bg-linear-to-r bg-radial from-red-500").background_image,
-        BackgroundImage::Radial(_)
+        one("bg-linear-to-r bg-radial from-red-500").background_image[..],
+        [LayerImage::Radial(_)]
     ));
     for class in [
         "bg-radial-[square]",
         "bg-radial-[circle_10%]",
-        "bg-radial/oklch",
+        "bg-radial/hsl",
         "-bg-radial",
         "bg-radial-big",
-        "bg-conic",
-        "bg-conic-90",
+        "bg-conic-top",
+        "bg-conic/longer",
     ] {
         let e = error(&format!(
             r#"{{"type":"div","className":"{class} from-red-500"}}"#

@@ -24,6 +24,8 @@
 #   certificate, .png and .svg.
 # - svg-goldens/masks.svg also starts a gradient again under a border that shows it
 #   (D19). A mask hides it there: masks.png has the pixels it had.
+# - badge.svg and certificate.svg no longer have the empty groups that a box with a
+#   dashed border and no gradient wrote.
 #
 # Each golden there is a rendering of Chrome's for is closer to it than before
 # (`tsr chrome:check`). Every PDF has the text it had, on the pages it had.
@@ -51,10 +53,10 @@ e336aac6f7dfdad80d7cfc012bdba78ad5f37d5f3975425570eb1e3d8147c12a  golden/stateme
 8c4a8fd73933cb493ca19d1327ea3d6ec4c2d7d36fff132a9179a4edff7814ab  golden/tables.png
 d7aa00dce91e8a68cb6536511b0a5c1ebe6008d592a2fe94ebb7eabd8ab2e9d2  shadow-card.pdf
 ead52b64abe372bc0f342455f57935881a45954693677dfb4c4195bcfdfcb8e8  svg-goldens/article.svg
-31c2fe384c00888201bf894a2568e757e7e84d541502ac268280f31febe16dae  svg-goldens/badge.svg
+2a666b4dd8a7fc39afef58474c441e7e3c692a22ff085da10a44598871b2627d  svg-goldens/badge.svg
 2d26934a378d773eeae48641fce9612418a4768533ad29d9d0220ca170cc040e  svg-goldens/blend-modes.svg
 28eb992cac43eaa061b495bde7b5d465a4ddf79ac27e07cb8b9d1dfbb60ef292  svg-goldens/cast-shadows.svg
-e2e36cff6cfa2f31979f42fe4be7cb6edd2d8f8977edfce7a60bfe5566d2fec2  svg-goldens/certificate.svg
+6c2099359c56ab4839932d2cd0e7f79df6d702b8c83f64e0559fdca3550b8af5  svg-goldens/certificate.svg
 31570d9874fdea48c9b84614ce1cc00c985553971afdcbb29bfe8e81fc8aaf4a  svg-goldens/icons.svg
 49d4c503f67e3eabaf9f37037a8ac734cfd1fe977fc4acda86e864d2ebaeff81  svg-goldens/inline-boxes.svg
 707dab238b0819a498637fe6428147a1f036b1b40729c08908531eeb53162e17  svg-goldens/inset-shadows.svg

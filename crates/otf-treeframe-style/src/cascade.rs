@@ -798,12 +798,13 @@ impl MaskStops {
         )
     }
 
-    fn linear(&self, direction: GradientDirection) -> values::MaskImage {
+    fn linear(&self, direction: GradientDirection) -> values::LayerImage {
         let (stops, interpolation) = self.list();
-        values::MaskImage::Linear(LinearGradient {
+        values::LayerImage::Linear(LinearGradient {
             direction,
             interpolation,
             stops,
+            repeating: false,
         })
     }
 }
@@ -904,16 +905,17 @@ impl Vars {
     /// radial and the conic, opaque white where no class set one. A linear
     /// or radial one with no stops is not a gradient, which makes the whole
     /// list `none`, as in a browser.
-    fn mask_image(&self) -> Vec<values::MaskImage> {
+    fn mask_image(&self) -> Vec<values::LayerImage> {
         let opaque = || {
             let white = |_| GradientStop {
                 color: values::Color::white(),
                 position: None,
             };
-            values::MaskImage::Linear(LinearGradient {
+            values::LayerImage::Linear(LinearGradient {
                 direction: GradientDirection::To { x: 0, y: 1 },
                 interpolation: Interpolation::Srgb,
                 stops: [(), ()].map(white).into(),
+                repeating: false,
             })
         };
         let mut out = Vec::new();
@@ -946,12 +948,13 @@ impl Vars {
                 return Vec::new();
             }
             let (stops, interpolation) = stops.list();
-            out.push(values::MaskImage::Radial(values::RadialGradient {
+            out.push(values::LayerImage::Radial(values::RadialGradient {
                 shape: self.mask_radial_shape,
                 size: self.mask_radial_size,
                 center: self.mask_radial_position,
                 interpolation,
                 stops,
+                repeating: false,
             }));
         } else {
             out.push(opaque());
@@ -1015,8 +1018,14 @@ pub(crate) fn resolve_ops(ops: &[Op], rtl: bool) -> Vec<Declaration> {
         match effect {
             Effect::BorderStyle(style) => vars.border_style = *style,
             Effect::Leading(leading) => vars.leading = Some(*leading),
-            Effect::GradientDirection(direction) => {
-                vars.position = Some(GradientPosition::Linear(*direction));
+            Effect::LinearPrelude(direction, space) => {
+                vars.position = Some(GradientPosition::Linear(*direction, *space));
+            }
+            Effect::ConicPrelude(prelude) => {
+                vars.position = Some(GradientPosition::Conic(*prelude));
+            }
+            Effect::GradientStops(image) => {
+                vars.position = Some(GradientPosition::Stops(image.clone()));
             }
             Effect::RadialPrelude(prelude) => {
                 vars.position = Some(GradientPosition::Radial(*prelude));
@@ -1160,19 +1169,31 @@ pub(crate) fn resolve_ops(ops: &[Op], rtl: bool) -> Vec<Declaration> {
 }
 
 /// What `--tw-gradient-position` holds.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 enum GradientPosition {
-    Linear(GradientDirection),
+    Linear(GradientDirection, Option<Interpolation>),
     Radial(values::RadialPrelude),
+    Conic(values::ConicPrelude),
+    /// A whole gradient's: colours too.
+    Stops(LayerImage),
 }
 
-/// `linear-gradient(var(--tw-gradient-stops))` or `radial-gradient(…)`:
-/// with no stop colour set, the variable is missing and the image is
-/// `none`, as in a browser; a position of the other kind makes the function
-/// invalid, so `none` too.
-fn gradient(vars: &Vars, kind: GradientKind) -> BackgroundImage {
-    if vars.from.is_none() && vars.via.is_none() && vars.to.is_none() {
-        return BackgroundImage::None;
+/// `linear-gradient(var(--tw-gradient-stops))`, `radial-gradient(…)` or
+/// `conic-gradient(…)`: with no stop colour set, the variable is missing and
+/// the image is `none`, as in a browser, unless the position came with
+/// colours; a position of another kind makes the function invalid, so `none`
+/// too.
+fn gradient(vars: &Vars, kind: GradientKind) -> Vec<LayerImage> {
+    let unset_all = vars.from.is_none() && vars.via.is_none() && vars.to.is_none();
+    if unset_all {
+        return match (&vars.position, kind) {
+            (Some(GradientPosition::Stops(g @ LayerImage::Linear(_))), GradientKind::Linear)
+            | (Some(GradientPosition::Stops(g @ LayerImage::Radial(_))), GradientKind::Radial)
+            | (Some(GradientPosition::Stops(g @ LayerImage::Conic(_))), GradientKind::Conic) => {
+                vec![g.clone()]
+            }
+            _ => Vec::new(),
+        };
     }
     // An unset stop is Tailwind's `#0000`: sRGB-interpolating.
     let unset = || (values::Color::transparent(), true);
@@ -1194,27 +1215,55 @@ fn gradient(vars: &Vars, kind: GradientKind) -> BackgroundImage {
         color: to.0,
         position: Some(vars.to_position),
     });
-    match (kind, vars.position) {
-        (GradientKind::Linear, Some(GradientPosition::Linear(direction))) => {
-            BackgroundImage::Linear(LinearGradient {
-                direction,
-                interpolation: Interpolation::Oklab,
+    let space =
+        |own: Option<Interpolation>| own.unwrap_or_else(|| values::default_interpolation(all_srgb));
+    let image = match (kind, &vars.position) {
+        (GradientKind::Linear, Some(GradientPosition::Linear(direction, own))) => {
+            LayerImage::Linear(LinearGradient {
+                direction: *direction,
+                interpolation: space(*own),
                 stops,
+                repeating: false,
             })
         }
         (GradientKind::Radial, Some(GradientPosition::Radial(p))) => {
-            BackgroundImage::Radial(values::RadialGradient {
+            LayerImage::Radial(values::RadialGradient {
                 shape: p.shape,
                 size: p.size,
                 center: p.center,
-                interpolation: p
-                    .interpolation
-                    .unwrap_or_else(|| values::default_interpolation(all_srgb)),
+                interpolation: space(p.interpolation),
                 stops,
+                repeating: false,
             })
         }
-        _ => BackgroundImage::None,
-    }
+        (GradientKind::Conic, Some(GradientPosition::Conic(p))) => {
+            LayerImage::Conic(values::ConicGradient {
+                from: p.from,
+                center: p.center,
+                interpolation: space(p.interpolation),
+                stops,
+                repeating: false,
+            })
+        }
+        (_, Some(GradientPosition::Stops(own))) => {
+            let mut own = own.clone();
+            match (kind, &mut own) {
+                (GradientKind::Linear, LayerImage::Linear(LinearGradient { stops: all, .. }))
+                | (
+                    GradientKind::Radial,
+                    LayerImage::Radial(values::RadialGradient { stops: all, .. }),
+                )
+                | (
+                    GradientKind::Conic,
+                    LayerImage::Conic(values::ConicGradient { stops: all, .. }),
+                ) => all.append(&mut stops),
+                _ => return Vec::new(),
+            }
+            own
+        }
+        _ => return Vec::new(),
+    };
+    vec![image]
 }
 
 /// `inherit` as a colour value: the parent's value of the same property.
@@ -1226,6 +1275,7 @@ fn inherit_value(declaration: Declaration, parent: &ComputedStyle) -> Declaratio
         | Declaration::BorderRightColor(c)
         | Declaration::BorderBottomColor(c)
         | Declaration::BorderLeftColor(c)
+        | Declaration::TextFillColor(c)
         | Declaration::TextDecorationColor(c) => *c == values::Color::Inherit,
         _ => false,
     };
@@ -1484,27 +1534,45 @@ fn finish(style: &mut ComputedStyle, parent: &ComputedStyle, font_scale: f32, me
             }
         }
     };
-    match &mut style.background_image {
-        BackgroundImage::Linear(g) => linear(g),
-        BackgroundImage::Radial(g) => radial(g),
-        BackgroundImage::None => {}
-    }
-    for image in &mut style.mask_image {
+    for image in style
+        .background_image
+        .iter_mut()
+        .chain(&mut style.mask_image)
+    {
         match image {
-            values::MaskImage::Linear(g) => linear(g),
-            values::MaskImage::Radial(g) => radial(g),
-            values::MaskImage::Url(_) => {}
+            LayerImage::Linear(g) => linear(g),
+            LayerImage::Radial(g) => radial(g),
+            LayerImage::Conic(g) => {
+                g.center.x.offset = resolve(g.center.x.offset);
+                g.center.y.offset = resolve(g.center.y.offset);
+                for stop in &mut g.stops {
+                    paint(&mut stop.color);
+                }
+            }
+            LayerImage::Url(_) | LayerImage::None => {}
         }
     }
-    if let values::MaskSize::Lengths(w, h) = &mut style.mask_size {
-        for side in [w, h] {
-            if let LengthAuto::Length(length) = side {
-                *length = resolve(*length);
+    for size in style
+        .background_size
+        .iter_mut()
+        .chain([&mut style.mask_size])
+    {
+        if let values::LayerSize::Lengths(w, h) = size {
+            for side in [w, h] {
+                if let LengthAuto::Length(length) = side {
+                    *length = resolve(*length);
+                }
             }
         }
     }
-    style.mask_position.x.offset = resolve(style.mask_position.x.offset);
-    style.mask_position.y.offset = resolve(style.mask_position.y.offset);
+    for position in style
+        .background_position
+        .iter_mut()
+        .chain([&mut style.mask_position])
+    {
+        position.x.offset = resolve(position.x.offset);
+        position.y.offset = resolve(position.y.offset);
+    }
 }
 
 /// Chromium keeps a shadow's lengths within 2²⁵ px; more is not finite once
@@ -1592,17 +1660,17 @@ mod tests {
     #[test]
     fn gradient_needs_a_stop() {
         let mut vars = Vars {
-            position: Some(GradientPosition::Linear(GradientDirection::To {
-                x: 1,
-                y: 0,
-            })),
+            position: Some(GradientPosition::Linear(
+                GradientDirection::To { x: 1, y: 0 },
+                None,
+            )),
             ..Vars::default()
         };
-        assert_eq!(gradient(&vars, GradientKind::Linear), BackgroundImage::None);
+        assert_eq!(gradient(&vars, GradientKind::Linear), []);
         vars.to = Some((values::Color::black(), true));
         // A linear position under a radial function is invalid: none.
-        assert_eq!(gradient(&vars, GradientKind::Radial), BackgroundImage::None);
-        let BackgroundImage::Linear(g) = gradient(&vars, GradientKind::Linear) else {
+        assert_eq!(gradient(&vars, GradientKind::Radial), []);
+        let Some(LayerImage::Linear(g)) = gradient(&vars, GradientKind::Linear).pop() else {
             panic!()
         };
         assert_eq!(g.stops.len(), 2);

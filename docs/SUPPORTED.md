@@ -72,12 +72,18 @@ The `color_scheme` option is `Light` (default) or `Dark`, as CSS's `prefers-colo
 
 | Property | `style` key | Inherited |
 |---|---|---|
+| `-webkit-text-fill-color` | `WebkitTextFillColor` | yes |
 | `align-content` | `alignContent` | no |
 | `align-items` | `alignItems` | no |
 | `align-self` | `alignSelf` | no |
 | `background-blend-mode` | `backgroundBlendMode` | no |
+| `background-clip` | `backgroundClip` | no |
 | `background-color` | `backgroundColor` | no |
 | `background-image` | `backgroundImage` | no |
+| `background-origin` | `backgroundOrigin` | no |
+| `background-position` | `backgroundPosition` | no |
+| `background-repeat` | `backgroundRepeat` | no |
+| `background-size` | `backgroundSize` | no |
 | `border-bottom-color` | `borderBottomColor` | no |
 | `border-bottom-left-radius` | `borderBottomLeftRadius` | no |
 | `border-bottom-right-radius` | `borderBottomRightRadius` | no |
@@ -336,11 +342,17 @@ Also: `break-all`, `break-keep`, `break-normal`, `break-words`, `capitalize`, `i
 
 | Class | Values |
 |---|---|
-| `bg-*` | theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`); `inherit` |
+| `bg-*` | theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`); `auto`, `bottom`, `center`, `contain`, `cover`, `inherit`, `left`, `none`, `right`, `top` |
+| `bg-conic-*` | `bg-conic` alone; whole numbers; negative |
+| `bg-linear-*` | whole numbers; arbitrary values (`[…]`); `to-b`, `to-bl`, `to-br`, `to-l`, `to-r`, `to-t`, `to-tl`, `to-tr`; negative |
+| `bg-position-*` | arbitrary values (`[…]`) |
 | `bg-radial-*` | `bg-radial` alone; arbitrary values (`[…]`) |
+| `bg-size-*` | arbitrary values (`[…]`) |
 | `from-*` | theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`); `inherit` |
 | `to-*` | theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`); `inherit` |
 | `via-*` | theme colours (`red-500`, `white`, `transparent`, `current`); with `/opacity` (`/50`, `/[0.35]`); arbitrary values (`[…]`); `inherit` |
+
+Also: `bg-bottom-left`, `bg-bottom-right`, `bg-clip-border`, `bg-clip-content`, `bg-clip-padding`, `bg-clip-text`, `bg-left-bottom`, `bg-left-top`, `bg-no-repeat`, `bg-origin-border`, `bg-origin-content`, `bg-origin-padding`, `bg-repeat`, `bg-repeat-round`, `bg-repeat-space`, `bg-repeat-x`, `bg-repeat-y`, `bg-right-bottom`, `bg-right-top`, `bg-top-left`, `bg-top-right`
 
 ### Borders
 
@@ -473,7 +485,7 @@ Each refusal carries the hint below. `*` stands for any text.
 | `shadow-inherit`, `inset-shadow-inherit`, `ring-inherit`, `inset-ring-inherit`, `ring-offset-inherit`, `text-shadow-inherit`, `drop-shadow-inherit` | Name the colour on this element, such as `shadow-sky-500/50` or `ring-sky-500`. |
 | `mix-blend-plus-lighter`, `mix-blend-plus-darker` | Not one of CSS's sixteen shared blend modes: use `screen` or `lighten`. |
 | `mask-t-from-inherit`, `mask-t-to-inherit`, `mask-r-from-inherit`, `mask-r-to-inherit`, `mask-b-from-inherit`, `mask-b-to-inherit`, `mask-l-from-inherit`, `mask-l-to-inherit`, `mask-x-from-inherit`, `mask-x-to-inherit`, `mask-y-from-inherit`, `mask-y-to-inherit`, `mask-linear-from-inherit`, `mask-linear-to-inherit`, `mask-radial-from-inherit`, `mask-radial-to-inherit` | Only the mask's opacity counts: use `black`, `transparent` or an opacity such as `black/50`. |
-| `mask-conic*`, `-mask-conic*`, `mask-subtract`, `mask-exclude`, `mask-repeat-round`, `mask-repeat-space`, `mask-type-*`, `mask-clip-fill`, `mask-clip-stroke`, `mask-clip-view`, `mask-origin-fill`, `mask-origin-stroke`, `mask-origin-view` | Masks combine with `mask-intersect` or `mask-add`, repeat whole (`mask-repeat`, `mask-no-repeat`) and are linear, radial or images. |
+| `mask-conic*`, `-mask-conic*`, `mask-subtract`, `mask-exclude`, `mask-type-*`, `mask-clip-fill`, `mask-clip-stroke`, `mask-clip-view`, `mask-origin-fill`, `mask-origin-stroke`, `mask-origin-view` | Masks combine with `mask-intersect` or `mask-add`, repeat whole (`mask-repeat`, `mask-no-repeat`) and are linear, radial or images. |
 | `blur`, `blur-*`, `backdrop-*`, `filter`, `filter-*`, `brightness-*`, `contrast-*`, `grayscale`, `grayscale-*`, `hue-rotate-*`, `-hue-rotate-*`, `invert`, `invert-*`, `saturate-*`, `sepia`, `sepia-*` | The only filter is `drop-shadow-*`: use the colour you want directly. |
 | `inline-flex`, `inline-grid` | Use `flex` or `grid` on a block, or wrap the content in an `inline-block`. |
 | `inline-table`, `table-column`, `table-column-group` | Use `table` (or the `table` tag) with rows of cells, sized by the first row (`w-*`). |
@@ -485,9 +497,8 @@ Each refusal carries the hint below. `*` stands for any text.
 | `order-*`, `-order-*` | Put the children in the order they should appear. |
 | `aspect-*` | Give the box both a width and a height (`w-*` and `h-*`). |
 | `outline`, `outline-*` | Use a ring, which takes no room either: `ring-2 ring-sky-500`, or a `boxShadow` of `0 0 0 2px` in the style object. |
-| `bg-conic`, `bg-conic-*`, `-bg-conic-*` | Use `bg-radial` or `bg-linear-to-*`. |
-| `bg-linear-0*`, `bg-linear-1*`, `bg-linear-2*`, `bg-linear-3*`, `bg-linear-4*`, `bg-linear-5*`, `bg-linear-6*`, `bg-linear-7*`, `bg-linear-8*`, `bg-linear-9*`, `bg-linear-[*`, `-bg-linear-*` | Use `bg-linear-to-*` with a side or corner, such as `bg-linear-to-br`. |
-| `bg-[url(*`, `bg-[image:*`, `bg-cover`, `bg-contain`, `bg-auto`, `bg-center`, `bg-top*`, `bg-bottom*`, `bg-left*`, `bg-right*`, `bg-repeat*`, `bg-no-repeat`, `bg-fixed`, `bg-local`, `bg-scroll`, `bg-origin-*`, `bg-clip-*`, `bg-size-*`, `bg-position-*` | Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`). |
+| `bg-*/longer`, `bg-*/shorter`, `bg-*/increasing`, `bg-*/decreasing`, `bg-*/hsl` | Use `/srgb`, `/oklab` or `/oklch`, or no modifier. |
+| `bg-fixed`, `bg-local`, `bg-scroll` | Nothing scrolls here: a background lies on its box, so leave this out. |
 | `container` | Use `mx-auto max-w-*`, such as `mx-auto max-w-3xl`. |
 | `columns-*` | Use `grid grid-cols-*`. |
 | `underline-offset-*`, `-underline-offset-*` | Not supported yet: the underline sits where the font puts it. |
@@ -542,7 +553,8 @@ Each refusal carries the hint below. `*` stands for any text.
 | `perspective*`, `transform-style`, `backface-visibility` | Transforms are 2D: `rotate-*`, `scale-*` and `translate-*`. |
 | `transform-origin` | Not supported yet: transforms turn and scale about the box's centre. |
 | `font-variant-numeric`, `font-feature-settings` | Not supported yet: numbers use the font's default figures. |
-| `background-size`, `background-position*`, `background-repeat`, `background-attachment`, `background-origin`, `background-clip` | Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`). |
+| `background-attachment` | Nothing scrolls here: a background lies on its box, so leave this out. |
+| `background-position-*`, `background-repeat-*` | Give both axes in one: `backgroundPosition: "right 10px top"`, `backgroundRepeat: "repeat no-repeat"`. |
 | `content` | Pseudo-elements are not drawn: add a real element to the tree. |
 | `transform`, `transform-box` | Use `rotate`, `scale` and `translate`, each a property of its own; there is no skew or matrix. |
 | `clip-path`, `clip`, `shape-outside` | Not supported: clip to a rounded box with `overflow: hidden` and `borderRadius`, or fade with `maskImage`. |
@@ -560,7 +572,7 @@ Each refusal carries the hint below. `*` stands for any text.
 | `quotes`, `counter-*` | Nothing is generated: write the quotes or the number as text, or number a list with `ol`. |
 | `unicode-bidi` | Set `dir` on the element: on an inline one it isolates the text. |
 | `-webkit-line-clamp`, `-webkit-box-orient`, `max-lines` | Use `lineClamp` alone. |
-| `-webkit-text-stroke*`, `-webkit-text-fill-color`, `paint-order` | Text is filled in `color`, with no outline: `textShadow` can set it off. |
+| `-webkit-text-stroke*`, `paint-order` | Text is filled in `color`, with no outline: `textShadow` can set it off. |
 | `overflow-x`, `overflow-y` | Use `overflow: hidden`, which clips both ways. |
 | `visibility` | Use `opacity: 0` to keep the room, or `display: none` to give it up. |
 | `empty-cells` | Not supported: an empty cell draws its borders and background. |
@@ -572,7 +584,6 @@ Each refusal carries the hint below. `*` stands for any text.
 | `page` | Not supported: pages are the caller's, all of one size. |
 | `-webkit-box-decoration-break` | Use `boxDecorationBreak`. |
 | `-webkit-mask*` | Use `maskImage` and the other `mask` longhands, without the prefix. |
-| `-webkit-background-clip` | Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`). |
 | `offset*`, `anchor-*`, `position-anchor`, `position-area`, `position-try*`, `position-visibility` | Place the box with `position: absolute` and `top`, `right`, `bottom` or `left`. |
 | `flex-flow` | Set `flexDirection` and `flexWrap`. |
 | `color-scheme` | Set the `color_scheme` option, and colours of your own for each scheme. |
@@ -602,10 +613,8 @@ Each refusal carries the hint below. `*` stands for any text.
 | `grid-template-*: *[*` | Lines have no names: items fill the cells in order. |
 | `grid-template-*: *fit-content(*`, `grid-template-*: masonry` | Use lengths, `fr`, `auto`, `min-content`, `max-content` and `minmax()`. |
 | `grid-column: *`, `grid-row: *` | Items fill the cells in source order: put them in the order they should appear, and span with `span 2`; a column may also be `1 / -1`. |
-| `background*: *conic-gradient(*`, `mask-image: *conic-gradient(*` | Use `linear-gradient()` or `radial-gradient()`. |
-| `background*: *repeating-*`, `mask-image: *repeating-*` | Write the stops out in one `linear-gradient()` or `radial-gradient()`. |
-| `background*: *url(*`, `background*: *image-set(*` | Background images are not supported: put an `img` behind the content (`absolute inset-0 h-full w-full object-cover`). |
-| `background*: *), *-gradient(*`, `background*: *), url(*` | A box has one background image: put another box behind it, absolutely placed, for each further one. |
+| `background*: *image-set(*`, `background*: *cross-fade(*`, `background*: *element(*` | Use `url()` with the key of one image, or a gradient. |
+| `background: *fixed*`, `background: *local*` | Nothing scrolls here: a background lies on its box, so leave this out. |
 | `border*style: groove`, `border*style: ridge`, `border*style: inset`, `border*style: outset` | Use `solid`, `dashed`, `dotted` or `double`. |
 | `border*radius: */*`, `border-*-radius: * *` | A corner has one radius: give a single length or percentage. |
 | `*: lab(*`, `*: * lab(*`, `*: lch(*`, `*: * lch(*`, `*: *hwb(*`, `*: *color(*`, `*: *color-mix(*`, `*: *light-dark(*` | Write the colour as hex, `rgb()`, `hsl()`, `oklab()` or `oklch()`. |

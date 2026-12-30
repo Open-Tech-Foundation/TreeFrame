@@ -359,7 +359,13 @@ properties! {
     OverflowWrap { field: overflow_wrap, ty: OverflowWrap, css: "overflow-wrap", initial: OverflowWrap::Normal, inherited: true, parse: keyword_of(OVERFLOW_WRAP, "overflow-wrap") },
     LineClamp { field: line_clamp, ty: LineClamp, css: "line-clamp", initial: LineClamp::None, inherited: false, parse: line_clamp },
     BackgroundColor { field: background_color, ty: Color, css: "background-color", initial: Color::transparent(), inherited: false, parse: values::color },
-    BackgroundImage { field: background_image, ty: BackgroundImage, css: "background-image", initial: BackgroundImage::None, inherited: false, parse: values::background_image },
+    BackgroundImage { field: background_image, ty: Vec<LayerImage>, css: "background-image", initial: Vec::new(), inherited: false, parse: values::background_image },
+    BackgroundSize { field: background_size, ty: Vec<LayerSize>, css: "background-size", initial: vec![LayerSize::AUTO], inherited: false, parse: values::background_size },
+    BackgroundPosition { field: background_position, ty: Vec<GradientCenter>, css: "background-position", initial: vec![GradientCenter { x: PositionAxis::start(Length::Percent(0.0)), y: PositionAxis::start(Length::Percent(0.0)) }], inherited: false, parse: values::background_position },
+    BackgroundRepeat { field: background_repeat, ty: Vec<LayerRepeat>, css: "background-repeat", initial: vec![LayerRepeat::BOTH], inherited: false, parse: values::background_repeat },
+    BackgroundOrigin { field: background_origin, ty: Vec<LayerBox>, css: "background-origin", initial: vec![LayerBox::Padding], inherited: false, parse: values::background_origin },
+    BackgroundClip { field: background_clip, ty: Vec<LayerBox>, css: "background-clip", initial: vec![LayerBox::Border], inherited: false, parse: values::background_clip },
+    TextFillColor { field: text_fill_color, ty: Color, css: "-webkit-text-fill-color", initial: Color::CurrentColor(1.0), inherited: true, parse: values::color },
     ZIndex { field: z_index, ty: ZIndex, css: "z-index", initial: ZIndex::Auto, inherited: false, parse: values::z_index },
     Opacity { field: opacity, ty: f32, css: "opacity", initial: 1.0, inherited: false, parse: opacity },
     Rotate { field: rotate, ty: f32, css: "rotate", initial: 0.0, inherited: false, parse: rotate },
@@ -375,14 +381,14 @@ properties! {
     BackgroundBlendMode { field: background_blend_mode, ty: BlendMode, css: "background-blend-mode", initial: BlendMode::Normal, inherited: false, parse: keyword_of(BLEND_MODE, "background-blend-mode") },
     TextShadow { field: text_shadow, ty: Vec<TextShadow>, css: "text-shadow", initial: Vec::new(), inherited: true, parse: values::text_shadow },
     Filter { field: filter, ty: Vec<DropShadow>, css: "filter", initial: Vec::new(), inherited: false, parse: values::filter },
-    MaskImage { field: mask_image, ty: Vec<MaskImage>, css: "mask-image", initial: Vec::new(), inherited: false, parse: values::mask_image },
+    MaskImage { field: mask_image, ty: Vec<LayerImage>, css: "mask-image", initial: Vec::new(), inherited: false, parse: values::mask_image },
     MaskComposite { field: mask_composite, ty: MaskComposite, css: "mask-composite", initial: MaskComposite::Add, inherited: false, parse: keyword_of(MASK_COMPOSITE, "mask-composite") },
     MaskMode { field: mask_mode, ty: MaskMode, css: "mask-mode", initial: MaskMode::MatchSource, inherited: false, parse: keyword_of(MASK_MODE, "mask-mode") },
-    MaskSize { field: mask_size, ty: MaskSize, css: "mask-size", initial: MaskSize::Lengths(LengthAuto::Auto, LengthAuto::Auto), inherited: false, parse: values::mask_size },
+    MaskSize { field: mask_size, ty: LayerSize, css: "mask-size", initial: LayerSize::AUTO, inherited: false, parse: values::mask_size },
     MaskPosition { field: mask_position, ty: GradientCenter, css: "mask-position", initial: GradientCenter { x: PositionAxis::start(Length::Percent(0.0)), y: PositionAxis::start(Length::Percent(0.0)) }, inherited: false, parse: values::position },
-    MaskRepeat { field: mask_repeat, ty: MaskRepeat, css: "mask-repeat", initial: MaskRepeat { x: true, y: true }, inherited: false, parse: values::mask_repeat },
-    MaskOrigin { field: mask_origin, ty: MaskBox, css: "mask-origin", initial: MaskBox::Border, inherited: false, parse: keyword_of(MASK_ORIGIN, "mask-origin") },
-    MaskClip { field: mask_clip, ty: MaskBox, css: "mask-clip", initial: MaskBox::Border, inherited: false, parse: keyword_of(MASK_CLIP, "mask-clip") },
+    MaskRepeat { field: mask_repeat, ty: LayerRepeat, css: "mask-repeat", initial: LayerRepeat::BOTH, inherited: false, parse: values::mask_repeat },
+    MaskOrigin { field: mask_origin, ty: LayerBox, css: "mask-origin", initial: LayerBox::Border, inherited: false, parse: keyword_of(MASK_ORIGIN, "mask-origin") },
+    MaskClip { field: mask_clip, ty: LayerBox, css: "mask-clip", initial: LayerBox::Border, inherited: false, parse: keyword_of(MASK_CLIP, "mask-clip") },
     ObjectFit { field: object_fit, ty: ObjectFit, css: "object-fit", initial: ObjectFit::Fill, inherited: false, parse: keyword_of(OBJECT_FIT, "object-fit") },
     BreakBefore { field: break_before, ty: BreakBetween, css: "break-before", initial: BreakBetween::Auto, inherited: false, parse: keyword_of(BREAK_BETWEEN, "break-before") },
     BreakAfter { field: break_after, ty: BreakBetween, css: "break-after", initial: BreakBetween::Auto, inherited: false, parse: keyword_of(BREAK_BETWEEN, "break-after") },
@@ -458,10 +464,19 @@ pub(crate) fn parse_declaration(name: &str, text: &str) -> Result<Vec<Declaratio
         "flex" => flex(text),
         "list-style" => list_style(text),
         "text-decoration" => Ok(vec![parse_named("text-decoration-line", text)?]),
-        "background" => match values::color(text) {
-            Ok(color) => Ok(vec![Declaration::BackgroundColor(color)]),
-            Err(_) => Ok(vec![parse_named("background-image", text)?]),
-        },
+        "background" => values::background(text).map(|b| {
+            vec![
+                Declaration::BackgroundColor(b.color),
+                Declaration::BackgroundImage(b.image),
+                Declaration::BackgroundPosition(b.position),
+                Declaration::BackgroundSize(b.size),
+                Declaration::BackgroundRepeat(b.repeat),
+                Declaration::BackgroundOrigin(b.origin),
+                Declaration::BackgroundClip(b.clip),
+            ]
+        }),
+        // How browsers first had it, and how templates still write it.
+        "-webkit-background-clip" => Ok(vec![parse_named("background-clip", text)?]),
         _ => parse_named(name, text).map(|declaration| vec![declaration]),
     }
 }
@@ -619,7 +634,9 @@ mod tests {
         let left = parse_declaration("border-left", "2px dotted").unwrap();
         assert_eq!(left.len(), 3);
         assert_eq!(left[0], Declaration::BorderLeftWidth(Length::Px(2.0)));
-        assert_eq!(parse_declaration("background", "red").unwrap().len(), 1);
+        let background = parse_declaration("background", "red").unwrap();
+        assert!(matches!(background[0], Declaration::BackgroundColor(_)));
+        assert_eq!(background.len(), 7, "the rest go back to their defaults");
         assert!(parse_declaration("padding", "1px 2px 3px 4px 5px").is_err());
         assert!(
             parse_declaration("float", "left")

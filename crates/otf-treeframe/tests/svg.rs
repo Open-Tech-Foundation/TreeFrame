@@ -234,3 +234,20 @@ fn shadows_are_filters_and_rings_are_paths() {
     );
     assert!(!ring.contains("filter"), "{ring}");
 }
+
+#[test]
+fn a_conic_gradient_is_an_error_with_a_hint() {
+    let json = r#"{"type": "div", "style": {"height": 20, "backgroundImage": "conic-gradient(red, blue)"}}"#;
+    let e = render_svg(
+        &Tree::from_json(json.as_bytes()).unwrap(),
+        &resources(),
+        &SvgOptions::new((20.0, 20.0)),
+    )
+    .unwrap_err();
+    assert_eq!(e.code(), ErrorCode::Unsupported);
+    assert!(
+        e.to_string().contains("a conic gradient in SVG output"),
+        "{e}"
+    );
+    assert!(e.hint().unwrap().contains("linear"), "{e}");
+}

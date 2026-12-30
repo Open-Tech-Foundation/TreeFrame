@@ -887,6 +887,42 @@ pub const BLEND_MODES: &str = r##"{"type": "div", "className": "grid h-full w-fu
       {"type": "span", "className": "bg-black px-1 text-white opacity-50", "children": [{"type": "#text", "text": "faded"}]}]},
     {"type": "p", "className": "mt-1 text-xs text-slate-600", "children": [{"type": "#text", "text": "on spans"}]}]}]}"##;
 
+/// Backgrounds: images sized, placed and repeated, in layers, repeating
+/// gradients, and gradients cut to the text.
+pub const BACKGROUNDS: &str = r##"{"type": "div", "className": "grid h-full w-full grid-cols-4 content-start gap-4 bg-white p-6 text-slate-800", "children": [
+  {"type": "div", "children": [
+    {"type": "div", "className": "h-20 bg-[url(avatar.png)] bg-cover bg-center"},
+    {"type": "p", "className": "mt-1 text-xs text-slate-600", "children": [{"type": "#text", "text": "cover"}]}]},
+  {"type": "div", "children": [
+    {"type": "div", "className": "h-20 bg-[url(stamp.png)] bg-size-[24px] bg-repeat-space"},
+    {"type": "p", "className": "mt-1 text-xs text-slate-600", "children": [{"type": "#text", "text": "24px, space"}]}]},
+  {"type": "div", "children": [
+    {"type": "div", "className": "h-20 bg-[url(stamp.png)] bg-contain bg-no-repeat bg-right"},
+    {"type": "p", "className": "mt-1 text-xs text-slate-600", "children": [{"type": "#text", "text": "contain, right"}]}]},
+  {"type": "div", "children": [
+    {"type": "div", "className": "h-20", "style": {"backgroundImage": "linear-gradient(#cbd5e1 1px, transparent 1px), linear-gradient(90deg, #cbd5e1 1px, transparent 1px)", "backgroundSize": "16px 16px"}},
+    {"type": "p", "className": "mt-1 text-xs text-slate-600", "children": [{"type": "#text", "text": "a grid of lines"}]}]},
+  {"type": "div", "children": [
+    {"type": "div", "className": "h-20 rounded-xl", "style": {"backgroundImage": "radial-gradient(#6366f1 2px, transparent 2.5px)", "backgroundSize": "14px 14px", "backgroundColor": "#eef2ff"}},
+    {"type": "p", "className": "mt-1 text-xs text-slate-600", "children": [{"type": "#text", "text": "dots"}]}]},
+  {"type": "div", "children": [
+    {"type": "div", "className": "h-20 rounded-full", "style": {"backgroundImage": "repeating-linear-gradient(45deg, #fbbf24 0 10px, #1e293b 10px 20px)"}},
+    {"type": "p", "className": "mt-1 text-xs text-slate-600", "children": [{"type": "#text", "text": "stripes"}]}]},
+  {"type": "div", "children": [
+    {"type": "div", "className": "h-20", "style": {"backgroundImage": "repeating-radial-gradient(circle at 20% 30%, #38bdf8 4px, #0c4a6e 16px)"}},
+    {"type": "p", "className": "mt-1 text-xs text-slate-600", "children": [{"type": "#text", "text": "rings"}]}]},
+  {"type": "div", "children": [
+    {"type": "div", "className": "h-20", "style": {"background": "linear-gradient(90deg, #0f172acc, #0f172a00), url(avatar.png) center / cover no-repeat"}},
+    {"type": "p", "className": "mt-1 text-xs text-slate-600", "children": [{"type": "#text", "text": "a scrim on a photo"}]}]},
+  {"type": "div", "children": [
+    {"type": "div", "className": "h-20 bg-linear-to-r/oklch from-rose-500 to-blue-600"},
+    {"type": "p", "className": "mt-1 text-xs text-slate-600", "children": [{"type": "#text", "text": "oklch"}]}]},
+  {"type": "div", "children": [
+    {"type": "div", "className": "h-20 border-8 border-indigo-900/40 p-3 bg-emerald-500 bg-clip-content"},
+    {"type": "p", "className": "mt-1 text-xs text-slate-600", "children": [{"type": "#text", "text": "clip-content"}]}]},
+  {"type": "p", "className": "text-3xl font-bold text-transparent bg-clip-text bg-linear-to-r from-fuchsia-600 to-orange-500", "children": [{"type": "#text", "text": "Gradient headline"}]},
+  {"type": "p", "className": "text-2xl", "children": [{"type": "#text", "text": "Only "}, {"type": "span", "className": "bg-clip-text text-transparent bg-linear-to-b from-sky-500 to-emerald-600", "children": [{"type": "#text", "text": "these words"}]}, {"type": "#text", "text": " glow"}]}]}"##;
+
 /// Linear, radial and image masks, with the longhands that place them.
 pub const MASKS: &str = r##"{"type": "div", "className": "grid h-full w-full grid-cols-4 gap-4 bg-amber-50 p-6", "children": [
   {"type": "div", "children": [
@@ -1256,6 +1292,13 @@ pub fn cases() -> Vec<(&'static str, String, f32, f32, Look)> {
             TAILWIND,
         ),
         ("tables", tables(), 720.0, 320.0, TAILWIND),
+        (
+            "backgrounds",
+            BACKGROUNDS.to_owned(),
+            720.0,
+            400.0,
+            TAILWIND,
+        ),
         ("masks", MASKS.to_owned(), 720.0, 524.0, TAILWIND),
         (
             "cast-shadows",

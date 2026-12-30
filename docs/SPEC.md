@@ -175,10 +175,19 @@ numbers (decimal, alpha, roman) are text ending a space before the item.
 - `drop-shadow()` takes the blur's standard deviation, `text-shadow` a blur
   radius, twice that. Text casts its shadow as if opaque, whatever its own
   colour's alpha.
+- **Backgrounds** (CSS Backgrounds 3): up to 16 layers, each a gradient or an image by its
+  key, with their own size, position, repeat, origin and clip. A list shorter than the
+  images' repeats. An image starts on the padding box and goes on under a border that
+  shows it. `background-attachment` is not read: nothing scrolls.
+- **Gradients** (CSS Images 3 and 4): linear, radial and conic, repeating or not, blended in
+  sRGB, Oklab or Oklch (by the shorter way round the hues). SVG output has no conic
+  gradients: one is an error there.
+- **`background-clip: text`** cuts a background to the text inside the element, with its
+  decorations, whatever its colour and opacity. The text of absolute and fixed boxes in it
+  does not count, nor, for an inline element, that of the inline blocks in it.
+  `-webkit-text-fill-color` paints the text instead of `color`.
 - One `background-blend-mode`, `mask-size`, `mask-position` and so on
   applies to every layer; lists of them are not read.
-- A gradient background lies on the padding box and starts again under a border
-  that shows it.
 - **Dashed and dotted borders:** each side in its own style. A side has a whole number of
   dashes (twice as long as wide, three times under 3 px) or round dots, one at each end,
   about a width apart.

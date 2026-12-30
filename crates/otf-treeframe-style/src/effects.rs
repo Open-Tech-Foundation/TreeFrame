@@ -33,8 +33,8 @@ pub(crate) enum Deferred {
     BorderStyle(Side),
     /// `line-height: var(--tw-leading, <fallback>)`.
     LineHeight(LineHeight),
-    /// `background-image: linear-gradient(var(--tw-gradient-stops))`, or
-    /// `radial-gradient(…)`.
+    /// `background-image: linear-gradient(var(--tw-gradient-stops))`,
+    /// `radial-gradient(…)` or `conic-gradient(…)`.
     Gradient(GradientKind),
     /// `translate: var(--tw-translate-x) var(--tw-translate-y)`.
     Translate,
@@ -69,8 +69,14 @@ pub(crate) enum Effect {
     BorderStyle(BorderStyle),
     /// `--tw-leading`.
     Leading(LineHeight),
-    /// `--tw-gradient-position`, for a linear gradient.
-    GradientDirection(GradientDirection),
+    /// `--tw-gradient-position`, for a linear gradient: its direction and
+    /// `in <space>`, if written.
+    LinearPrelude(GradientDirection, Option<Interpolation>),
+    /// `--tw-gradient-position`, for a conic gradient.
+    ConicPrelude(ConicPrelude),
+    /// `--tw-gradient-position` with colours of its own, before those of
+    /// `from-*`, `via-*` and `to-*`.
+    GradientStops(LayerImage),
     /// `--tw-gradient-position`, for a radial gradient.
     RadialPrelude(values::RadialPrelude),
     /// `--tw-gradient-from`, `-via`, `-to`, and whether the colour is
@@ -177,6 +183,7 @@ pub(crate) enum RingKind {
 pub(crate) enum GradientKind {
     Linear,
     Radial,
+    Conic,
 }
 
 /// A gradient stop Tailwind names.

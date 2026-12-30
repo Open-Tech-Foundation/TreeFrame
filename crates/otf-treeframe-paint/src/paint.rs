@@ -24,10 +24,11 @@ use otf_treeframe_nodes::{
     CancelToken, Error, LineCap, LineJoin, Paint as TreePaint, Shape, ShapeKind, Vector,
 };
 use otf_treeframe_style::{
-    BackgroundImage, BlendMode as CssBlend, BorderCollapse, BorderStyle, BoxDecorationBreak, Color,
-    ComputedStyle, DecorationStyle, DecorationThickness, Display, GradientDirection, GradientStop,
-    Interpolation, Length, LengthAuto, LinearGradient, MaskBox, MaskComposite, MaskImage, MaskMode,
-    MaskSize, PositionAxis, RadialExtent, RadialGradient, RadialShape, RadialSize, svg_paint,
+    BlendMode as CssBlend, BorderCollapse, BorderStyle, BoxDecorationBreak, Color, ComputedStyle,
+    ConicGradient, DecorationStyle, DecorationThickness, Display, GradientCenter,
+    GradientDirection, GradientStop, Interpolation, LayerBox, LayerImage, LayerRepeat, LayerSize,
+    Length, LengthAuto, LinearGradient, MaskComposite, MaskMode, PositionAxis, RadialExtent,
+    RadialGradient, RadialShape, RadialSize, Repeat, svg_paint,
 };
 
 use crate::access::{AccessId, AccessTree};
@@ -180,7 +181,72 @@ struct Painter<'p, 's> {
     contexts: Vec<Context>,
     /// How many layers each group being painted has open.
     groups: Vec<usize>,
+    /// Only text is drawn, in black: what a background is cut to.
+    stencil: Option<Stencil>,
     cancel: &'p CancelToken,
+}
+
+/// Which text a stencil is made of.
+#[derive(Clone, Default)]
+struct Stencil {
+    /// These spans of its paragraph, on this line; all of it without.
+    of: Option<(std::ops::Range<usize>, usize)>,
+}
+
+/// The text inside a box, for `background-clip: text`.
+#[derive(Clone, Copy)]
+enum Inside<'a> {
+    /// A box's in-flow descendants.
+    Block(&'a Place<'a>),
+    /// An inline box's, on the line of one of its pieces; the paragraph's
+    /// lines start at the point.
+    Inline(&'a Text, &'a InlineBox, usize, (f32, f32)),
+}
+
+/// Where a background lies.
+struct Ground<'a> {
+    /// The border box.
+    bounds: Rect,
+    r: [f32; 4],
+    border: Sides,
+    padding: Sides,
+    /// What the border box shows.
+    area: &'a Path,
+    inside: Inside<'a>,
+}
+
+impl Ground<'_> {
+    /// One of the box's boxes and its corners.
+    fn part(&self, part: LayerBox) -> (Rect, [f32; 4]) {
+        let Rect {
+            x,
+            y,
+            width: w,
+            height: h,
+        } = self.bounds;
+        MaskArea {
+            x,
+            y,
+            w,
+            h,
+            r: self.r,
+            border: self.border,
+            padding: self.padding,
+        }
+        .part(part)
+    }
+}
+
+/// One image of a layer and how it repeats.
+struct Tiles {
+    /// The image's number; a gradient has none.
+    node: Option<usize>,
+    /// The first image.
+    rect: Rect,
+    /// The space after each one.
+    gap: (f32, f32),
+    /// Whether there are more across and down.
+    more: (bool, bool),
 }
 
 /// The layers of a stacking context being painted.
@@ -265,12 +331,12 @@ pub struct ImageSizes {
     /// Each image's size in pixels. An `img` has its element's index in
     /// document order as its key, the one
     /// [`Content::Image`](otf_treeframe_layout::Content::Image) names; an
-    /// image only a mask uses has any other number.
+    /// image only a style names has any other number.
     pub sizes: HashMap<usize, (f32, f32)>,
-    /// The number in [`sizes`](Self::sizes) of each image a `mask-image`
-    /// names, by the key in its `url()`. One that is missing is an error
-    /// where the mask is painted.
-    pub masks: HashMap<String, usize>,
+    /// The number in [`sizes`](Self::sizes) of each image a
+    /// `background-image` or `mask-image` names, by the key in its `url()`.
+    /// One that is missing is an error where it is painted.
+    pub named: HashMap<String, usize>,
 }
 
 /// Paints a laid-out page into a new scene, in CSS px with the page's top
@@ -285,7 +351,7 @@ pub struct ImageSizes {
 /// # Errors
 ///
 /// `ERR_TREEFRAME_INVALID` for SVG path data or colours that do not parse and
-/// a mask whose image is not in `images`; `ERR_TREEFRAME_CANCELLED` once
+/// a background or mask whose image is not in `images`; `ERR_TREEFRAME_CANCELLED` once
 /// `cancel` is cancelled, which is checked between boxes.
 pub fn paint(
     styles: &[ComputedStyle],
@@ -338,6 +404,7 @@ fn paint_page(
             markers: Vec::new(),
             contexts: Vec::new(),
             groups: Vec::new(),
+            stencil: None,
             cancel,
         };
         // CSS composites in gamma-encoded sRGB (2D-Engine D-100).
@@ -530,12 +597,13 @@ impl MaskArea {
     }
 
     /// One of the element's boxes and its corners.
-    fn part(&self, part: MaskBox) -> (Rect, [f32; 4]) {
+    fn part(&self, part: LayerBox) -> (Rect, [f32; 4]) {
         let d = match part {
-            MaskBox::Border => Sides::default(),
-            MaskBox::Padding => self.border,
-            MaskBox::Content => add(&self.border, &self.padding),
-            MaskBox::NoClip => {
+            // A background's text is a stencil of its own.
+            LayerBox::Border | LayerBox::Text => Sides::default(),
+            LayerBox::Padding => self.border,
+            LayerBox::Content => add(&self.border, &self.padding),
+            LayerBox::NoClip => {
                 return (
                     Rect::new(
                         self.x - FAR,
@@ -660,14 +728,14 @@ impl<'p> Painter<'p, '_> {
         // box is all the mask lets show or the image repeats over it.
         let fills = matches!(
             style.mask_size,
-            MaskSize::Cover
-                | MaskSize::Contain
-                | MaskSize::Lengths(LengthAuto::Auto, LengthAuto::Auto)
+            LayerSize::Cover
+                | LayerSize::Contain
+                | LayerSize::Lengths(LengthAuto::Auto, LengthAuto::Auto)
         );
         let (origin, _) = area.part(style.mask_origin);
         let (clip, _) = area.part(style.mask_clip);
         let covers = style.mask_mode != MaskMode::Luminance
-            && ((style.mask_repeat.x && style.mask_repeat.y) || (fills && origin == clip));
+            && (style.mask_repeat == LayerRepeat::BOTH || (fills && origin == clip));
         let mut out: Vec<Vec<usize>> = style
             .mask_image
             .iter()
@@ -728,15 +796,44 @@ impl<'p> Painter<'p, '_> {
     /// the mask's clip (CSS Masking 1 §7, as CSS Backgrounds 3 §3).
     fn mask_layer(
         &mut self,
-        image: &MaskImage,
+        image: &LayerImage,
         style: &ComputedStyle,
         area: &MaskArea,
         outer: Affine,
     ) -> Result<(), Error> {
         let (origin, _) = area.part(style.mask_origin);
         let (clip, r) = area.part(style.mask_clip);
+        let tiles = self.tiles(
+            image,
+            style.mask_size,
+            style.mask_position,
+            style.mask_repeat,
+            origin,
+        )?;
+        let Some(tiles) = tiles.filter(|_| clip.width > 0.0 && clip.height > 0.0) else {
+            return Ok(());
+        };
+        let shape = rounded(clip.x, clip.y, clip.width, clip.height, r);
+        self.sb
+            .push_layer(BlendMode::SrcOver, 1.0, outer, Some(&shape))
+            .map_err(encode)?;
+        // Only the alpha counts, and stops have no `currentcolor` left.
+        self.draw_tiles(image, &Color::black(), &tiles, clip, outer)?;
+        self.sb.pop_layer().map_err(encode)
+    }
+
+    /// Sizes and places a layer's image in the box `origin` (CSS
+    /// Backgrounds 3 §3.4–§3.9). `None` when it has no size.
+    fn tiles(
+        &self,
+        image: &LayerImage,
+        size: LayerSize,
+        position: GradientCenter,
+        repeat: LayerRepeat,
+        origin: Rect,
+    ) -> Result<Option<Tiles>, Error> {
         let node = match image {
-            MaskImage::Url(key) => match self.sizes.masks.get(key) {
+            LayerImage::Url(key) => match self.sizes.named.get(key) {
                 Some(node) => Some(*node),
                 None => return Err(Error::invalid(format!("image \"{key}\": not decoded"))),
             },
@@ -745,18 +842,18 @@ impl<'p> Painter<'p, '_> {
         // An image has a size and proportions, a gradient neither.
         let natural = node.map(|n| self.intrinsic(n));
         let (ow, oh) = (origin.width, origin.height);
-        let (tw, th) = match (style.mask_size, natural) {
-            (MaskSize::Cover | MaskSize::Contain, None) => (ow, oh),
-            (size @ (MaskSize::Cover | MaskSize::Contain), Some((nw, nh))) => {
+        let (mut tw, mut th) = match (size, natural) {
+            (LayerSize::Cover | LayerSize::Contain, None) => (ow, oh),
+            (size @ (LayerSize::Cover | LayerSize::Contain), Some((nw, nh))) => {
                 let (sx, sy) = (ow / nw.max(1.0), oh / nh.max(1.0));
-                let s = if size == MaskSize::Cover {
+                let s = if size == LayerSize::Cover {
                     sx.max(sy)
                 } else {
                     sx.min(sy)
                 };
                 (nw * s, nh * s)
             }
-            (MaskSize::Lengths(w, h), natural) => {
+            (LayerSize::Lengths(w, h), natural) => {
                 let side = |v: LengthAuto, base: f32| match v {
                     LengthAuto::Auto => None,
                     LengthAuto::Length(l) => Some(px(l, base)),
@@ -772,19 +869,69 @@ impl<'p> Painter<'p, '_> {
                 }
             }
         };
-        if !(tw > 0.0 && th > 0.0 && clip.width > 0.0 && clip.height > 0.0) {
-            return Ok(());
+        if !(tw > 0.0 && th > 0.0) {
+            return Ok(None);
         }
-        let axis = |a: PositionAxis, room: f32| {
-            let offset = px(a.offset, room);
-            if a.from_end { room - offset } else { offset }
+        // `round` resizes to fit a whole number; the other side follows if
+        // its size is `auto`.
+        let fit = |side: f32, room: f32| {
+            let count = (room / side).round().max(1.0);
+            if room > 0.0 { room / count } else { side }
         };
-        let tile = Rect::new(
-            origin.x + axis(style.mask_position.x, ow - tw),
-            origin.y + axis(style.mask_position.y, oh - th),
-            tw,
-            th,
-        );
+        let auto = |vertical: bool| match size {
+            LayerSize::Lengths(w, h) => {
+                natural.is_some() && (if vertical { h } else { w }) == LengthAuto::Auto
+            }
+            _ => false,
+        };
+        let (rx, ry) = (repeat.x == Repeat::Round, repeat.y == Repeat::Round);
+        if rx {
+            let fitted = fit(tw, ow);
+            if !ry && auto(true) {
+                th *= fitted / tw;
+            }
+            tw = fitted;
+        }
+        if ry {
+            let fitted = fit(th, oh);
+            if !rx && auto(false) {
+                tw *= fitted / th;
+            }
+            th = fitted;
+        }
+        // Where the first one is, the space after it and whether more follow.
+        let axis = |a: PositionAxis, room: f32, size: f32, repeat: Repeat| {
+            let count = (room / size + 0.001).floor();
+            if repeat == Repeat::Space && count >= 2.0 {
+                return (0.0, (room - count * size) / (count - 1.0), true);
+            }
+            let left = room - size;
+            let offset = px(a.offset, left);
+            let offset = if a.from_end { left - offset } else { offset };
+            let more = matches!(repeat, Repeat::Repeat | Repeat::Round);
+            (offset, 0.0, more)
+        };
+        let (x, gap_x, across) = axis(position.x, ow, tw, repeat.x);
+        let (y, gap_y, down) = axis(position.y, oh, th, repeat.y);
+        Ok(Some(Tiles {
+            node,
+            rect: Rect::new(origin.x + x, origin.y + y, tw, th),
+            gap: (gap_x.max(0.0), gap_y.max(0.0)),
+            more: (across, down),
+        }))
+    }
+
+    /// Draws a layer's images as far as `clip` reaches.
+    fn draw_tiles(
+        &mut self,
+        image: &LayerImage,
+        current: &Color,
+        tiles: &Tiles,
+        clip: Rect,
+        outer: Affine,
+    ) -> Result<(), Error> {
+        let tile = tiles.rect;
+        let (tw, th) = (tile.width, tile.height);
         // Where the tiles lie: all of the clip along an axis that repeats.
         let spans = |repeat: bool, at: f32, size: f32, from: f32, room: f32| {
             let whole = at <= from + 0.01 && at + size >= from + room - 0.01;
@@ -794,43 +941,41 @@ impl<'p> Painter<'p, '_> {
                 (at, size, false)
             }
         };
-        let (x, w, across) = spans(style.mask_repeat.x, tile.x, tw, clip.x, clip.width);
-        let (y, h, down) = spans(style.mask_repeat.y, tile.y, th, clip.y, clip.height);
-        let shape = rounded(clip.x, clip.y, clip.width, clip.height, r);
-        self.sb
-            .push_layer(BlendMode::SrcOver, 1.0, outer, Some(&shape))
-            .map_err(encode)?;
-        if across || down {
-            let (left, top) = (f64::from(tile.x), f64::from(tile.y));
-            let rect = GeomRect::new(
-                left,
-                top,
-                left + f64::from(tw.max(MIN_TILE)),
-                top + f64::from(th.max(MIN_TILE)),
-            );
-            self.sb.push_pattern(&Tiling::new(rect)).map_err(encode)?;
-            self.mask_tile(image, node, tile, Affine::IDENTITY)?;
-            let pattern = self.sb.pop_pattern().map_err(encode)?;
-            let paint = Paint::Pattern {
-                pattern,
-                transform: self.sb.intern_transform(Affine::IDENTITY).map_err(encode)?,
-                color: None,
-            };
-            let over = rounded(x, y, w, h, [0.0; 4]);
-            self.sb
-                .fill(FillRule::NonZero, outer, &paint, &over)
-                .map_err(encode)?;
-        } else {
-            self.mask_tile(image, node, tile, outer)?;
+        let (x, w, across) = spans(tiles.more.0, tile.x, tw, clip.x, clip.width);
+        let (y, h, down) = spans(tiles.more.1, tile.y, th, clip.y, clip.height);
+        if !across && !down {
+            return self.layer_tile(image, tiles.node, current, tile, outer);
         }
-        self.sb.pop_layer().map_err(encode)
+        let (left, top) = (f64::from(tile.x), f64::from(tile.y));
+        let rect = GeomRect::new(
+            left,
+            top,
+            left + f64::from(tw.max(MIN_TILE)),
+            top + f64::from(th.max(MIN_TILE)),
+        );
+        let mut tiling = Tiling::new(rect);
+        tiling.x_step += f64::from(tiles.gap.0);
+        tiling.y_step += f64::from(tiles.gap.1);
+        self.sb.push_pattern(&tiling).map_err(encode)?;
+        self.layer_tile(image, tiles.node, current, tile, Affine::IDENTITY)?;
+        let pattern = self.sb.pop_pattern().map_err(encode)?;
+        let paint = Paint::Pattern {
+            pattern,
+            transform: self.sb.intern_transform(Affine::IDENTITY).map_err(encode)?,
+            color: None,
+        };
+        let over = rounded(x, y, w, h, [0.0; 4]);
+        self.sb
+            .fill(FillRule::NonZero, outer, &paint, &over)
+            .map_err(encode)
     }
 
-    /// One tile of a mask layer.
-    fn mask_tile(
+    /// One image of a layer.
+    fn layer_tile(
         &mut self,
-        image: &MaskImage,
+        image: &LayerImage,
         node: Option<usize>,
+        current: &Color,
         tile: Rect,
         outer: Affine,
     ) -> Result<(), Error> {
@@ -851,19 +996,33 @@ impl<'p> Painter<'p, '_> {
                 outer,
             );
         }
-        // Only the alpha counts, and stops have no `currentcolor` left.
-        let black = Color::black();
-        let drawn = match image {
-            MaskImage::Linear(g) => self
-                .gradient(g, &black, x, y, w, h)?
-                .map(|paint| (paint, Affine::IDENTITY)),
-            MaskImage::Radial(g) => self.radial(g, &black, x, y, w, h)?,
-            MaskImage::Url(_) => None,
-        };
-        match drawn {
+        match self.layer_paint(image, current, x, y, w, h)? {
             Some(drawn) => self.fill_shaped(drawn, &rounded(x, y, w, h, [0.0; 4]), outer),
             None => Ok(()),
         }
+    }
+
+    /// A gradient over the box at (`x`, `y`), `w` × `h`, as
+    /// [`Self::fill_shaped`] takes it.
+    fn layer_paint(
+        &mut self,
+        image: &LayerImage,
+        current: &Color,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+    ) -> Result<Option<(Paint, Affine)>, Error> {
+        Ok(match image {
+            LayerImage::Linear(g) => self
+                .gradient(g, current, x, y, w, h)?
+                .map(|paint| (paint, Affine::IDENTITY)),
+            LayerImage::Radial(g) => self.radial(g, current, x, y, w, h)?,
+            LayerImage::Conic(g) => self
+                .conic(g, current, x, y, w, h)?
+                .map(|paint| (paint, Affine::IDENTITY)),
+            _ => None,
+        })
     }
 
     /// Fills `area` with a gradient and the transform [`Self::radial`] gives
@@ -894,9 +1053,10 @@ impl<'p> Painter<'p, '_> {
         w: f32,
         h: f32,
         r: [f32; 4],
-        frag: &Fragment,
+        at: &Place<'_>,
         outer: Affine,
     ) -> Result<(), Error> {
+        let frag = at.frag;
         let cut = [false, frag.cut_before, false, frag.cut_after];
         self.shadows(style, false, x, y, w, h, r, cut, outer)?;
         if (w <= 0.0 || h <= 0.0) && frag.areas.is_empty() {
@@ -933,16 +1093,15 @@ impl<'p> Painter<'p, '_> {
         };
         // Positioned on the padding box, painted over the border box.
         let b = &frag.border;
-        self.background_fill(
-            style,
-            b,
-            x + b.left,
-            y + b.top,
-            (w - b.left - b.right).max(0.0),
-            (place_h - b.top - b.bottom).max(0.0),
-            &area,
-            outer,
-        )?;
+        let ground = Ground {
+            bounds: Rect::new(x, y, w, place_h),
+            r,
+            border: *b,
+            padding: frag.padding,
+            area: &area,
+            inside: Inside::Block(at),
+        };
+        self.background_fill(style, &ground, outer)?;
         let (_, b) = sliced(frag, style, w, h);
         self.inset_shadows(style, x, y, w, h, r, &b, outer)
     }
@@ -1146,26 +1305,34 @@ impl<'p> Painter<'p, '_> {
         self.sb.pop_layer().map_err(encode)
     }
 
-    /// Fills `area` with `style`'s background colour, then its gradient,
-    /// laid over the gradient box at (`x`, `y`), `w` × `h`. A
-    /// `background-blend-mode` mixes the gradient with the colour alone.
-    #[allow(clippy::too_many_arguments)]
+    /// Fills `ground` with `style`'s background: the colour, then its
+    /// images, the last of the list first. A `background-blend-mode` mixes
+    /// each image with what of the background is under it.
     fn background_fill(
         &mut self,
         style: &ComputedStyle,
-        border: &Sides,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        area: &Path,
+        ground: &Ground<'_>,
         outer: Affine,
     ) -> Result<(), Error> {
         let color = ink(&style.background_color, &style.color).filter(|c| c.a > 0.0);
+        let images = &style.background_image;
+        let count = images.iter().filter(|i| **i != LayerImage::None).count();
+        if color.is_none() && count == 0 {
+            return Ok(());
+        }
+        // Lists repeat until every image has a value; the colour goes with
+        // the last image.
+        let clip = |i: usize| nth(&style.background_clip, i, LayerBox::Border);
+        let last = images.len().saturating_sub(1);
+        // Text is cut out once if everything is cut to it.
+        let all = (0..=last).all(|i| clip(i) == LayerBox::Text);
+        if all {
+            self.sb
+                .push_layer(BlendMode::SrcOver, 1.0, Affine::IDENTITY, None)
+                .map_err(encode)?;
+        }
         let blend = blend_mode(style.background_blend_mode);
-        let mixes = blend != BlendMode::SrcOver
-            && color.is_some()
-            && !matches!(style.background_image, BackgroundImage::None);
+        let mixes = blend != BlendMode::SrcOver && count + usize::from(color.is_some()) > 1;
         if mixes {
             let isolated = LayerOptions {
                 isolated: true,
@@ -1176,67 +1343,163 @@ impl<'p> Painter<'p, '_> {
                 .map_err(encode)?;
         }
         if let Some(color) = color {
+            let part = clip(last);
+            let cut = self.open_text(part, all)?;
+            let inner;
+            let area = match part {
+                LayerBox::Padding | LayerBox::Content => {
+                    let (b, r) = ground.part(part);
+                    inner = rounded(b.x, b.y, b.width, b.height, r);
+                    &inner
+                }
+                _ => ground.area,
+            };
             self.sb
                 .fill(FillRule::NonZero, outer, &solid(color), area)
                 .map_err(encode)?;
+            self.close_text(cut, ground, outer)?;
+        }
+        for (i, image) in images.iter().enumerate().rev() {
+            if *image == LayerImage::None {
+                continue;
+            }
+            if mixes {
+                self.sb
+                    .push_layer(blend, 1.0, Affine::IDENTITY, None)
+                    .map_err(encode)?;
+            }
+            let cut = self.open_text(clip(i), all)?;
+            self.background_image(style, i, image, clip(i), ground, outer)?;
+            self.close_text(cut, ground, outer)?;
+            if mixes {
+                self.sb.pop_layer().map_err(encode)?;
+            }
         }
         if mixes {
+            self.sb.pop_layer().map_err(encode)?;
+        }
+        self.close_text(all, ground, outer)
+    }
+
+    /// Before what a layer of a background draws: whether the text inside
+    /// cuts it, unless it cuts the whole background already.
+    fn open_text(&mut self, clip: LayerBox, whole: bool) -> Result<bool, Error> {
+        let cut = clip == LayerBox::Text && !whole;
+        if cut {
             self.sb
-                .push_layer(blend, 1.0, Affine::IDENTITY, None)
+                .push_layer(BlendMode::SrcOver, 1.0, Affine::IDENTITY, None)
                 .map_err(encode)?;
         }
+        Ok(cut)
+    }
+
+    /// After it: masks it with the text inside.
+    fn close_text(&mut self, cut: bool, ground: &Ground<'_>, outer: Affine) -> Result<(), Error> {
+        if !cut {
+            return Ok(());
+        }
+        self.sb.push_mask(MaskKind::Alpha).map_err(encode)?;
+        let tags = self.tags.take();
+        let around = self.stencil.take();
+        let drawn = match ground.inside {
+            Inside::Block(at) => {
+                self.stencil = Some(Stencil::default());
+                Walk { looks: self.looks }.text(self, at)
+            }
+            Inside::Inline(text, b, line, (x, y)) => {
+                self.stencil = Some(Stencil {
+                    of: Some((b.spans.clone(), line)),
+                });
+                std::iter::once(None)
+                    .chain((0..text.groups.len()).map(Some))
+                    .try_for_each(|group| self.runs(text, group, x, y, outer))
+            }
+        };
+        self.stencil = around;
+        self.tags = tags;
+        drawn?;
+        self.sb.pop_layer().map_err(encode)?;
+        self.sb.pop_layer().map_err(encode)
+    }
+
+    /// Draws `style`'s background image number `i` over `ground`.
+    fn background_image(
+        &mut self,
+        style: &ComputedStyle,
+        i: usize,
+        image: &LayerImage,
+        clip: LayerBox,
+        ground: &Ground<'_>,
+        outer: Affine,
+    ) -> Result<(), Error> {
+        let (origin, _) = ground.part(nth(&style.background_origin, i, LayerBox::Padding));
+        let repeat = nth(&style.background_repeat, i, LayerRepeat::BOTH);
+        let start = PositionAxis::start(Length::ZERO);
+        let position = nth(
+            &style.background_position,
+            i,
+            GradientCenter { x: start, y: start },
+        );
+        let size = nth(&style.background_size, i, LayerSize::AUTO);
+        let Some(tiles) = self.tiles(image, size, position, repeat, origin)? else {
+            // Only an axis of no size draws nothing.
+            return Ok(());
+        };
+        let (part, r) = ground.part(clip);
+        let inner = matches!(clip, LayerBox::Padding | LayerBox::Content)
+            .then(|| rounded(part.x, part.y, part.width, part.height, r));
+        let area = inner.as_ref().unwrap_or(ground.area);
+        let Rect {
+            x,
+            y,
+            width: w,
+            height: h,
+        } = origin;
+        let near = |a: f32, b: f32| (a - b).abs() < 0.01;
+        let t = tiles.rect;
+        let whole = tiles.node.is_none()
+            && near(t.x, x)
+            && near(t.y, y)
+            && near(t.width, w)
+            && near(t.height, h);
         // Under a border it starts again on each side, as `repeat` says (CSS
         // Backgrounds 3 §2.4): drawn so where the border lets it be seen.
-        if w >= 1.0 && h >= 1.0 && shows_through(style, border) {
-            let across = |before: f32, after: f32, size: f32| {
-                -((before / size).ceil() as i32)..=(after / size).ceil() as i32
+        let seen = clip == LayerBox::Border && shows_through(style, &ground.border)
+            || origin != ground.part(LayerBox::Padding).0;
+        if whole && !(w >= 1.0 && h >= 1.0 && seen) {
+            return match self.layer_paint(image, &style.color, x, y, w, h)? {
+                Some(drawn) => self.fill_shaped(drawn, area, outer),
+                None => Ok(()),
             };
-            for row in across(border.top, border.bottom, h) {
-                for column in across(border.left, border.right, w) {
+        }
+        // A thin box in a wide border shows many: the pattern below draws them.
+        let few = part.width / w * (part.height / h) <= 64.0;
+        if whole && few && tiles.more == (true, true) {
+            let across = |before: f32, after: f32, size: f32| {
+                -((before / size).ceil().max(0.0) as i32)..=(after / size).ceil().max(0.0) as i32
+            };
+            let right = part.x + part.width - x - w;
+            let bottom = part.y + part.height - y - h;
+            for row in across(y - part.y, bottom, h) {
+                for column in across(x - part.x, right, w) {
                     let (x, y) = (x + column as f32 * w, y + row as f32 * h);
                     let tile = rounded(x, y, w, h, [0.0; 4]);
                     self.sb
                         .push_layer(BlendMode::SrcOver, 1.0, outer, Some(&tile))
                         .map_err(encode)?;
-                    self.background_image(style, x, y, w, h, area, outer)?;
+                    if let Some(drawn) = self.layer_paint(image, &style.color, x, y, w, h)? {
+                        self.fill_shaped(drawn, area, outer)?;
+                    }
                     self.sb.pop_layer().map_err(encode)?;
                 }
             }
-        } else {
-            self.background_image(style, x, y, w, h, area, outer)?;
+            return Ok(());
         }
-        if mixes {
-            self.sb.pop_layer().map_err(encode)?;
-            self.sb.pop_layer().map_err(encode)?;
-        }
-        Ok(())
-    }
-
-    /// Fills `area` with `style`'s gradient, laid over the gradient box at
-    /// (`x`, `y`), `w` × `h`.
-    #[allow(clippy::too_many_arguments)]
-    fn background_image(
-        &mut self,
-        style: &ComputedStyle,
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        area: &Path,
-        outer: Affine,
-    ) -> Result<(), Error> {
-        let drawn = match &style.background_image {
-            BackgroundImage::None => return Ok(()),
-            BackgroundImage::Linear(g) => match self.gradient(g, &style.color, x, y, w, h)? {
-                Some(paint) => (paint, Affine::IDENTITY),
-                None => return Ok(()),
-            },
-            BackgroundImage::Radial(g) => match self.radial(g, &style.color, x, y, w, h)? {
-                Some(drawn) => drawn,
-                None => return Ok(()),
-            },
-        };
-        self.fill_shaped(drawn, area, outer)
+        self.sb
+            .push_layer(BlendMode::SrcOver, 1.0, outer, Some(area))
+            .map_err(encode)?;
+        self.draw_tiles(image, &style.color, &tiles, part, outer)?;
+        self.sb.pop_layer().map_err(encode)
     }
 
     /// A `radial-gradient()` over the box at (`x`, `y`), `w` × `h` (CSS
@@ -1252,11 +1515,7 @@ impl<'p> Painter<'p, '_> {
         w: f32,
         h: f32,
     ) -> Result<Option<(Paint, Affine)>, Error> {
-        let axis = |a: PositionAxis, size: f32| {
-            let offset = px(a.offset, size);
-            if a.from_end { size - offset } else { offset }
-        };
-        let (cx, cy) = (axis(g.center.x, w), axis(g.center.y, h));
+        let (cx, cy) = centered(g.center, w, h);
         // Distances to the sides, and the corners as offsets from the centre.
         let (left, right, top, bottom) = (cx.abs(), (w - cx).abs(), cy.abs(), (h - cy).abs());
         let corners = [(left, top), (right, top), (left, bottom), (right, bottom)];
@@ -1331,9 +1590,21 @@ impl<'p> Painter<'p, '_> {
         }
         // The gradient ray runs right from the centre; stops past 100% go
         // further out, so the circle grows to reach the last one.
-        let stops = self.stops(&g.stops, g.interpolation, current, rx, true)?;
-        let Some((stops, reach)) = stops else {
-            return Ok(None);
+        let (stops, reach) = if g.repeating {
+            let ranged = self.ranged(&g.stops, g.interpolation, current, rx, true)?;
+            let Some(ranged) = ranged else {
+                return Ok(last_color(&g.stops, current).map(|c| (c, Affine::IDENTITY)));
+            };
+            // The circle holds one turn from the centre, so the stops go
+            // round until the first is where it was.
+            let period = ranged.to - ranged.from;
+            let stops = shifted(&ranged.stops, (ranged.from / period).rem_euclid(1.0));
+            (self.intern(&stops)?, period)
+        } else {
+            match self.stops(&g.stops, g.interpolation, current, rx, true)? {
+                Some(stops) => stops,
+                None => return Ok(None),
+            }
         };
         let center = Point::new(f64::from(x + cx), f64::from(y + cy));
         let paint = Paint::RadialGradient {
@@ -1341,7 +1612,7 @@ impl<'p> Painter<'p, '_> {
             radius: f64::from(rx * reach),
             focal: None,
             stops,
-            extend: Extend::Pad,
+            extend: extend(g.repeating),
         };
         let shape = if (ry - rx).abs() <= f32::EPSILON * rx {
             Affine::IDENTITY
@@ -1370,47 +1641,9 @@ impl<'p> Painter<'p, '_> {
         if n == 0 {
             return Ok(None);
         }
-        let mut pos: Vec<Option<f32>> = list
-            .iter()
-            .map(|s| s.position.map(|p| px(p, length) / length.max(f32::EPSILON)))
-            .collect();
-        if let Some(first) = pos.first_mut()
-            && first.is_none()
-        {
-            *first = Some(0.0);
-        }
-        if let Some(last) = pos.last_mut()
-            && last.is_none()
-        {
-            *last = Some(1.0);
-        }
-        let mut max = f32::NEG_INFINITY;
-        for p in pos.iter_mut().flatten() {
-            max = max.max(*p);
-            *p = max;
-        }
-        let mut i = 0;
-        while i < n {
-            if pos.get(i).copied().flatten().is_none() {
-                let start_i = i - 1;
-                let mut end_i = i;
-                while pos.get(end_i).copied().flatten().is_none() {
-                    end_i += 1;
-                }
-                let a = pos.get(start_i).copied().flatten().unwrap_or(0.0);
-                let b = pos.get(end_i).copied().flatten().unwrap_or(1.0);
-                let steps = (end_i - start_i) as f32;
-                for k in i..end_i {
-                    if let Some(p) = pos.get_mut(k) {
-                        *p = Some(a + (b - a) * (k - start_i) as f32 / steps);
-                    }
-                }
-                i = end_i;
-            }
-            i += 1;
-        }
+        let pos = positions(list, length);
         let reach = if stretch {
-            pos.last().copied().flatten().unwrap_or(1.0).max(1.0)
+            pos.last().copied().unwrap_or(1.0).max(1.0)
         } else {
             1.0
         };
@@ -1418,33 +1651,86 @@ impl<'p> Painter<'p, '_> {
             .iter()
             .map(|s| ink(&s.color, current).unwrap_or(EngineColor::TRANSPARENT))
             .collect();
-        let mut stops = Vec::new();
-        for k in 0..n {
-            let (Some(Some(p)), Some(color)) = (pos.get(k), colors.get(k)) else {
-                continue;
-            };
-            let p = p / reach;
-            stops.push(ColorStop::new(p.clamp(0.0, 1.0), *color));
-            // Oklab is not a space the engine blends in: steps along the
-            // way, blended here, make the gradient follow it.
-            if interpolation == Interpolation::Oklab
-                && let (Some(Some(q)), Some(next)) = (pos.get(k + 1), colors.get(k + 1))
-                && q / reach > p
-            {
-                let q = q / reach;
-                const STEPS: u32 = 16;
-                for step in 1..STEPS {
-                    let t = step as f32 / STEPS as f32;
-                    let at = p + (q - p) * t;
-                    stops.push(ColorStop::new(
-                        at.clamp(0.0, 1.0),
-                        oklab_mix(*color, *next, t),
-                    ));
-                }
-            }
-        }
+        let stops: Vec<ColorStop> = blended(&pos, &colors, interpolation, reach)
+            .into_iter()
+            .map(|(at, color)| ColorStop::new(at.clamp(0.0, 1.0), color))
+            .collect();
         let stops = self.sb.intern_stops(&stops).map_err(encode)?;
         Ok(Some((stops, reach)))
+    }
+
+    /// A gradient's stops over the stretch of its ray they take, as
+    /// fractions of the ray: where the stretch starts and ends. `None` when
+    /// they lie on one point.
+    fn ranged(
+        &mut self,
+        list: &[GradientStop],
+        interpolation: Interpolation,
+        current: &Color,
+        length: f32,
+        repeating: bool,
+    ) -> Result<Option<Ranged>, Error> {
+        let pos = positions(list, length);
+        let (Some(first), Some(last)) = (pos.first().copied(), pos.last().copied()) else {
+            return Ok(None);
+        };
+        // Past the ends the last colours go on, so a wider stretch is the
+        // same gradient unless it repeats.
+        let (from, to) = if repeating {
+            (first, last)
+        } else {
+            (first.min(0.0), last.max(1.0))
+        };
+        if to - from <= 1e-5 {
+            return Ok(None);
+        }
+        let colors: Vec<EngineColor> = list
+            .iter()
+            .map(|s| ink(&s.color, current).unwrap_or(EngineColor::TRANSPARENT))
+            .collect();
+        let stops = blended(&pos, &colors, interpolation, 1.0)
+            .into_iter()
+            .map(|(at, color)| (((at - from) / (to - from)).clamp(0.0, 1.0), color))
+            .collect();
+        Ok(Some(Ranged { stops, from, to }))
+    }
+
+    /// Records stops as the scene takes them.
+    fn intern(
+        &mut self,
+        stops: &[(f32, EngineColor)],
+    ) -> Result<otf_2d_engine_scene::StopsRef, Error> {
+        let stops: Vec<ColorStop> = stops
+            .iter()
+            .map(|(at, color)| ColorStop::new(*at, *color))
+            .collect();
+        self.sb.intern_stops(&stops).map_err(encode)
+    }
+
+    /// A `conic-gradient()` over the box at (`x`, `y`), `w` × `h` (CSS
+    /// Images 4 §3.3).
+    fn conic(
+        &mut self,
+        g: &ConicGradient,
+        current: &Color,
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+    ) -> Result<Option<Paint>, Error> {
+        // Positions are percentages, so any length will do for the ray.
+        let ranged = self.ranged(&g.stops, g.interpolation, current, 1.0, g.repeating)?;
+        let Some(ranged) = ranged else {
+            return Ok(last_color(&g.stops, current));
+        };
+        let (cx, cy) = centered(g.center, w, h);
+        Ok(Some(Paint::ConicGradient {
+            center: Point::new(f64::from(x + cx), f64::from(y + cy)),
+            start_angle: f64::from(g.from).to_radians(),
+            turns: (f64::from(ranged.from), f64::from(ranged.to)),
+            stops: self.intern(&ranged.stops)?,
+            extend: extend(g.repeating),
+        }))
     }
 
     /// A `linear-gradient()` over the box at (`x`, `y`), `w` × `h` (CSS
@@ -1491,8 +1777,29 @@ impl<'p> Painter<'p, '_> {
             f64::from(cy - c * length / 2.0),
         );
 
-        // Stop positions (CSS Images 3 §3.5.3). A linear gradient's line
-        // stays put: stops past its end are clamped to it.
+        // Stop positions (CSS Images 3 §3.5.3). Those past the line's ends
+        // move the ends out, and a repeating gradient's are its first and
+        // last stop.
+        let pos = positions(&g.stops, length);
+        if g.repeating || pos.iter().any(|p| !(0.0..=1.0).contains(p)) {
+            let ranged = self.ranged(&g.stops, g.interpolation, current, length, g.repeating)?;
+            let Some(ranged) = ranged else {
+                return Ok(last_color(&g.stops, current));
+            };
+            let along = |t: f32| {
+                let t = f64::from(t);
+                Point::new(
+                    start.x + (end.x - start.x) * t,
+                    start.y + (end.y - start.y) * t,
+                )
+            };
+            return Ok(Some(Paint::LinearGradient {
+                start: along(ranged.from),
+                end: along(ranged.to),
+                stops: self.intern(&ranged.stops)?,
+                extend: extend(g.repeating),
+            }));
+        }
         let Some((stops, _)) = self.stops(&g.stops, g.interpolation, current, length, false)?
         else {
             return Ok(None);
@@ -1967,13 +2274,20 @@ impl<'p> Painter<'p, '_> {
         // The element of the last run, still open.
         let mut element = None;
         let mut tagged = false;
-        for line in lines {
+        for (number, line) in (text.lines.start..).zip(lines) {
             let mut runs: Vec<&PositionedRun> = line.runs.iter().collect();
             if self.tags.is_some() {
                 // Read as written, not from left to right.
                 runs.sort_by_key(|r| (r.ellipsis, r.range.start));
             }
             for run in runs {
+                if let Some(Stencil {
+                    of: Some((spans, on)),
+                }) = &self.stencil
+                    && !(*on == number && run.span.is_some_and(|i| spans.contains(&i)))
+                {
+                    continue;
+                }
                 let span = match run.span {
                     Some(i) => text.spans.get(i),
                     None => Some(&text.base),
@@ -1992,7 +2306,11 @@ impl<'p> Painter<'p, '_> {
                     continue;
                 };
                 let style = self.style(span.style).clone();
-                let Some(color) = ink(&style.color, &Color::black()) else {
+                let color = match &self.stencil {
+                    Some(_) => Some(EngineColor::BLACK),
+                    None => ink(&style.text_fill_color, &style.color),
+                };
+                let Some(color) = color else {
                     continue;
                 };
                 if run.glyphs.is_empty() {
@@ -2056,7 +2374,10 @@ impl<'p> Painter<'p, '_> {
                     letter_spacing,
                     ..TextRun::new(font, span.size, paint, &glyphs)
                 };
-                let shadows = text_shadows(&style);
+                let shadows = match &self.stencil {
+                    Some(_) => Vec::new(),
+                    None => text_shadows(&style),
+                };
                 // The layer casts its shadows at its content's opacity;
                 // CSS casts text's as if it were opaque. Text that is not
                 // casts from an opaque copy off the page.
@@ -2105,7 +2426,11 @@ impl<'p> Painter<'p, '_> {
                 for d in decorations {
                     // The decorating box's colour, style and thickness.
                     let owner = self.style(d.style).clone();
-                    let Some(dcolor) = ink(&owner.text_decoration_color, &owner.color) else {
+                    let dcolor = match &self.stencil {
+                        Some(_) => Some(EngineColor::BLACK),
+                        None => ink(&owner.text_decoration_color, &owner.color),
+                    };
+                    let Some(dcolor) = dcolor else {
                         continue;
                     };
                     let metric = if d.underline {
@@ -2247,9 +2572,10 @@ impl<'p> Painter<'p, '_> {
         b: &InlineBox,
         ox: f32,
         oy: f32,
-        lines: &std::ops::Range<usize>,
+        text: &Text,
         outer: Affine,
     ) -> Result<(), Error> {
+        let lines = &text.lines;
         let style = self.style(b.style);
         let sliced = style.box_decoration_break == BoxDecorationBreak::Slice;
         let whole: f32 = b.pieces.iter().map(|p| p.width).sum();
@@ -2271,16 +2597,15 @@ impl<'p> Painter<'p, '_> {
             let cut = [!piece.left, false, !piece.right, false];
             self.shadows(style, false, x, y, w, h, r, cut, outer)?;
             let area = rounded(x, y, w, h, r);
-            self.background_fill(
-                style,
-                &Sides::default(),
-                x + image_x,
-                y,
-                image_w,
-                h,
-                &area,
-                outer,
-            )?;
+            let ground = Ground {
+                bounds: Rect::new(x + image_x, y, image_w, h),
+                r: [0.0; 4],
+                border: Sides::default(),
+                padding: Sides::default(),
+                area: &area,
+                inside: Inside::Inline(text, b, piece.line, (ox, oy)),
+            };
+            self.background_fill(style, &ground, outer)?;
             let sides = Sides {
                 left: if piece.left { b.border.left } else { 0.0 },
                 right: if piece.right { b.border.right } else { 0.0 },
@@ -2406,9 +2731,12 @@ impl Visitor for Painter<'_, '_> {
     }
 
     fn own_box(&mut self, at: &Place<'_>) -> Result<(), Error> {
+        if self.stencil.is_some() {
+            return Ok(());
+        }
         let style = self.style(at.frag.style);
         let RoundRect { x, y, w, h, r } = at.shape;
-        self.background(style, x, y, w, h, r, at.frag, at.space)?;
+        self.background(style, x, y, w, h, r, at, at.space)?;
         // The table draws the lines a collapsing cell has half of.
         if collapsing(style) {
             return Ok(());
@@ -2417,6 +2745,9 @@ impl Visitor for Painter<'_, '_> {
     }
 
     fn replaced(&mut self, at: &Place<'_>) -> Result<(), Error> {
+        if self.stencil.is_some() {
+            return Ok(());
+        }
         let frag = at.frag;
         match &frag.content {
             Content::Vector { vector, clip } => {
@@ -2463,6 +2794,9 @@ impl Visitor for Painter<'_, '_> {
         y: f32,
         outer: Affine,
     ) -> Result<(), Error> {
+        if self.stencil.is_some() {
+            return Ok(());
+        }
         for border in borders {
             let owner = self.style(border.owner);
             let Some(color) = ink(&border.color, &owner.color) else {
@@ -2506,7 +2840,10 @@ impl Visitor for Painter<'_, '_> {
         y: f32,
         space: Affine,
     ) -> Result<(), Error> {
-        self.pieces(b, x, y, &text.lines, space)
+        if self.stencil.is_some() {
+            return Ok(());
+        }
+        self.pieces(b, x, y, text, space)
     }
 
     fn lines(
@@ -2671,6 +3008,154 @@ fn variation_coords(face: &Face) -> Vec<f32> {
         .collect()
 }
 
+/// A gradient's stops over a stretch of its ray, from 0 to 1 along it.
+struct Ranged {
+    stops: Vec<(f32, EngineColor)>,
+    from: f32,
+    to: f32,
+}
+
+/// Value `i` of a list that repeats until every image has one.
+fn nth<T: Copy>(list: &[T], i: usize, initial: T) -> T {
+    let i = i.checked_rem(list.len()).unwrap_or(0);
+    list.get(i).copied().unwrap_or(initial)
+}
+
+fn extend(repeating: bool) -> Extend {
+    if repeating {
+        Extend::Repeat
+    } else {
+        Extend::Pad
+    }
+}
+
+/// A gradient's centre in its box.
+fn centered(center: GradientCenter, w: f32, h: f32) -> (f32, f32) {
+    let axis = |a: PositionAxis, size: f32| {
+        let offset = px(a.offset, size);
+        if a.from_end { size - offset } else { offset }
+    };
+    (axis(center.x, w), axis(center.y, h))
+}
+
+/// What a repeating gradient with no length paints.
+fn last_color(stops: &[GradientStop], current: &Color) -> Option<Paint> {
+    ink(&stops.last()?.color, current).map(solid)
+}
+
+/// Where a gradient's stops are, as fractions of a ray `length` px long
+/// (CSS Images 3 §3.5.3): none before the one it follows, and those without
+/// a position spread evenly.
+fn positions(list: &[GradientStop], length: f32) -> Vec<f32> {
+    let n = list.len();
+    let mut pos: Vec<Option<f32>> = list
+        .iter()
+        .map(|s| s.position.map(|p| px(p, length) / length.max(f32::EPSILON)))
+        .collect();
+    if let Some(first) = pos.first_mut()
+        && first.is_none()
+    {
+        *first = Some(0.0);
+    }
+    if let Some(last) = pos.last_mut()
+        && last.is_none()
+    {
+        *last = Some(1.0);
+    }
+    let mut max = f32::NEG_INFINITY;
+    for p in pos.iter_mut().flatten() {
+        max = max.max(*p);
+        *p = max;
+    }
+    let mut i = 0;
+    while i < n {
+        if pos.get(i).copied().flatten().is_none() {
+            let start_i = i - 1;
+            let mut end_i = i;
+            while pos.get(end_i).copied().flatten().is_none() {
+                end_i += 1;
+            }
+            let a = pos.get(start_i).copied().flatten().unwrap_or(0.0);
+            let b = pos.get(end_i).copied().flatten().unwrap_or(1.0);
+            let steps = (end_i - start_i) as f32;
+            for k in i..end_i {
+                if let Some(p) = pos.get_mut(k) {
+                    *p = Some(a + (b - a) * (k - start_i) as f32 / steps);
+                }
+            }
+            i = end_i;
+        }
+        i += 1;
+    }
+    pos.into_iter().map(|p| p.unwrap_or(0.0)).collect()
+}
+
+/// Stops at `pos` ÷ `reach`, with steps between them where the engine does
+/// not blend in the space asked for: blended here, they make the gradient
+/// follow it.
+fn blended(
+    pos: &[f32],
+    colors: &[EngineColor],
+    interpolation: Interpolation,
+    reach: f32,
+) -> Vec<(f32, EngineColor)> {
+    const STEPS: u32 = 16;
+    let mix = match interpolation {
+        Interpolation::Srgb => None,
+        Interpolation::Oklab => Some(oklab_mix as fn(_, _, _) -> _),
+        Interpolation::Oklch => Some(oklch_mix as fn(_, _, _) -> _),
+    };
+    let mut out = Vec::new();
+    for (k, (p, color)) in pos.iter().zip(colors).enumerate() {
+        let p = p / reach;
+        out.push((p, *color));
+        if let Some(mix) = mix
+            && let (Some(q), Some(next)) = (pos.get(k + 1), colors.get(k + 1))
+            && q / reach > p
+        {
+            let q = q / reach;
+            for step in 1..STEPS {
+                let t = step as f32 / STEPS as f32;
+                out.push((p + (q - p) * t, mix(*color, *next, t)));
+            }
+        }
+    }
+    out
+}
+
+/// One turn of a repeating gradient's stops, `by` of a turn later.
+fn shifted(stops: &[(f32, EngineColor)], by: f32) -> Vec<(f32, EngineColor)> {
+    if by <= 1e-5 || by >= 1.0 - 1e-5 {
+        return stops.to_vec();
+    }
+    // The colour where the turn is cut.
+    let cut = 1.0 - by;
+    let mut seam = stops.last().map_or(EngineColor::TRANSPARENT, |s| s.1);
+    for pair in stops.windows(2) {
+        if let [(p, a), (q, b)] = pair
+            && *p <= cut
+            && cut < *q
+        {
+            seam = srgb_mix(*a, *b, (cut - p) / (q - p));
+        }
+    }
+    let mut out = vec![(0.0, seam)];
+    out.extend(
+        stops
+            .iter()
+            .filter(|s| s.0 > cut)
+            .map(|(p, c)| (p - cut, *c)),
+    );
+    out.extend(
+        stops
+            .iter()
+            .filter(|s| s.0 <= cut)
+            .map(|(p, c)| (p + by, *c)),
+    );
+    out.push((1.0, seam));
+    out
+}
+
 /// Linear sRGB to Oklab (Björn Ottosson's matrices).
 fn to_oklab([r, g, b]: [f32; 3]) -> [f32; 3] {
     let l = 0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_995 * b;
@@ -2711,6 +3196,68 @@ fn oklab_mix(a: EngineColor, b: EngineColor, t: f32) -> EngineColor {
     let lab = [mix(la[0], lb[0]), mix(la[1], lb[1]), mix(la[2], lb[2])];
     let [r, g, b] = from_oklab(lab);
     EngineColor::from_rgba_f32(r.max(0.0), g.max(0.0), b.max(0.0), alpha)
+}
+
+/// The colour `t` of the way from `a` to `b` in premultiplied Oklch, the
+/// shorter way round the hues (CSS Color 4 §12.4). A grey has no hue and
+/// takes the other colour's.
+fn oklch_mix(a: EngineColor, b: EngineColor, t: f32) -> EngineColor {
+    let polar = |c: EngineColor| {
+        let [r, g, b, alpha] = c.to_straight();
+        let [l, x, y] = to_oklab([r, g, b]);
+        (l, x.hypot(y), y.atan2(x), alpha)
+    };
+    let ((la, ca, mut ha, aa), (lb, cb, mut hb, ab)) = (polar(a), polar(b));
+    const GREY: f32 = 1e-3;
+    let none = |chroma: f32, alpha: f32| chroma < GREY || alpha <= 0.0;
+    if none(ca, aa) {
+        ha = hb;
+    } else if none(cb, ab) {
+        hb = ha;
+    }
+    let mut turn = hb - ha;
+    if turn > std::f32::consts::PI {
+        turn -= std::f32::consts::TAU;
+    } else if turn < -std::f32::consts::PI {
+        turn += std::f32::consts::TAU;
+    }
+    let alpha = aa + (ab - aa) * t;
+    if alpha <= 0.0 {
+        return EngineColor::TRANSPARENT;
+    }
+    let mix = |x: f32, y: f32| (x * aa + (y * ab - x * aa) * t) / alpha;
+    let (l, c, h) = (mix(la, lb), mix(ca, cb), ha + turn * t);
+    let [r, g, b] = from_oklab([l, c * h.cos(), c * h.sin()]);
+    EngineColor::from_rgba_f32(r.max(0.0), g.max(0.0), b.max(0.0), alpha)
+}
+
+/// The colour `t` of the way from `a` to `b`, blended as the engine blends
+/// stops: gamma-encoded and premultiplied.
+fn srgb_mix(a: EngineColor, b: EngineColor, t: f32) -> EngineColor {
+    let encode = |v: f32| {
+        if v <= 0.003_130_8 {
+            v * 12.92
+        } else {
+            1.055 * v.powf(1.0 / 2.4) - 0.055
+        }
+    };
+    let decode = |v: f32| {
+        if v <= 0.040_45 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let ([ar, ag, ab, aa], [br, bg, bb, ba]) = (a.to_straight(), b.to_straight());
+    let alpha = aa + (ba - aa) * t;
+    if alpha <= 0.0 {
+        return EngineColor::TRANSPARENT;
+    }
+    let mix = |x: f32, y: f32| {
+        let (x, y) = (encode(x) * aa, encode(y) * ba);
+        decode((x + (y - x) * t) / alpha)
+    };
+    EngineColor::from_rgba_f32(mix(ar, br), mix(ag, bg), mix(ab, bb), alpha)
 }
 
 #[cfg(test)]

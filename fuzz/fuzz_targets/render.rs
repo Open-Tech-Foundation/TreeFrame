@@ -179,7 +179,7 @@ fn fragments(tree: &Tree, r: &Resources, options: &ComposeOptions) -> bool {
     let cancel = CancelToken::new();
     let sizes = ImageSizes {
         sizes: (0..=paths.len()).map(|i| (i, (2.0, 2.0))).collect(),
-        masks: [("a".to_owned(), paths.len())].into(),
+        named: [("a".to_owned(), paths.len())].into(),
     };
     let (mut plain, mut tagged) = (Registry::new(), Registry::new());
     let meaning = AccessTree::new(tree, &page.styles);

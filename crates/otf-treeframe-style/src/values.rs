@@ -603,6 +603,8 @@ pub enum Interpolation {
     Srgb,
     /// Oklab, as Tailwind asks for.
     Oklab,
+    /// Oklch, the shorter way round the hues.
+    Oklch,
 }
 
 /// A gradient stop.
@@ -623,6 +625,8 @@ pub struct LinearGradient {
     pub interpolation: Interpolation,
     /// Its stops, at least two.
     pub stops: Vec<GradientStop>,
+    /// `repeating-linear-gradient()`.
+    pub repeating: bool,
 }
 
 /// A `radial-gradient()`'s ending shape.
@@ -712,6 +716,8 @@ pub struct RadialGradient {
     pub interpolation: Interpolation,
     /// Its stops, at least two.
     pub stops: Vec<GradientStop>,
+    /// `repeating-radial-gradient()`.
+    pub repeating: bool,
 }
 
 /// What comes before a `radial-gradient()`'s stops: what Tailwind keeps in
@@ -725,15 +731,19 @@ pub(crate) struct RadialPrelude {
     pub(crate) interpolation: Option<Interpolation>,
 }
 
-/// `background-image`.
+/// A `conic-gradient()` (CSS Images 4 §3.3).
 #[derive(Clone, Debug, PartialEq)]
-pub enum BackgroundImage {
-    /// `none`.
-    None,
-    /// A linear gradient.
-    Linear(LinearGradient),
-    /// A radial gradient.
-    Radial(RadialGradient),
+pub struct ConicGradient {
+    /// Where it starts, in degrees clockwise from straight up.
+    pub from: f32,
+    /// Its centre, in the gradient box.
+    pub center: GradientCenter,
+    /// The space it blends in.
+    pub interpolation: Interpolation,
+    /// Its stops, at least two; a position is a percentage of a turn.
+    pub stops: Vec<GradientStop>,
+    /// `repeating-conic-gradient()`.
+    pub repeating: bool,
 }
 
 /// One shadow of a `text-shadow` list (CSS Text Decoration 4 §4).
@@ -763,24 +773,30 @@ pub struct DropShadow {
     pub color: Color,
 }
 
-/// One layer of a `mask-image` list.
+/// One layer of a `background-image` or a `mask-image` list.
 #[derive(Clone, Debug, PartialEq)]
-pub enum MaskImage {
+#[non_exhaustive]
+pub enum LayerImage {
+    /// `none` among other layers (`background-image` only).
+    None,
     /// A linear gradient.
     Linear(LinearGradient),
     /// A radial gradient.
     Radial(RadialGradient),
+    /// A conic gradient.
+    Conic(ConicGradient),
     /// `url(…)`: an image, by its key in the render resources.
     Url(String),
 }
 
-impl MaskImage {
+impl LayerImage {
     /// The gradient's stops.
     pub(crate) fn stops(&self) -> &[GradientStop] {
         match self {
             Self::Linear(g) => &g.stops,
             Self::Radial(g) => &g.stops,
-            Self::Url(_) => &[],
+            Self::Conic(g) => &g.stops,
+            Self::Url(_) | Self::None => &[],
         }
     }
 
@@ -815,9 +831,9 @@ pub enum MaskMode {
     Luminance,
 }
 
-/// `mask-size`.
+/// `background-size` and `mask-size`.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum MaskSize {
+pub enum LayerSize {
     /// `cover`.
     Cover,
     /// `contain`.
@@ -827,18 +843,45 @@ pub enum MaskSize {
     Lengths(LengthAuto, LengthAuto),
 }
 
-/// `mask-repeat`, on each axis.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MaskRepeat {
-    /// Whether it repeats across.
-    pub x: bool,
-    /// Whether it repeats down.
-    pub y: bool,
+impl LayerSize {
+    /// `auto`.
+    pub const AUTO: Self = Self::Lengths(LengthAuto::Auto, LengthAuto::Auto);
 }
 
-/// `mask-origin` and `mask-clip`: a box of the element.
+/// How a layer's image repeats along one axis (CSS Backgrounds 3 §2.4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MaskBox {
+pub enum Repeat {
+    /// `repeat`.
+    Repeat,
+    /// `no-repeat`.
+    NoRepeat,
+    /// `space`: as many whole images as fit, spread out.
+    Space,
+    /// `round`: resized until a whole number fits.
+    Round,
+}
+
+/// `background-repeat` and `mask-repeat`, on each axis.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LayerRepeat {
+    /// Across.
+    pub x: Repeat,
+    /// Down.
+    pub y: Repeat,
+}
+
+impl LayerRepeat {
+    /// `repeat`.
+    pub const BOTH: Self = Self {
+        x: Repeat::Repeat,
+        y: Repeat::Repeat,
+    };
+}
+
+/// The box of the element that `background-origin`, `background-clip`,
+/// `mask-origin` and `mask-clip` name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LayerBox {
     /// `border-box`.
     Border,
     /// `padding-box`.
@@ -847,6 +890,8 @@ pub enum MaskBox {
     Content,
     /// `no-clip` (`mask-clip` only).
     NoClip,
+    /// `text`: the text inside (`background-clip` only).
+    Text,
 }
 
 /// `isolation`.
@@ -1565,46 +1610,78 @@ pub(crate) fn visible_drop_shadows(mut list: Vec<DropShadow>) -> Vec<DropShadow>
     list
 }
 
-/// The most layers a mask has: Tailwind's classes make six.
-const MAX_MASKS: usize = 16;
+/// The most layers a background or a mask has: Tailwind's mask classes make
+/// six.
+const MAX_LAYERS: usize = 16;
+
+/// `one` of each layer in the comma list of `property`.
+fn layers<T>(
+    property: &str,
+    text: &str,
+    one: impl Fn(&str) -> Result<T, String>,
+) -> Result<Vec<T>, String> {
+    let parts = commas(text);
+    if parts.is_empty() || parts.len() > MAX_LAYERS {
+        return Err(format!("{property} takes 1 to {MAX_LAYERS} layers"));
+    }
+    parts.into_iter().map(one).collect()
+}
+
+/// The key in a `url(…)`, its quotes left out.
+fn url(property: &str, text: &str) -> Option<Result<String, String>> {
+    let (name, key) = function(text)?;
+    if name != "url" {
+        return None;
+    }
+    let key = key.trim();
+    let key = ['"', '\'']
+        .iter()
+        .find_map(|q| key.strip_prefix(*q)?.strip_suffix(*q))
+        .unwrap_or(key);
+    Some(if key.is_empty() {
+        Err(format!("{property} url() names no image"))
+    } else {
+        Ok(key.to_owned())
+    })
+}
+
+/// `background-image`: none is an empty list.
+pub(crate) fn background_image(text: &str) -> Result<Vec<LayerImage>, String> {
+    const NAME: &str = "background-image";
+    if text.trim() == "none" {
+        return Ok(Vec::new());
+    }
+    layers(NAME, text, |part| match part {
+        "none" => Ok(LayerImage::None),
+        _ => layer_image(NAME, part),
+    })
+}
 
 /// `mask-image`.
-pub(crate) fn mask_image(text: &str) -> Result<Vec<MaskImage>, String> {
+pub(crate) fn mask_image(text: &str) -> Result<Vec<LayerImage>, String> {
+    const NAME: &str = "mask-image";
     if text.trim().eq_ignore_ascii_case("none") {
         return Ok(Vec::new());
     }
-    let parts = commas(text);
-    if parts.is_empty() || parts.len() > MAX_MASKS {
-        return Err(format!("mask-image takes 1 to {MAX_MASKS} layers"));
-    }
-    parts
-        .into_iter()
-        .map(|part| match function(part) {
-            Some((name, key)) if name == "url" => {
-                let key = key.trim();
-                let key = ['"', '\'']
-                    .iter()
-                    .find_map(|q| key.strip_prefix(*q)?.strip_suffix(*q))
-                    .unwrap_or(key);
-                if key.is_empty() {
-                    return Err("mask-image url() names no image".to_owned());
-                }
-                Ok(MaskImage::Url(key.to_owned()))
-            }
-            _ => match background_image(part) {
-                Ok(BackgroundImage::Linear(g)) => Ok(MaskImage::Linear(g)),
-                Ok(BackgroundImage::Radial(g)) => Ok(MaskImage::Radial(g)),
-                Ok(BackgroundImage::None) => {
-                    Err("mask-image: `none` stands alone, not in a list".to_owned())
-                }
-                Err(e) => Err(e.replacen("background-image", "mask-image", 1)),
-            },
-        })
-        .collect()
+    layers(NAME, text, |part| match part {
+        "none" => Err("mask-image: `none` stands alone, not in a list".to_owned()),
+        _ => layer_image(NAME, part),
+    })
+}
+
+/// `background-size`.
+pub(crate) fn background_size(text: &str) -> Result<Vec<LayerSize>, String> {
+    layers("background-size", text, |t| {
+        layer_size("background-size", t)
+    })
 }
 
 /// `mask-size`.
-pub(crate) fn mask_size(text: &str) -> Result<MaskSize, String> {
+pub(crate) fn mask_size(text: &str) -> Result<LayerSize, String> {
+    layer_size("mask-size", text)
+}
+
+fn layer_size(property: &str, text: &str) -> Result<LayerSize, String> {
     let one = |word: &str| -> Result<LengthAuto, String> {
         if word == "auto" {
             Ok(LengthAuto::Auto)
@@ -1613,31 +1690,222 @@ pub(crate) fn mask_size(text: &str) -> Result<MaskSize, String> {
         }
     };
     match words(text).as_slice() {
-        ["cover"] => Ok(MaskSize::Cover),
-        ["contain"] => Ok(MaskSize::Contain),
-        [w] => Ok(MaskSize::Lengths(one(w)?, LengthAuto::Auto)),
-        [w, h] => Ok(MaskSize::Lengths(one(w)?, one(h)?)),
-        _ => Err(format!("mask-size \"{}\"", text.trim())),
+        ["cover"] => Ok(LayerSize::Cover),
+        ["contain"] => Ok(LayerSize::Contain),
+        [w] => Ok(LayerSize::Lengths(one(w)?, LengthAuto::Auto)),
+        [w, h] => Ok(LayerSize::Lengths(one(w)?, one(h)?)),
+        _ => Err(format!("{property} \"{}\"", text.trim())),
     }
 }
 
-/// `mask-repeat`.
-pub(crate) fn mask_repeat(text: &str) -> Result<MaskRepeat, String> {
-    let one = |word: &str| match word {
-        "repeat" => Ok(true),
-        "no-repeat" => Ok(false),
-        _ => Err(format!(
-            "mask-repeat \"{word}\" (TreeFrame has repeat and no-repeat)"
-        )),
+/// `background-position`.
+pub(crate) fn background_position(text: &str) -> Result<Vec<GradientCenter>, String> {
+    layers("background-position", text, |part| {
+        // Only backgrounds take three values: one side has no offset.
+        let all = words(part);
+        let [a, b, c] = all.as_slice() else {
+            return position(part);
+        };
+        let side = |w: &str| matches!(w, "left" | "right" | "top" | "bottom");
+        let first = if side(b) || *b == "center" { 1 } else { 2 };
+        let full = if first == 1 {
+            // `center top 10px` keeps its keyword without an offset.
+            [*a, if *a == "center" { "" } else { "0px" }, b, c]
+        } else {
+            [*a, b, c, if *c == "center" { "" } else { "0px" }]
+        };
+        three_values(full).ok_or_else(|| format!("\"{part}\" is not a position"))
+    })
+}
+
+/// A position of two sides, each with its offset; `center` has none.
+fn three_values([k1, o1, k2, o2]: [&str; 4]) -> Option<GradientCenter> {
+    let edge = |keyword: &str, offset: &str, horizontal: bool| {
+        let base = axis_value(keyword, horizontal)?;
+        match (keyword, offset) {
+            ("center", "") => Some(base),
+            ("left" | "right" | "top" | "bottom", o) if !o.is_empty() => Some(PositionAxis {
+                offset: length(o).ok()?,
+                from_end: base.from_end,
+            }),
+            _ => None,
+        }
     };
+    let vertical = |k: &str| matches!(k, "top" | "bottom");
+    let horizontal = |k: &str| matches!(k, "left" | "right");
+    let ((kx, ox), (ky, oy)) = if vertical(k1) || horizontal(k2) {
+        ((k2, o2), (k1, o1))
+    } else {
+        ((k1, o1), (k2, o2))
+    };
+    Some(GradientCenter {
+        x: edge(kx, ox, true)?,
+        y: edge(ky, oy, false)?,
+    })
+}
+
+/// `background-repeat`.
+pub(crate) fn background_repeat(text: &str) -> Result<Vec<LayerRepeat>, String> {
+    layers("background-repeat", text, |t| {
+        layer_repeat("background-repeat", t)
+    })
+}
+
+/// `mask-repeat`.
+pub(crate) fn mask_repeat(text: &str) -> Result<LayerRepeat, String> {
+    layer_repeat("mask-repeat", text)
+}
+
+fn layer_repeat(property: &str, text: &str) -> Result<LayerRepeat, String> {
+    let one = |word: &str| keyword(word, REPEAT, property);
     let (x, y) = match words(text).as_slice() {
-        ["repeat-x"] => (true, false),
-        ["repeat-y"] => (false, true),
+        ["repeat-x"] => (Repeat::Repeat, Repeat::NoRepeat),
+        ["repeat-y"] => (Repeat::NoRepeat, Repeat::Repeat),
         [both] => (one(both)?, one(both)?),
         [x, y] => (one(x)?, one(y)?),
-        _ => return Err(format!("mask-repeat \"{}\"", text.trim())),
+        _ => return Err(format!("{property} \"{}\"", text.trim())),
     };
-    Ok(MaskRepeat { x, y })
+    Ok(LayerRepeat { x, y })
+}
+
+const REPEAT: &[(&str, Repeat)] = &[
+    ("repeat", Repeat::Repeat),
+    ("no-repeat", Repeat::NoRepeat),
+    ("space", Repeat::Space),
+    ("round", Repeat::Round),
+];
+
+/// `background-origin`.
+pub(crate) fn background_origin(text: &str) -> Result<Vec<LayerBox>, String> {
+    layers("background-origin", text, |t| {
+        keyword(t, MASK_ORIGIN, "background-origin")
+    })
+}
+
+/// `background-clip`.
+pub(crate) fn background_clip(text: &str) -> Result<Vec<LayerBox>, String> {
+    layers("background-clip", text, |t| match t {
+        "text" => Ok(LayerBox::Text),
+        _ => keyword(t, MASK_ORIGIN, "background-clip"),
+    })
+}
+
+/// What the `background` shorthand sets (CSS Backgrounds 3 §2.10): every
+/// property of it, those left out to their initial values.
+#[derive(Debug)]
+pub(crate) struct Background {
+    pub(crate) color: Color,
+    pub(crate) image: Vec<LayerImage>,
+    pub(crate) position: Vec<GradientCenter>,
+    pub(crate) size: Vec<LayerSize>,
+    pub(crate) repeat: Vec<LayerRepeat>,
+    pub(crate) origin: Vec<LayerBox>,
+    pub(crate) clip: Vec<LayerBox>,
+}
+
+pub(crate) fn background(text: &str) -> Result<Background, String> {
+    let mut out = Background {
+        color: Color::transparent(),
+        image: Vec::new(),
+        position: Vec::new(),
+        size: Vec::new(),
+        repeat: Vec::new(),
+        origin: Vec::new(),
+        clip: Vec::new(),
+    };
+    let parts = commas(text);
+    let last = parts.len().saturating_sub(1);
+    if parts.is_empty() || parts.len() > MAX_LAYERS {
+        return Err(format!("background takes 1 to {MAX_LAYERS} layers"));
+    }
+    for (i, part) in parts.iter().enumerate() {
+        // `/` needs no spaces around it.
+        let mut all = Vec::new();
+        for word in words(part) {
+            match word.split_once('/') {
+                Some((a, b)) if !word.contains('(') => {
+                    all.extend([a, "/", b].into_iter().filter(|w| !w.is_empty()));
+                }
+                _ => all.push(word),
+            }
+        }
+        let (mut image, mut repeat, mut color) = (None, Vec::new(), None);
+        let (mut at, mut size, mut boxes) = (Vec::new(), Vec::new(), Vec::new());
+        let mut sizing = false;
+        let is_repeat = |w: &str| layer_repeat("", w).is_ok();
+        for word in all {
+            let is_size =
+                matches!(word, "cover" | "contain" | "auto") || non_negative(word).is_ok();
+            if word == "/" && !at.is_empty() && !sizing {
+                sizing = true;
+            } else if sizing && is_size && size.len() < 2 {
+                size.push(word);
+            } else if image.is_none() && (word == "none" || word.contains("gradient(")) {
+                image = Some(match word {
+                    "none" => LayerImage::None,
+                    _ => layer_image("background-image", word)?,
+                });
+            } else if image.is_none() && function(word).is_some_and(|(name, _)| name == "url") {
+                image = Some(layer_image("background-image", word)?);
+            } else if is_repeat(word) && repeat.len() < 2 {
+                repeat.push(word);
+            } else if word == "scroll" || word == "local" {
+                // Nothing scrolls.
+            } else if let Ok(part) = background_clip(word)
+                && boxes.len() < 2
+            {
+                boxes.extend(part);
+            } else if !sizing && (axis_value(word, true).or(axis_value(word, false))).is_some() {
+                at.push(word);
+            } else if color.is_none() && i == last {
+                color = Some(self::color(word)?);
+            } else {
+                return Err(format!("background \"{}\"", part.trim()));
+            }
+        }
+        if sizing && size.is_empty() {
+            return Err(format!(
+                "background \"{}\" has no size after /",
+                part.trim()
+            ));
+        }
+        if let Some(color) = color {
+            out.color = color;
+        }
+        out.image.push(image.unwrap_or(LayerImage::None));
+        let start = PositionAxis::start(Length::Percent(0.0));
+        out.position.push(if at.is_empty() {
+            GradientCenter { x: start, y: start }
+        } else {
+            background_position(&at.join(" "))?
+                .pop()
+                .unwrap_or(GradientCenter::CENTER)
+        });
+        out.size.push(if size.is_empty() {
+            LayerSize::AUTO
+        } else {
+            layer_size("background-size", &size.join(" "))?
+        });
+        out.repeat.push(if repeat.is_empty() {
+            LayerRepeat::BOTH
+        } else {
+            layer_repeat("background-repeat", &repeat.join(" "))?
+        });
+        // One box is both, two are the origin and the clip; `text` only clips.
+        let (origin, clip) = match boxes.as_slice() {
+            [] => (LayerBox::Padding, LayerBox::Border),
+            [LayerBox::Text] => (LayerBox::Padding, LayerBox::Text),
+            [LayerBox::Text, one] => (*one, LayerBox::Text),
+            [one] => (*one, *one),
+            [one, two, ..] => (*one, *two),
+        };
+        out.origin.push(origin);
+        out.clip.push(clip);
+    }
+    if out.image.iter().all(|i| *i == LayerImage::None) {
+        out.image.clear();
+    }
+    Ok(out)
 }
 
 /// A font family list, names unquoted.
@@ -1838,6 +2106,7 @@ pub(crate) fn default_interpolation(all_srgb: bool) -> Interpolation {
 fn interpolation_space(space: &str) -> Result<Interpolation, String> {
     match space.trim() {
         "oklab" => Ok(Interpolation::Oklab),
+        "oklch" | "oklch shorter hue" => Ok(Interpolation::Oklch),
         "srgb" => Ok(Interpolation::Srgb),
         other => Err(format!("gradient colour space \"{other}\"")),
     }
@@ -1847,25 +2116,36 @@ fn interpolation_space(space: &str) -> Result<Interpolation, String> {
 /// sRGB-interpolating.
 fn gradient_stops<'a>(
     parts: impl Iterator<Item = &'a str>,
+    place: impl Fn(&str) -> Result<Length, String>,
 ) -> Result<(Vec<GradientStop>, bool), String> {
     let mut stops = Vec::new();
     let mut all_srgb = true;
     for part in parts {
         let mut stop_words = words(part);
-        let position = match stop_words.last() {
-            Some(last) if stop_words.len() > 1 && length(last).is_ok() => {
-                let position = length(last)?;
-                stop_words.pop();
-                Some(position)
-            }
-            _ => None,
-        };
+        // One position, or two for a stretch of one colour.
+        let mut positions = Vec::new();
+        while let Some(last) = stop_words.last()
+            && stop_words.len() > 1
+            && positions.len() < 2
+            && let Ok(position) = place(last)
+        {
+            positions.insert(0, position);
+            stop_words.pop();
+        }
         let text = stop_words.join(" ");
         all_srgb &= srgb_interpolating(&text);
-        stops.push(GradientStop {
-            color: color(&text)?,
-            position,
-        });
+        let color = color(&text)?;
+        if positions.is_empty() {
+            stops.push(GradientStop {
+                color,
+                position: None,
+            });
+        } else {
+            stops.extend(positions.into_iter().map(|position| GradientStop {
+                color: color.clone(),
+                position: Some(position),
+            }));
+        }
     }
     if stops.len() < 2 {
         return Err("a gradient needs two colours or more".into());
@@ -2027,74 +2307,147 @@ pub(crate) fn radial_prelude(text: &str) -> Result<RadialPrelude, String> {
     })
 }
 
-pub(crate) fn background_image(text: &str) -> Result<BackgroundImage, String> {
+/// One image of a `background-image` or `mask-image` list.
+fn layer_image(property: &str, text: &str) -> Result<LayerImage, String> {
     let text = text.trim();
-    if text == "none" {
-        return Ok(BackgroundImage::None);
+    if let Some(key) = url(property, text) {
+        return key.map(LayerImage::Url);
     }
     let Some((name, args)) = function(text) else {
-        return Err(format!("background-image \"{text}\""));
+        return Err(format!("{property} \"{text}\""));
     };
-    if name == "radial-gradient" {
-        let parts = commas(args);
-        // The first part is the prelude unless it is a colour stop.
-        let first = parts.first().copied().unwrap_or_default();
-        let is_stop = words(first)
-            .first()
-            .is_some_and(|w| color(w).is_ok() || w.contains('('))
-            && !first.trim_start().starts_with("in ");
-        let (prelude, rest) = if is_stop {
-            (radial_prelude("")?, parts.as_slice())
-        } else {
-            (radial_prelude(first)?, parts.get(1..).unwrap_or_default())
-        };
-        let (stops, all_srgb) = gradient_stops(rest.iter().copied())?;
-        return Ok(BackgroundImage::Radial(RadialGradient {
-            shape: prelude.shape,
-            size: prelude.size,
-            center: prelude.center,
-            interpolation: prelude
-                .interpolation
-                .unwrap_or_else(|| default_interpolation(all_srgb)),
-            stops,
-        }));
-    }
-    if name != "linear-gradient" {
-        return Err(format!(
-            "background-image \"{name}()\" (TreeFrame draws linear and radial gradients)"
-        ));
-    }
-    let mut parts = commas(args).into_iter().peekable();
-    let mut direction = GradientDirection::To { x: 0, y: 1 };
-    let mut interpolation = None;
-    if let Some(first) = parts.peek().copied() {
-        let (head, space) = match first
-            .find(" in ")
-            .map(|i| (first.get(..i), first.get(i + 4..)))
-        {
-            Some((Some(head), Some(space))) => (head, Some(space)),
-            _ => match first.strip_prefix("in ") {
-                Some(space) => ("", Some(space)),
-                None => (first, None),
-            },
-        };
-        let is_direction = head.starts_with("to ") || angle(head).is_ok();
-        if is_direction || space.is_some() {
-            if !head.trim().is_empty() {
-                direction = gradient_direction(head)?;
-            }
-            if let Some(space) = space {
-                interpolation = Some(interpolation_space(space)?);
-            }
-            parts.next();
+    let (kind, repeating) = match name.strip_prefix("repeating-") {
+        Some(kind) => (kind, true),
+        None => (name.as_str(), false),
+    };
+    let parts = commas(args);
+    let first = parts.first().copied().unwrap_or_default();
+    // The first part is the prelude unless it is a colour stop.
+    let is_stop = words(first)
+        .first()
+        .is_some_and(|w| color(w).is_ok() || w.contains('('))
+        && !first.trim_start().starts_with("in ");
+    let after = |skip: bool| {
+        let rest = parts.get(usize::from(skip)..).unwrap_or_default();
+        rest.iter().copied()
+    };
+    match kind {
+        "radial-gradient" => {
+            let prelude = radial_prelude(if is_stop { "" } else { first })?;
+            let (stops, all_srgb) = gradient_stops(after(!is_stop), length)?;
+            Ok(LayerImage::Radial(RadialGradient {
+                shape: prelude.shape,
+                size: prelude.size,
+                center: prelude.center,
+                interpolation: prelude
+                    .interpolation
+                    .unwrap_or_else(|| default_interpolation(all_srgb)),
+                stops,
+                repeating,
+            }))
         }
+        "conic-gradient" => {
+            let prelude = conic_prelude(if is_stop { "" } else { first })?;
+            let (stops, all_srgb) = gradient_stops(after(!is_stop), turn)?;
+            Ok(LayerImage::Conic(ConicGradient {
+                from: prelude.from,
+                center: prelude.center,
+                interpolation: prelude
+                    .interpolation
+                    .unwrap_or_else(|| default_interpolation(all_srgb)),
+                stops,
+                repeating,
+            }))
+        }
+        "linear-gradient" => {
+            let prelude = linear_prelude(first)?;
+            let (direction, interpolation) = prelude.unwrap_or_default();
+            let (stops, all_srgb) = gradient_stops(after(prelude.is_some()), length)?;
+            Ok(LayerImage::Linear(LinearGradient {
+                direction: direction.unwrap_or(GradientDirection::To { x: 0, y: 1 }),
+                interpolation: interpolation.unwrap_or_else(|| default_interpolation(all_srgb)),
+                stops,
+                repeating,
+            }))
+        }
+        _ => Err(format!(
+            "{property} \"{name}()\" (TreeFrame draws url(), and linear, radial and conic gradients)"
+        )),
     }
-    let (stops, all_srgb) = gradient_stops(parts)?;
-    Ok(BackgroundImage::Linear(LinearGradient {
+}
+
+/// A position along a conic gradient: an angle or a percentage, as a
+/// percentage of a turn.
+fn turn(text: &str) -> Result<Length, String> {
+    match length(text) {
+        Ok(Length::Percent(p)) => Ok(Length::Percent(p)),
+        _ => angle(text).map(|deg| Length::Percent(deg / 3.6)),
+    }
+}
+
+/// What precedes a `linear-gradient()`'s stops, if anything does: its
+/// direction and `in <space>`, each optional.
+pub(crate) type LinearPrelude = (Option<GradientDirection>, Option<Interpolation>);
+
+pub(crate) fn linear_prelude(first: &str) -> Result<Option<LinearPrelude>, String> {
+    let (head, space) = match first
+        .find(" in ")
+        .map(|i| (first.get(..i), first.get(i + 4..)))
+    {
+        Some((Some(head), Some(space))) => (head, Some(space)),
+        _ => match first.strip_prefix("in ") {
+            Some(space) => ("", Some(space)),
+            None => (first, None),
+        },
+    };
+    if !(head.starts_with("to ") || angle(head).is_ok() || space.is_some()) {
+        return Ok(None);
+    }
+    let direction = if head.trim().is_empty() {
+        None
+    } else {
+        Some(gradient_direction(head)?)
+    };
+    Ok(Some((
         direction,
-        interpolation: interpolation.unwrap_or_else(|| default_interpolation(all_srgb)),
-        stops,
-    }))
+        space.map(interpolation_space).transpose()?,
+    )))
+}
+
+/// What precedes a `conic-gradient()`'s stops.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct ConicPrelude {
+    pub(crate) from: f32,
+    pub(crate) center: GradientCenter,
+    /// `in <space>`, if written.
+    pub(crate) interpolation: Option<Interpolation>,
+}
+
+/// `[ from <angle> ]? [ at <position> ]?`, with `in <space>` around it.
+pub(crate) fn conic_prelude(text: &str) -> Result<ConicPrelude, String> {
+    let bad = || format!("conic gradient \"{}\"", text.trim());
+    let mut out = ConicPrelude {
+        from: 0.0,
+        center: GradientCenter::CENTER,
+        interpolation: None,
+    };
+    let all = words(text);
+    let mut rest = all.as_slice();
+    while let [word, tail @ ..] = rest {
+        let end = tail
+            .iter()
+            .position(|w| matches!(*w, "from" | "at" | "in"))
+            .unwrap_or(tail.len());
+        let value = tail.get(..end).unwrap_or_default().join(" ");
+        match *word {
+            "from" => out.from = angle(&value)?,
+            "at" => out.center = position(&value)?,
+            "in" => out.interpolation = Some(interpolation_space(&value)?),
+            _ => return Err(bad()),
+        }
+        rest = tail.get(end..).unwrap_or_default();
+    }
+    Ok(out)
 }
 
 pub(crate) fn translate(text: &str) -> Result<Translate, String> {
@@ -2275,17 +2628,17 @@ pub(crate) const MASK_MODE: &[(&str, MaskMode)] = &[
     ("luminance", MaskMode::Luminance),
 ];
 
-pub(crate) const MASK_ORIGIN: &[(&str, MaskBox)] = &[
-    ("border-box", MaskBox::Border),
-    ("padding-box", MaskBox::Padding),
-    ("content-box", MaskBox::Content),
+pub(crate) const MASK_ORIGIN: &[(&str, LayerBox)] = &[
+    ("border-box", LayerBox::Border),
+    ("padding-box", LayerBox::Padding),
+    ("content-box", LayerBox::Content),
 ];
 
-pub(crate) const MASK_CLIP: &[(&str, MaskBox)] = &[
-    ("border-box", MaskBox::Border),
-    ("padding-box", MaskBox::Padding),
-    ("content-box", MaskBox::Content),
-    ("no-clip", MaskBox::NoClip),
+pub(crate) const MASK_CLIP: &[(&str, LayerBox)] = &[
+    ("border-box", LayerBox::Border),
+    ("padding-box", LayerBox::Padding),
+    ("content-box", LayerBox::Content),
+    ("no-clip", LayerBox::NoClip),
 ];
 
 pub(crate) const BLEND_MODE: &[(&str, BlendMode)] = &[
@@ -2359,32 +2712,36 @@ mod tests {
     #[test]
     fn mask_values() {
         let list = mask_image("url('a b.png'), linear-gradient(#fff, #fff)").unwrap();
-        assert_eq!(list[0], MaskImage::Url("a b.png".into()));
+        assert_eq!(list[0], LayerImage::Url("a b.png".into()));
         assert!(!list[0].is_opaque() && list[1].is_opaque());
         assert!(!mask_image("linear-gradient(#fff, #fff8)").unwrap()[0].is_opaque());
         assert!(mask_image("none").unwrap().is_empty());
-        for bad in [
-            "",
-            "url()",
-            "none, url(a)",
-            "conic-gradient(red, blue)",
-            "a.png",
-        ] {
+        for bad in ["", "url()", "none, url(a)", "a.png"] {
             assert!(mask_image(bad).is_err(), "{bad}");
         }
-        assert!(mask_image(&vec!["url(a)"; MAX_MASKS + 1].join(",")).is_err());
+        assert!(mask_image(&vec!["url(a)"; MAX_LAYERS + 1].join(",")).is_err());
         let (a, px) = (LengthAuto::Auto, |v| LengthAuto::Length(Length::Px(v)));
-        assert_eq!(mask_size("cover").unwrap(), MaskSize::Cover);
-        assert_eq!(mask_size("4px").unwrap(), MaskSize::Lengths(px(4.0), a));
+        assert_eq!(mask_size("cover").unwrap(), LayerSize::Cover);
+        assert_eq!(mask_size("4px").unwrap(), LayerSize::Lengths(px(4.0), a));
         assert_eq!(
             mask_size("auto 4px").unwrap(),
-            MaskSize::Lengths(a, px(4.0))
+            LayerSize::Lengths(a, px(4.0))
         );
         assert!(mask_size("-4px").is_err() && mask_size("1px 1px 1px").is_err());
-        let r = |x, y| MaskRepeat { x, y };
-        assert_eq!(mask_repeat("repeat-x").unwrap(), r(true, false));
-        assert_eq!(mask_repeat("no-repeat repeat").unwrap(), r(false, true));
-        assert!(mask_repeat("round").is_err() && mask_repeat("space repeat").is_err());
+        let r = |x, y| LayerRepeat { x, y };
+        assert_eq!(
+            mask_repeat("repeat-x").unwrap(),
+            r(Repeat::Repeat, Repeat::NoRepeat)
+        );
+        assert_eq!(
+            mask_repeat("no-repeat repeat").unwrap(),
+            r(Repeat::NoRepeat, Repeat::Repeat)
+        );
+        assert_eq!(
+            mask_repeat("round space").unwrap(),
+            r(Repeat::Round, Repeat::Space)
+        );
+        assert!(mask_repeat("round, space").is_err() && mask_repeat("repeat-z").is_err());
     }
 
     #[test]
@@ -2524,8 +2881,8 @@ mod tests {
 
     #[test]
     fn gradients() {
-        let BackgroundImage::Linear(g) =
-            background_image("linear-gradient(to right in oklab, #000 0%, #fff 100%)").unwrap()
+        let one = |text: &str| background_image(text).unwrap().remove(0);
+        let LayerImage::Linear(g) = one("linear-gradient(to right in oklab, #000 0%, #fff 100%)")
         else {
             panic!("none")
         };
@@ -2533,21 +2890,127 @@ mod tests {
         assert_eq!(g.interpolation, Interpolation::Oklab);
         assert_eq!(g.stops.len(), 2);
         assert_eq!(g.stops[1].position, Some(Length::Percent(100.0)));
-        let BackgroundImage::Linear(g) =
-            background_image("linear-gradient(45deg, red, blue)").unwrap()
-        else {
+        let LayerImage::Linear(g) = one("linear-gradient(45deg, red, blue)") else {
             panic!("none")
         };
         assert_eq!(g.direction, GradientDirection::Angle(45.0));
         assert!(background_image("linear-gradient(red)").is_err());
-        assert!(background_image("conic-gradient(red, blue)").is_err());
-        assert!(background_image("url(x.png)").is_err());
+        assert!(background_image("cross-fade(url(a), url(b))").is_err());
+        // Two positions make a stretch of one colour.
+        let LayerImage::Linear(g) = one("repeating-linear-gradient(red 0 10px, blue 10px 20px)")
+        else {
+            panic!("none")
+        };
+        assert!(g.repeating);
+        let at: Vec<_> = g.stops.iter().map(|s| s.position).collect();
+        assert_eq!(at, [0.0, 10.0, 10.0, 20.0].map(|v| Some(Length::Px(v))));
+    }
+
+    #[test]
+    fn conic_gradients() {
+        let conic = |text: &str| match background_image(text).map(|mut l| l.pop()) {
+            Ok(Some(LayerImage::Conic(g))) => g,
+            other => panic!("{text}: {other:?}"),
+        };
+        let g = conic("conic-gradient(red, blue)");
+        assert_eq!((g.from, g.center), (0.0, GradientCenter::CENTER));
+        let g = conic("conic-gradient(from 45deg at 10px top in oklch, red 0deg 90deg, blue 50%)");
+        assert_eq!(g.from, 45.0);
+        assert_eq!(g.center.x, PositionAxis::start(Length::Px(10.0)));
+        assert_eq!(g.interpolation, Interpolation::Oklch);
+        let at: Vec<_> = g.stops.iter().map(|s| s.position).collect();
+        assert_eq!(at, [0.0, 25.0, 50.0].map(|v| Some(Length::Percent(v))));
+        assert!(conic("repeating-conic-gradient(red, blue 30deg)").repeating);
+        for bad in [
+            "conic-gradient(red)",
+            "conic-gradient(from red, blue, red)",
+            "conic-gradient(red 10px, blue)",
+            "conic-gradient(45deg, red, blue)",
+        ] {
+            assert!(background_image(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn background_layers() {
+        let list = background_image("url('a, b.png'), none, linear-gradient(red, blue)").unwrap();
+        assert_eq!(list[0], LayerImage::Url("a, b.png".into()));
+        assert_eq!(list[1], LayerImage::None);
+        assert_eq!(list.len(), 3);
+        assert!(background_image("none").unwrap().is_empty());
+        assert!(background_image("url()").is_err() && background_image("a.png").is_err());
+        assert_eq!(
+            background_size("cover, 10px").unwrap(),
+            [
+                LayerSize::Cover,
+                LayerSize::Lengths(LengthAuto::Length(Length::Px(10.0)), LengthAuto::Auto)
+            ]
+        );
+        assert_eq!(
+            background_clip("text, padding-box").unwrap(),
+            [LayerBox::Text, LayerBox::Padding]
+        );
+        assert!(background_origin("text").is_err() && background_clip("no-clip").is_err());
+        // Three values: one side goes without an offset.
+        let end = |v| PositionAxis {
+            offset: Length::Px(v),
+            from_end: true,
+        };
+        for (text, x, y) in [
+            ("right 10px bottom", end(10.0), end(0.0)),
+            ("bottom 10px center", PositionAxis::CENTER, end(10.0)),
+            ("center bottom 10px", PositionAxis::CENTER, end(10.0)),
+        ] {
+            let got = background_position(text).unwrap().remove(0);
+            assert_eq!((got.x.from_end, got.y), (x.from_end, y), "{text}");
+        }
+        for bad in [
+            "center 10px top",
+            "left 10px right",
+            "1px 2px 3px",
+            "10px left top",
+        ] {
+            assert!(background_position(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn background_shorthand() {
+        let b =
+            background("url(a) center/cover no-repeat, linear-gradient(red, blue) text #123456")
+                .unwrap();
+        assert_eq!(b.image.len(), 2);
+        assert_eq!(b.color, color("#123456").unwrap());
+        assert_eq!(b.position[0], GradientCenter::CENTER);
+        assert_eq!(b.size, [LayerSize::Cover, LayerSize::AUTO]);
+        assert_eq!(b.repeat[0].x, Repeat::NoRepeat);
+        assert_eq!(b.repeat[1], LayerRepeat::BOTH);
+        assert_eq!(b.clip, [LayerBox::Border, LayerBox::Text]);
+        let b = background("right 10px top 4px / 50% auto repeat-x url(a) content-box").unwrap();
+        assert!(b.position[0].x.from_end);
+        assert_eq!(
+            (b.origin[0], b.clip[0]),
+            (LayerBox::Content, LayerBox::Content)
+        );
+        assert_eq!(b.color, Color::transparent());
+        assert!(background("none").unwrap().image.is_empty());
+        for bad in [
+            "",
+            "red, url(a)",
+            "url(a) url(b)",
+            "red blue",
+            "url(a) / cover",
+            "url(a) center /",
+            "url(a) fixed",
+        ] {
+            assert!(background(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
     fn radial_gradients() {
-        let radial = |text: &str| match background_image(text) {
-            Ok(BackgroundImage::Radial(g)) => g,
+        let radial = |text: &str| match background_image(text).map(|mut l| l.pop()) {
+            Ok(Some(LayerImage::Radial(g))) => g,
             other => panic!("{text}: {other:?}"),
         };
         // Defaults: an ellipse to the farthest corner, centred.
@@ -2614,8 +3077,10 @@ mod tests {
             Interpolation::Srgb
         );
         // The same rule for linear gradients with no `in`.
-        let BackgroundImage::Linear(l) =
-            background_image("linear-gradient(oklch(60% 0.2 250), red)").unwrap()
+        let Some(LayerImage::Linear(l)) =
+            background_image("linear-gradient(oklch(60% 0.2 250), red)")
+                .unwrap()
+                .pop()
         else {
             panic!()
         };

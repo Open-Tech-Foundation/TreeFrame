@@ -10,7 +10,7 @@ use otf_treeframe_nodes::{
     Tree, Vector,
 };
 use otf_treeframe_style::{
-    BorderStyle, ComputedStyle, Direction, Display, Length, ListStyleType, MaskImage, Position,
+    BorderStyle, ComputedStyle, Direction, Display, LayerImage, Length, ListStyleType, Position,
     Radius, Styles, TextAlign, TextTransform, VerticalAlign, WhiteSpace, svg_paint,
 };
 
@@ -341,15 +341,16 @@ impl<'a> Builder<'a> {
             self.skip_children(node);
             return Ok(Built::None);
         }
-        let masks: Vec<String> = style
-            .mask_image
+        let named: Vec<String> = style
+            .background_image
             .iter()
+            .chain(&style.mask_image)
             .filter_map(|m| match m {
-                MaskImage::Url(key) => Some(key.clone()),
+                LayerImage::Url(key) => Some(key.clone()),
                 _ => None,
             })
             .collect();
-        for key in masks {
+        for key in named {
             if let Err(e) = (self.image_size)(index, &ImageSource::Key(key)) {
                 self.report(e)?;
             }

@@ -79,10 +79,13 @@ PATCH
     # Typeset's side of D12 and D13, until it makes the switch itself.
     cp -r "$root"/scripts/typeset/{src,tests} crates/otf-typeset/
     git apply "$root/scripts/typeset/switch.patch"
-    # The goldens that move: this repository's own, and those of pages.
+    # The goldens that move: this repository's own, and those of pages. Only
+    # those Typeset has: a document new here is none of its.
     [ "$moved" = --moved ] ||
-        find "$root"/crates/otf-treeframe/tests/golden "$root"/scripts/typeset/golden -name '*.png' \
-            -exec cp -t crates/otf-typeset/tests/golden/ {} +
+        find "$root"/crates/otf-treeframe/tests/golden "$root"/scripts/typeset/golden -name '*.png' |
+        while read -r f; do
+            [ ! -e "crates/otf-typeset/tests/golden/${f##*/}" ] || cp "$f" crates/otf-typeset/tests/golden/
+        done
 }
 
 # tests <name> <cargo test arguments>: Typeset's tests in that copy. Run from
