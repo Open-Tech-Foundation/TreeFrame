@@ -744,8 +744,8 @@
    "group": "Layout",
    "label": "calc()",
    "treeframe": {
-    "verdict": "error",
-    "message": "ERR_TREEFRAME_INVALID: style property \"width\": \"calc(100% - 140px)\" is not a length at div > div[1]. Hint: Use a fixed value, or let `flex` or `grid` size it; `minWidth` and `maxWidth` set bounds."
+    "verdict": "match",
+    "off": 0
    },
    "takumi": {
     "verdict": "match",
@@ -761,8 +761,8 @@
    "group": "Layout",
    "label": "min() / max() / clamp()",
    "treeframe": {
-    "verdict": "error",
-    "message": "ERR_TREEFRAME_INVALID: style property \"width\": \"clamp(20px, 50%, 90px)\" is not a length at div > div[1]. Hint: Use a fixed value, or let `flex` or `grid` size it; `minWidth` and `maxWidth` set bounds."
+    "verdict": "match",
+    "off": 0
    },
    "takumi": {
     "verdict": "match",

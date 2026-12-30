@@ -270,6 +270,8 @@ const SETS = [
   'mask-radial-from-40% mask-radial-to-70% mask-radial-at-top-left mask-circle', 'mask-radial-closest-side mask-radial-to-100%', 'mask-circle mask-radial-[40px] mask-radial-to-90%', 'mask-radial-[50%_80%] mask-radial-from-75%',
   'mask-b-from-60% mask-radial-from-50% mask-no-repeat mask-center', 'mask-t-from-50% mask-linear-90 mask-linear-from-10%', 'mask-t-from-50% mask-add', 'mask-l-from-red-500 mask-l-to-white/0',
   'mask-[url(a.png)] mask-contain mask-no-repeat mask-luminance',
+  'w-[calc(100%-2rem)] max-w-[min(100%,40rem)]', 'text-[clamp(24px,5vw,48px)] leading-[calc(1em+4px)]', '-mt-[calc(1rem+2px)] p-[max(1rem,5%)]',
+  'opacity-[calc(1/4)] rotate-[calc(10deg*3)]', 'grid-cols-[minmax(0,calc(50%-1rem))_1fr] gap-[calc(1rem/2)]',
   'dark:bg-black bg-white', 'md:p-2 dark:p-4', 'dark:p-4 print:p-6', 'md:dark:p-4 dark:p-2',
 ];
 
@@ -284,7 +286,7 @@ const UNSUPPORTED = [
   'underline-offset-2', 'indent-4',
   'list-inside', 'list-image-none', 'list-[upper-roman]', 'select-none', 'skew-x-6', 'rotate-x-45', 'backdrop-blur', 'filter',
   'p-4!', 'w-dvh', 'h-lh', 'font-stretch-condensed', 'text-wrap', 'wrap-break-word',
-  'justify-center-safe', 'max-w-[40ch]', 'w-[calc(100%-2rem)]',
+  'justify-center-safe', 'max-w-[40ch]', 'w-[round(10px,3px)]',
 ];
 
 // ---- Resolving a class set ---------------------------------------------------
@@ -390,7 +392,8 @@ function topLevelComma(text) {
 
 /**
  * Evaluates every `calc()`; lengths come out in px. `calc(infinity * 1px)`,
- * Tailwind's "as round as it gets", stays as written.
+ * Tailwind's "as round as it gets", stays as written, and so does what mixes
+ * units, which only layout can work out.
  */
 function evaluateCalcs(value) {
   const INFINITE = 'calc(infinity * 1px)';
@@ -405,10 +408,18 @@ function evaluateCalcs(value) {
       if (value[end] === '(') depth++;
       if (value[end] === ')') { depth--; if (depth === 0) break; }
     }
-    const result = evaluate(value.slice(at + 5, end));
+    let result;
+    try {
+      result = evaluate(value.slice(at + 5, end));
+    } catch (e) {
+      if (e.message.endsWith(MIXED)) return value;
+      throw e;
+    }
     value = value.slice(0, at) + result + value.slice(end + 1);
   }
 }
+
+const MIXED = ': mixed units';
 
 function evaluate(expr) {
   const tokens = expr.match(/-?\d*\.?\d+(?:e[+-]?\d+)?(?:[a-z%]+)?|[-+*/()]/gi);
@@ -449,7 +460,7 @@ function evaluate(expr) {
     while (tokens[pos] === '+' || tokens[pos] === '-') {
       const op = tokens[pos++];
       const r = product();
-      if (v.unit !== r.unit && v.n !== 0 && r.n !== 0) throw new Error(`calc(${expr}): mixed units`);
+      if (v.unit !== r.unit && v.n !== 0 && r.n !== 0) throw new Error(`calc(${expr})${MIXED}`);
       const unit = v.n === 0 ? r.unit : v.unit;
       v = { n: op === '+' ? v.n + r.n : v.n - r.n, unit };
     }

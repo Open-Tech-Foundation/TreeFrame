@@ -513,8 +513,9 @@ Each refusal carries the hint below. `*` stands for any text.
 | `text-wrap`, `text-nowrap`, `text-balance`, `text-pretty` | Text wraps by default; `whitespace-nowrap` keeps it on one line. |
 | `wrap-break-word`, `wrap-anywhere`, `wrap-normal` | Use `break-words`. |
 | `*-safe` | Use the plain value, such as `justify-center`. |
-| `*[*ch]`, `*[*ex]`, `*[*cqw]`, `*[*cqh]`, `*[*cap]`, `*[*ic]`, `*[*lh]` | Use px, rem, em, % or the theme's scale. |
-| `*[calc(*`, `*[min(*`, `*[max(*`, `*[clamp(*`, `*[var(*` | Use a fixed value, or let `flex` or `grid` size it. |
+| `*[*ch]`, `*[*ch)]`, `*[*ex]`, `*[*cqw]`, `*[*cqh]`, `*[*cap]`, `*[*ic]`, `*[*lh]` | Use px, rem, em, % or the theme's scale. |
+| `*[var(*` | There are no custom properties: write the value itself, or name it in the theme. |
+| `*[round(*`, `*[mod(*`, `*[rem(*` | Work the value out first: the functions read are `calc()`, `min()`, `max()` and `clamp()`. |
 | `object-fill`, `object-none`, `object-scale-down`, `object-top*`, `object-bottom*`, `object-left*`, `object-right*`, `object-center` | Use `object-contain` or `object-cover`; images are centred. |
 | `sr-only`, `not-sr-only` | Text is drawn or it is not: leave it out of the tree, or use `hidden`. |
 | `content-none`, `content-[*` | Pseudo-elements are not drawn: add a real element to the tree. |
@@ -607,7 +608,7 @@ Each refusal carries the hint below. `*` stands for any text.
 | `filter: *blur(*`, `filter: *brightness(*`, `filter: *contrast(*`, `filter: *grayscale(*`, `filter: *hue-rotate(*`, `filter: *invert(*`, `filter: *opacity(*`, `filter: *saturate(*`, `filter: *sepia(*`, `filter: *url(*` | The only filter is `drop-shadow()`: use the colour you want directly, and `opacity` for the whole box. |
 | `object-fit: none`, `object-fit: scale-down` | Use `contain`, `cover` or `fill`, with a `width` and `height` as large as you want the image. |
 | `*: *var(*` | There are no custom properties: write the value itself. |
-| `*: *calc(*`, `*: *clamp(*`, `*: min(*`, `*: * min(*`, `*: max(*`, `*: * max(*` | Use a fixed value, or let `flex` or `grid` size it; `minWidth` and `maxWidth` set bounds. |
+| `*: *round(*`, `*: *mod(*`, `*: *rem(*` | Work the value out first: the functions read are `calc()`, `min()`, `max()` and `clamp()`. |
 | `*: repeat(auto-fit*`, `*: repeat(auto-fill*`, `*: * repeat(auto-fit*`, `*: * repeat(auto-fill*` | Give the number of columns, `repeat(3, minmax(0, 1fr))`, or wrap with `flexWrap`. |
 | `grid-template-*: *subgrid*` | Give the inner grid the same tracks as the outer one. |
 | `grid-template-*: *[*` | Lines have no names: items fill the cells in order. |

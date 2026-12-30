@@ -134,6 +134,46 @@ fn sizes_are_border_box_and_clamped() {
 }
 
 #[test]
+fn math_mixes_percentages_and_lengths() {
+    // In 400 px: 360, the lesser, the greater, and a clamped middle.
+    for (class, width) in [
+        ("w-[calc(100%-40px)]", 360.0),
+        ("w-[calc((100%-1rem)/2)]", 192.0),
+        ("w-[min(100%,300px)]", 300.0),
+        ("w-[max(50%,300px)]", 300.0),
+        ("w-[clamp(100px,50%,150px)]", 150.0),
+        ("w-[clamp(100px,50%,350px)]", 200.0),
+        ("max-w-[calc(50%+10px)]", 210.0),
+        // Less than nothing is nothing.
+        ("w-[calc(10%-50px)]", 0.0),
+        ("pl-[calc(100%-390px)] w-px", 10.0),
+        ("ml-[calc(25%+4px)] w-[calc(1em*2)]", 32.0),
+    ] {
+        let page = lay(&div("", &div(&format!("{class} h-4"), "")));
+        assert_eq!(rect(&page, 1).2, width, "{class}");
+    }
+    // Between flex items and grid tracks.
+    let two = format!("{0}, {0}", div("h-4 basis-[calc(50%-10px)]", ""));
+    let page = lay(&div("flex gap-[calc(1rem+4px)]", &two));
+    assert_eq!(rect(&page, 2), (210.0, 0.0, 190.0, 16.0));
+    let two = format!("{0}, {0}", div("h-4", ""));
+    let page = lay(&div("grid grid-cols-[calc(25%+20px)_1fr]", &two));
+    assert_eq!(rect(&page, 2), (120.0, 0.0, 280.0, 16.0));
+}
+
+#[test]
+fn math_with_a_percentage_of_an_unknown_height_is_auto() {
+    let inner = div("h-[calc(100%-4px)]", &div("h-5", ""));
+    assert_eq!(rect(&lay(&div("", &inner)), 1).3, 20.0);
+    assert_eq!(rect(&lay(&div("h-20", &inner)), 1).3, 76.0);
+    // As a table cell's width (CSS Tables 3 §3.8).
+    let cell = |class: &str| el("td", class, &div("w-10 h-4", ""));
+    let row = format!("{}, {}", cell("p-0 w-[calc(50%+9px)]"), cell("p-0"));
+    let page = lay(&el("table", "", &el("tbody", "", &el("tr", "", &row))));
+    assert_eq!(rect(&page, 3).2, 40.0);
+}
+
+#[test]
 fn percent_heights_resolve_against_a_definite_parent() {
     let page = lay(&div("h-40", &div("h-1/2", "")));
     close(rect(&page, 1), (0.0, 0.0, 400.0, 80.0));

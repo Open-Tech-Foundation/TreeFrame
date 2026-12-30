@@ -11,9 +11,8 @@ use otf_fonts::{
 };
 use otf_treeframe_nodes::{Error, Limit};
 use otf_treeframe_style::{
-    BoxDecorationBreak, ComputedStyle, Direction as CssDirection, Length, LineClamp, LineHeight,
-    Overflow, OverflowWrap, TextAlign, TextOverflow, TextTransform, VerticalAlign, WhiteSpace,
-    WordBreak,
+    BoxDecorationBreak, ComputedStyle, Direction as CssDirection, LineClamp, LineHeight, Overflow,
+    OverflowWrap, TextAlign, TextOverflow, TextTransform, VerticalAlign, WhiteSpace, WordBreak,
 };
 
 use crate::block::{Ctx, Sizing, border, len, padding};
@@ -299,11 +298,11 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     let parent = scope_of(&open, &elems);
                     let s = self.style(*style);
                     let edge = |margin, border: f32, padding: f32| {
-                        InlineEdge::new(len(margin_px(margin), avail), border, padding)
+                        InlineEdge::new(len(&margin_px(margin), avail), border, padding)
                     };
                     let (bord, pad) = (border(s), padding(s, avail));
-                    let left = edge(s.margin_left, bord.left, pad.left);
-                    let right = edge(s.margin_right, bord.right, pad.right);
+                    let left = edge(s.margin_left.clone(), bord.left, pad.left);
+                    let right = edge(s.margin_right.clone(), bord.right, pad.right);
                     let (start, end) = match s.direction {
                         CssDirection::Ltr => (left, right),
                         CssDirection::Rtl => (right, left),
@@ -360,8 +359,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     let (w, ascent, descent, shift, atom) = if measure {
                         let (min, max) = self.intrinsic(b)?;
                         let s = self.style(b.style);
-                        let m = len(margin_px(s.margin_left), 0.0)
-                            + len(margin_px(s.margin_right), 0.0);
+                        let m = len(&margin_px(s.margin_left.clone()), 0.0)
+                            + len(&margin_px(s.margin_right.clone()), 0.0);
                         let w = if width == Some(0.0) { min } else { max };
                         (
                             w + m,
@@ -498,9 +497,9 @@ impl<'a, 'b> Ctx<'a, 'b> {
             TextStyle {
                 stack: stack.clone(),
                 size,
-                line_height: line_height(s.line_height),
-                letter_spacing: len(s.letter_spacing, size),
-                word_spacing: len(s.word_spacing, size),
+                line_height: line_height(s.line_height.clone()),
+                letter_spacing: len(&s.letter_spacing, size),
+                word_spacing: len(&s.word_spacing, size),
                 own,
             }
         };
@@ -811,7 +810,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
         own: usize,
         atom: Option<(f32, f32)>,
     ) -> Result<Shift, Error> {
-        let align = self.style(own).vertical_align;
+        let align = self.style(own).vertical_align.clone();
         let parent_style = self.style(parent.style);
         let parent_size = font_px(parent_style);
         let by = match align {
@@ -830,10 +829,10 @@ impl<'a, 'b> Ctx<'a, 'b> {
             }
             VerticalAlign::Sub => -(parent_size / 5.0 + 1.0),
             VerticalAlign::Super => parent_size / 3.0 + 1.0,
-            VerticalAlign::Length(Length::Percent(p)) => {
+            VerticalAlign::Length(l) if l.has_percent() => {
                 let s = self.style(own);
                 let size = font_px(s);
-                let line_height = match s.line_height {
+                let line_height = match &s.line_height {
                     LineHeight::Number(n) => n * size,
                     LineHeight::Length(l) => len(l, 0.0),
                     LineHeight::Normal => {
@@ -841,9 +840,9 @@ impl<'a, 'b> Ctx<'a, 'b> {
                         FontLine::new(&stack, size, LineHeight::Normal).height
                     }
                 };
-                p / 100.0 * line_height
+                l.at(line_height)
             }
-            VerticalAlign::Length(l) => len(l, 0.0),
+            VerticalAlign::Length(l) => len(&l, 0.0),
             VerticalAlign::TextTop | VerticalAlign::TextBottom => {
                 let Some((above, total)) = atom else {
                     return Err(Error::unsupported(
@@ -964,7 +963,7 @@ fn line_height(value: LineHeight) -> FontLineHeight {
     match value {
         LineHeight::Normal => FontLineHeight::Normal,
         LineHeight::Number(n) => FontLineHeight::Relative(n.max(0.0)),
-        LineHeight::Length(l) => FontLineHeight::Fixed(len(l, 0.0).max(0.0)),
+        LineHeight::Length(l) => FontLineHeight::Fixed(len(&l, 0.0).max(0.0)),
     }
 }
 
@@ -1015,7 +1014,7 @@ impl FontLine {
         let height = match height {
             LineHeight::Normal => text,
             LineHeight::Number(n) => n.max(0.0) * size,
-            LineHeight::Length(l) => len(l, 0.0).max(0.0),
+            LineHeight::Length(l) => len(&l, 0.0).max(0.0),
         };
         Self {
             ascent,
@@ -1106,7 +1105,7 @@ fn options(
     options.width = width;
     options.align = align(style.text_align);
     options.align_last = style.text_align_last.map(align);
-    options.line_height = line_height(style.line_height);
+    options.line_height = line_height(style.line_height.clone());
     options.white_space = white_space(style.white_space);
     options.overflow_wrap = overflow_wrap(style.overflow_wrap);
     options.word_break = word_break(style.word_break);

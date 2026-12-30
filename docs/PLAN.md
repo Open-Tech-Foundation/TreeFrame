@@ -115,7 +115,7 @@ hold up the first release: what is done by then is in it.
 1. **Values and backgrounds**
    - [x] Image backgrounds with size, position and repeat, several layers, gradient text,
      conic and repeating gradients, Oklch gradients
-   - [ ] `calc()`, `min()`, `max()`, `clamp()`
+   - [x] `calc()`, `min()`, `max()`, `clamp()`
    - [ ] `color-mix()`, `data:` image URLs
    - [ ] `var()`
 2. **Layout**

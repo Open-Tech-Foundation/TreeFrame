@@ -5,7 +5,7 @@
 use otf_treeframe_nodes::{Error, ErrorCode, Tree};
 use otf_treeframe_style::{
     Base, BorderStyle, BoxSizing, ComputedStyle, Display, FontStyle, FontWeight, Length,
-    LengthAuto, ListStyleType, Media, Styles, TextAlign, Theme, compute,
+    LengthAuto, LineHeight, ListStyleType, Media, Size, Styles, TextAlign, Theme, compute,
 };
 
 fn compute_with(json: &str, base: Base) -> Result<Styles, Error> {
@@ -26,7 +26,7 @@ fn tag(tag: &str) -> ComputedStyle {
 }
 
 fn margins(s: &ComputedStyle) -> (LengthAuto, LengthAuto) {
-    (s.margin_top, s.margin_bottom)
+    (s.margin_top.clone(), s.margin_bottom.clone())
 }
 
 fn px(v: f32) -> LengthAuto {
@@ -46,7 +46,7 @@ fn headings_and_paragraphs() {
         ("h6", 0.67, 2.33),
     ] {
         let s = tag(name);
-        let (Length::Px(got), LengthAuto::Length(Length::Px(m))) = (s.font_size, s.margin_top)
+        let (Length::Px(got), LengthAuto::Length(Length::Px(m))) = (&s.font_size, &s.margin_top)
         else {
             panic!("{name}: {:?} {:?}", s.font_size, s.margin_top)
         };
@@ -369,9 +369,7 @@ const REFUSED: &[(&str, &str)] = &[
     ("backdrop-filter", "blur(4px)"),
     ("float", "left"),
     ("shape-outside", "none"),
-    ("width", "calc(100% - 4px)"),
-    ("width", "min(10px, 50%)"),
-    ("width", "clamp(1px, 2px, 3px)"),
+    ("width", "round(1px, 2px)"),
     ("width", "var(--x)"),
     ("color", "var(--x)"),
     ("width", "10ch"),
@@ -379,7 +377,6 @@ const REFUSED: &[(&str, &str)] = &[
     ("width", "50cqw"),
     ("width", "fit-content(10px)"),
     ("width", "stretch"),
-    ("font-size", "clamp(1rem, 2vw, 3rem)"),
     ("font-size", "larger"),
     ("font-size", "medium"),
     ("color", "color-mix(in srgb, red, blue)"),
@@ -598,6 +595,79 @@ fn a_typo_gets_no_hint_about_something_else() {
 }
 
 #[test]
+fn math_is_read_wherever_a_value_is() {
+    for (name, value) in [
+        ("width", "calc(100% - 4px)"),
+        ("maxWidth", "min(100%, 600px)"),
+        ("fontSize", "clamp(24px, 5vw, 48px)"),
+        ("padding", "calc(1rem / 2) max(5%, 10px)"),
+        ("margin", "calc(-1 * 4px) auto"),
+        ("inset", "calc(50% - 10px)"),
+        ("lineHeight", "calc(1.2 * 1.1)"),
+        ("letterSpacing", "calc(-0.02em)"),
+        ("opacity", "calc(1 / 3)"),
+        ("flex", "1 1 calc(50% - 8px)"),
+        ("flexGrow", "calc(1 + 1)"),
+        ("gap", "calc(1em + 2px)"),
+        ("borderRadius", "calc(1rem - 2px)"),
+        ("border", "calc(1px * 2) solid red"),
+        ("rotate", "calc(1turn / 8)"),
+        ("translate", "calc(-50% + 4px) 0"),
+        ("scale", "calc(3 / 4)"),
+        ("boxShadow", "0 calc(2px + 2px) 4px red"),
+        (
+            "background",
+            "url(a) calc(100% - 8px) 4px / calc(50% - 1px) no-repeat",
+        ),
+        (
+            "backgroundImage",
+            "linear-gradient(calc(45deg * 2), red calc(50% - 1px), blue calc(50% + 1px))",
+        ),
+        (
+            "gridTemplateColumns",
+            "minmax(0, calc(50% - 4px)) repeat(2, 1fr) min(9%, 40px)",
+        ),
+        ("verticalAlign", "calc(10% + 1px)"),
+    ] {
+        if let Err(e) = declare(name, value) {
+            panic!("{name}: {value}: {e}");
+        }
+    }
+}
+
+#[test]
+fn math_that_is_refused_says_why() {
+    for (value, says) in [
+        ("calc(100%-4px)", "need a space on both sides"),
+        ("min(10ch, 50%)", "`10ch` is no number"),
+        (
+            "clamp(1px, 2px)",
+            "clamp() takes a least, a value and a most",
+        ),
+        ("calc(100% - 4)", "it mixes numbers, lengths or angles"),
+        ("calc(4)", "is not a length"),
+        ("calc(1px / 0)", "it divides by zero"),
+    ] {
+        let e = declare("width", value).unwrap_err();
+        assert!(e.to_string().contains(says), "{value}: {e}");
+    }
+}
+
+#[test]
+fn font_relative_math_is_known_when_styles_are_computed() {
+    let s = browser(
+        r#"{"type":"div","style":{"fontSize":"20px"},"children":[{"type":"p","style":
+        {"fontSize":"calc(1em + 25%)","width":"calc(2em + 1vw)","marginTop":"max(1em, 10px)",
+         "lineHeight":"calc(100% + 5px)"}}]}"#,
+    );
+    let p = &s[1];
+    assert_eq!(p.font_size, Length::Px(25.0));
+    assert_eq!(p.width, Size::Length(Length::Px(58.0)));
+    assert_eq!(p.margin_top, px(25.0));
+    assert_eq!(p.line_height, LineHeight::Length(Length::Px(30.0)));
+}
+
+#[test]
 fn a_hint_is_for_the_value_written() {
     for (name, value, says) in [
         ("display", "contents", "into the parent"),
@@ -606,7 +676,7 @@ fn a_hint_is_for_the_value_written() {
             "drop-shadow(0 0 2px red) blur(4px)",
             "only filter",
         ),
-        ("width", " CALC(100% - 4px) ", "fixed value"),
+        ("width", " ROUND(9px, 4px) ", "`calc()`"),
         ("maxWidth", "60ch", "px, rem, em or %"),
         ("transform", "rotate(4deg)", "`rotate`"),
         ("gridTemplateColumns", "repeat(auto-fit, 9px)", "`repeat(3"),

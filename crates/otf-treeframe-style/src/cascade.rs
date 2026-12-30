@@ -515,9 +515,10 @@ impl Cascade<'_> {
         // `em` and percentages follow the parent's size; other lengths set
         // one.
         let relative = parent_relative
-            && match style.font_size {
+            && match &style.font_size {
                 _ if !sizes_font => true,
                 Length::Em(_) | Length::Percent(_) => true,
+                Length::Calc(calc) => calc.is_relative(),
                 Length::Px(_) | Length::Vw(_) | Length::Vh(_) => false,
             };
         let scale = if self.base == Base::Browser && relative {
@@ -778,7 +779,7 @@ impl MaskStops {
                 slot.1 = *srgb;
             }
             effects::MaskStop::Position(is_from, position) => {
-                (if *is_from { from } else { to }).2 = *position;
+                (if *is_from { from } else { to }).2 = position.clone();
             }
         }
     }
@@ -789,7 +790,7 @@ impl MaskStops {
             .iter()
             .map(|(color, _, position)| GradientStop {
                 color: color.clone(),
-                position: Some(*position),
+                position: Some(position.clone()),
             })
             .collect();
         (
@@ -941,7 +942,7 @@ impl Vars {
             };
             // `ellipse 40px` and `circle 40px 20px` are no gradient either.
             if matches!(
-                (self.mask_radial_shape, self.mask_radial_size),
+                (self.mask_radial_shape, self.mask_radial_size.clone()),
                 (values::RadialShape::Ellipse, values::RadialSize::Radius(_))
                     | (values::RadialShape::Circle, values::RadialSize::Radii(..))
             ) {
@@ -950,8 +951,8 @@ impl Vars {
             let (stops, interpolation) = stops.list();
             out.push(values::LayerImage::Radial(values::RadialGradient {
                 shape: self.mask_radial_shape,
-                size: self.mask_radial_size,
-                center: self.mask_radial_position,
+                size: self.mask_radial_size.clone(),
+                center: self.mask_radial_position.clone(),
                 interpolation,
                 stops,
                 repeating: false,
@@ -1017,18 +1018,18 @@ pub(crate) fn resolve_ops(ops: &[Op], rtl: bool) -> Vec<Declaration> {
         let Op::Effect(effect) = op else { continue };
         match effect {
             Effect::BorderStyle(style) => vars.border_style = *style,
-            Effect::Leading(leading) => vars.leading = Some(*leading),
+            Effect::Leading(leading) => vars.leading = Some(leading.clone()),
             Effect::LinearPrelude(direction, space) => {
                 vars.position = Some(GradientPosition::Linear(*direction, *space));
             }
             Effect::ConicPrelude(prelude) => {
-                vars.position = Some(GradientPosition::Conic(*prelude));
+                vars.position = Some(GradientPosition::Conic(prelude.clone()));
             }
             Effect::GradientStops(image) => {
                 vars.position = Some(GradientPosition::Stops(image.clone()));
             }
             Effect::RadialPrelude(prelude) => {
-                vars.position = Some(GradientPosition::Radial(*prelude));
+                vars.position = Some(GradientPosition::Radial(prelude.clone()));
             }
             Effect::GradientColor(stop, color, srgb) => {
                 let slot = match stop {
@@ -1038,13 +1039,13 @@ pub(crate) fn resolve_ops(ops: &[Op], rtl: bool) -> Vec<Declaration> {
                 };
                 *slot = Some((color.clone(), *srgb));
             }
-            Effect::GradientPosition(Stop::From, p) => vars.from_position = *p,
-            Effect::GradientPosition(Stop::Via, p) => vars.via_position = *p,
-            Effect::GradientPosition(Stop::To, p) => vars.to_position = *p,
-            Effect::TranslateX(x) => vars.translate_x = *x,
-            Effect::BorderSpacingX(x) => vars.border_spacing_x = *x,
-            Effect::BorderSpacingY(y) => vars.border_spacing_y = *y,
-            Effect::TranslateY(y) => vars.translate_y = *y,
+            Effect::GradientPosition(Stop::From, p) => vars.from_position = p.clone(),
+            Effect::GradientPosition(Stop::Via, p) => vars.via_position = p.clone(),
+            Effect::GradientPosition(Stop::To, p) => vars.to_position = p.clone(),
+            Effect::TranslateX(x) => vars.translate_x = x.clone(),
+            Effect::BorderSpacingX(x) => vars.border_spacing_x = x.clone(),
+            Effect::BorderSpacingY(y) => vars.border_spacing_y = y.clone(),
+            Effect::TranslateY(y) => vars.translate_y = y.clone(),
             Effect::ScaleX(x) => vars.scale_x = *x,
             Effect::ScaleY(y) => vars.scale_y = *y,
             Effect::Shadow(kind, list, alpha) => {
@@ -1115,10 +1116,10 @@ pub(crate) fn resolve_ops(ops: &[Op], rtl: bool) -> Vec<Declaration> {
             }
             Effect::MaskRadialShape(shape) => vars.mask_radial_shape = *shape,
             Effect::MaskRadialSize(size, uses) => {
-                vars.mask_radial_size = *size;
+                vars.mask_radial_size = size.clone();
                 vars.mask_radial |= *uses;
             }
-            Effect::MaskRadialPosition(position) => vars.mask_radial_position = *position,
+            Effect::MaskRadialPosition(position) => vars.mask_radial_position = position.clone(),
             Effect::Set(_) | Effect::Deferred(_) | Effect::Logical(_) => {}
         }
     }
@@ -1137,15 +1138,15 @@ pub(crate) fn resolve_ops(ops: &[Op], rtl: bool) -> Vec<Declaration> {
             Effect::Deferred(deferred) => match deferred {
                 Deferred::BorderStyle(side) => effects::border_style(*side, vars.border_style),
                 Deferred::LineHeight(fallback) => {
-                    Declaration::LineHeight(vars.leading.unwrap_or(*fallback))
+                    Declaration::LineHeight(vars.leading.clone().unwrap_or(fallback.clone()))
                 }
                 Deferred::Translate => Declaration::Translate(Translate {
-                    x: vars.translate_x,
-                    y: vars.translate_y,
+                    x: vars.translate_x.clone(),
+                    y: vars.translate_y.clone(),
                 }),
                 Deferred::BorderSpacing => Declaration::BorderSpacing(BorderSpacing {
-                    x: vars.border_spacing_x,
-                    y: vars.border_spacing_y,
+                    x: vars.border_spacing_x.clone(),
+                    y: vars.border_spacing_y.clone(),
                 }),
                 Deferred::Scale => Declaration::Scale(Scale {
                     x: vars.scale_x,
@@ -1202,18 +1203,18 @@ fn gradient(vars: &Vars, kind: GradientKind) -> Vec<LayerImage> {
     let mut all_srgb = from.1 && to.1;
     let mut stops = vec![GradientStop {
         color: from.0,
-        position: Some(vars.from_position),
+        position: Some(vars.from_position.clone()),
     }];
     if let Some((via, srgb)) = &vars.via {
         all_srgb &= *srgb;
         stops.push(GradientStop {
             color: via.clone(),
-            position: Some(vars.via_position),
+            position: Some(vars.via_position.clone()),
         });
     }
     stops.push(GradientStop {
         color: to.0,
-        position: Some(vars.to_position),
+        position: Some(vars.to_position.clone()),
     });
     let space =
         |own: Option<Interpolation>| own.unwrap_or_else(|| values::default_interpolation(all_srgb));
@@ -1229,8 +1230,8 @@ fn gradient(vars: &Vars, kind: GradientKind) -> Vec<LayerImage> {
         (GradientKind::Radial, Some(GradientPosition::Radial(p))) => {
             LayerImage::Radial(values::RadialGradient {
                 shape: p.shape,
-                size: p.size,
-                center: p.center,
+                size: p.size.clone(),
+                center: p.center.clone(),
                 interpolation: space(p.interpolation),
                 stops,
                 repeating: false,
@@ -1239,7 +1240,7 @@ fn gradient(vars: &Vars, kind: GradientKind) -> Vec<LayerImage> {
         (GradientKind::Conic, Some(GradientPosition::Conic(p))) => {
             LayerImage::Conic(values::ConicGradient {
                 from: p.from,
-                center: p.center,
+                center: p.center.clone(),
                 interpolation: space(p.interpolation),
                 stops,
                 repeating: false,
@@ -1347,15 +1348,15 @@ fn monospace_scale(style: &ComputedStyle, parent: &ComputedStyle) -> f32 {
 /// Resolves relative values once every declaration has applied; the font
 /// size is scaled by `font_scale` ([`monospace_scale`]).
 fn finish(style: &mut ComputedStyle, parent: &ComputedStyle, font_scale: f32, media: Media) {
-    let parent_px = px(parent.font_size, 16.0, media);
+    let parent_px = px(&parent.font_size, 16.0, media);
     style.font_size = Length::Px(
-        match style.font_size {
+        match &style.font_size {
             Length::Em(em) => em * parent_px,
             Length::Percent(p) => p / 100.0 * parent_px,
             other => px(other, parent_px, media),
         } * font_scale,
     );
-    let font_px = px(style.font_size, 16.0, media);
+    let font_px = px(&style.font_size, 16.0, media);
     style.font_weight = match style.font_weight {
         FontWeight::Bolder => FontWeight::Weight(bolder(weight(parent.font_weight))),
         FontWeight::Lighter => FontWeight::Weight(lighter(weight(parent.font_weight))),
@@ -1372,18 +1373,19 @@ fn finish(style: &mut ComputedStyle, parent: &ComputedStyle, font_scale: f32, me
             *width = Length::ZERO;
         }
     }
-    let resolve = |length: Length| -> Length {
+    let resolve = |length: &Length| -> Length {
         match length {
-            Length::Percent(_) => length,
+            Length::Percent(_) => length.clone(),
+            Length::Calc(calc) => calc.resolve(font_px, media),
             other => Length::Px(px(other, font_px, media)),
         }
     };
-    style.line_height = match style.line_height {
+    style.line_height = match &style.line_height {
         LineHeight::Length(Length::Percent(p)) => {
             LineHeight::Length(Length::Px(p / 100.0 * font_px))
         }
-        LineHeight::Length(length) => LineHeight::Length(resolve(length)),
-        other => other,
+        LineHeight::Length(length) => LineHeight::Length(Length::Px(resolve(length).at(font_px))),
+        other => other.clone(),
     };
     for length in [
         &mut style.padding_top,
@@ -1399,14 +1401,14 @@ fn finish(style: &mut ComputedStyle, parent: &ComputedStyle, font_scale: f32, me
         &mut style.letter_spacing,
         &mut style.word_spacing,
     ] {
-        *length = resolve(*length);
+        *length = resolve(length);
     }
     if let DecorationThickness::Length(length) = &mut style.text_decoration_thickness {
-        *length = resolve(*length);
+        *length = resolve(length);
     }
     // A percentage is of the box's own line height, which layout knows.
     if let VerticalAlign::Length(length) = &mut style.vertical_align {
-        *length = resolve(*length);
+        *length = resolve(length);
     }
     for value in [
         &mut style.top,
@@ -1419,7 +1421,7 @@ fn finish(style: &mut ComputedStyle, parent: &ComputedStyle, font_scale: f32, me
         &mut style.margin_left,
     ] {
         if let LengthAuto::Length(length) = value {
-            *length = resolve(*length);
+            *length = resolve(length);
         }
     }
     for size in [
@@ -1432,7 +1434,7 @@ fn finish(style: &mut ComputedStyle, parent: &ComputedStyle, font_scale: f32, me
         &mut style.flex_basis,
     ] {
         if let Size::Length(length) = size {
-            *length = resolve(*length);
+            *length = resolve(length);
         }
     }
     for radius in [
@@ -1442,7 +1444,7 @@ fn finish(style: &mut ComputedStyle, parent: &ComputedStyle, font_scale: f32, me
         &mut style.border_bottom_left_radius,
     ] {
         if let Radius::Length(length) = radius {
-            *length = resolve(*length);
+            *length = resolve(length);
         }
     }
     for tracks in [
@@ -1453,15 +1455,15 @@ fn finish(style: &mut ComputedStyle, parent: &ComputedStyle, font_scale: f32, me
             for track in list {
                 for breadth in [&mut track.min, &mut track.max] {
                     if let Breadth::Length(length) = breadth {
-                        *length = resolve(*length);
+                        *length = resolve(length);
                     }
                 }
             }
         }
     }
     style.translate = Translate {
-        x: resolve(style.translate.x),
-        y: resolve(style.translate.y),
+        x: resolve(&style.translate.x),
+        y: resolve(&style.translate.y),
     };
     // Colours: `color` first, as the others' `currentcolor` reads it.
     style.color = match &style.color {
@@ -1493,44 +1495,44 @@ fn finish(style: &mut ComputedStyle, parent: &ComputedStyle, font_scale: f32, me
             &mut shadow.blur,
             &mut shadow.spread,
         ] {
-            *length = shadow_px(resolve(*length));
+            *length = shadow_px(resolve(length));
         }
     }
     for shadow in &mut style.text_shadow {
         paint(&mut shadow.color);
         for length in [&mut shadow.x, &mut shadow.y, &mut shadow.blur] {
-            *length = shadow_px(resolve(*length));
+            *length = shadow_px(resolve(length));
         }
     }
     for shadow in &mut style.filter {
         paint(&mut shadow.color);
         for length in [&mut shadow.x, &mut shadow.y, &mut shadow.deviation] {
-            *length = shadow_px(resolve(*length));
+            *length = shadow_px(resolve(length));
         }
     }
     let linear = |g: &mut LinearGradient| {
         for stop in &mut g.stops {
             paint(&mut stop.color);
             if let Some(position) = &mut stop.position {
-                *position = resolve(*position);
+                *position = resolve(position);
             }
         }
     };
     let radial = |g: &mut values::RadialGradient| {
         match &mut g.size {
-            values::RadialSize::Radius(r) => *r = resolve(*r),
+            values::RadialSize::Radius(r) => *r = resolve(r),
             values::RadialSize::Radii(rx, ry) => {
-                *rx = resolve(*rx);
-                *ry = resolve(*ry);
+                *rx = resolve(rx);
+                *ry = resolve(ry);
             }
             values::RadialSize::Extent(_) => {}
         }
-        g.center.x.offset = resolve(g.center.x.offset);
-        g.center.y.offset = resolve(g.center.y.offset);
+        g.center.x.offset = resolve(&g.center.x.offset);
+        g.center.y.offset = resolve(&g.center.y.offset);
         for stop in &mut g.stops {
             paint(&mut stop.color);
             if let Some(position) = &mut stop.position {
-                *position = resolve(*position);
+                *position = resolve(position);
             }
         }
     };
@@ -1543,8 +1545,8 @@ fn finish(style: &mut ComputedStyle, parent: &ComputedStyle, font_scale: f32, me
             LayerImage::Linear(g) => linear(g),
             LayerImage::Radial(g) => radial(g),
             LayerImage::Conic(g) => {
-                g.center.x.offset = resolve(g.center.x.offset);
-                g.center.y.offset = resolve(g.center.y.offset);
+                g.center.x.offset = resolve(&g.center.x.offset);
+                g.center.y.offset = resolve(&g.center.y.offset);
                 for stop in &mut g.stops {
                     paint(&mut stop.color);
                 }
@@ -1560,7 +1562,7 @@ fn finish(style: &mut ComputedStyle, parent: &ComputedStyle, font_scale: f32, me
         if let values::LayerSize::Lengths(w, h) = size {
             for side in [w, h] {
                 if let LengthAuto::Length(length) = side {
-                    *length = resolve(*length);
+                    *length = resolve(length);
                 }
             }
         }
@@ -1570,8 +1572,8 @@ fn finish(style: &mut ComputedStyle, parent: &ComputedStyle, font_scale: f32, me
         .iter_mut()
         .chain([&mut style.mask_position])
     {
-        position.x.offset = resolve(position.x.offset);
-        position.y.offset = resolve(position.y.offset);
+        position.x.offset = resolve(&position.x.offset);
+        position.y.offset = resolve(&position.y.offset);
     }
 }
 
@@ -1595,14 +1597,15 @@ fn with_alpha(color: &values::Color, alpha: f32) -> values::Color {
 }
 
 /// A length in px, against a font size and the media.
-fn px(length: Length, font_px: f32, media: Media) -> f32 {
+fn px(length: &Length, font_px: f32, media: Media) -> f32 {
     match length {
-        Length::Px(px) => px,
+        Length::Px(px) => *px,
         Length::Em(em) => em * font_px,
         Length::Vw(v) => v / 100.0 * media.width,
         Length::Vh(v) => v / 100.0 * media.height,
         // Only font sizes reach here as a percentage; it is the parent's.
         Length::Percent(p) => p / 100.0 * font_px,
+        Length::Calc(calc) => calc.resolve(font_px, media).at(font_px),
     }
 }
 

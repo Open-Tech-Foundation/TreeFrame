@@ -336,7 +336,7 @@ impl<'a> Builder<'a> {
         let style = self.style(index);
         let display = style.display;
         let out_of_flow = matches!(style.position, Position::Absolute | Position::Fixed);
-        let vertical_align = style.vertical_align;
+        let vertical_align = style.vertical_align.clone();
         if display == Display::None {
             self.skip_children(node);
             return Ok(Built::None);
@@ -524,10 +524,10 @@ impl<'a> Builder<'a> {
             let hollow = kind == ListStyleType::Circle;
             if kind != ListStyleType::Square {
                 let round = Radius::Length(Length::Percent(50.0));
-                s.border_top_left_radius = round;
-                s.border_top_right_radius = round;
-                s.border_bottom_right_radius = round;
-                s.border_bottom_left_radius = round;
+                s.border_top_left_radius = round.clone();
+                s.border_top_right_radius = round.clone();
+                s.border_bottom_right_radius = round.clone();
+                s.border_bottom_left_radius = round.clone();
             }
             if hollow {
                 s.border_top_style = BorderStyle::Solid;

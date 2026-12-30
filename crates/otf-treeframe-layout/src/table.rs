@@ -155,27 +155,27 @@ impl Edge {
 fn edge(style: &ComputedStyle, owner: usize, rank: u8, side: Side) -> Option<Edge> {
     let (width, bstyle, color) = match side {
         Side::Top => (
-            style.border_top_width,
+            style.border_top_width.clone(),
             style.border_top_style,
             &style.border_top_color,
         ),
         Side::Right => (
-            style.border_right_width,
+            style.border_right_width.clone(),
             style.border_right_style,
             &style.border_right_color,
         ),
         Side::Bottom => (
-            style.border_bottom_width,
+            style.border_bottom_width.clone(),
             style.border_bottom_style,
             &style.border_bottom_color,
         ),
         Side::Left => (
-            style.border_left_width,
+            style.border_left_width.clone(),
             style.border_left_style,
             &style.border_left_color,
         ),
     };
-    let width = len(width, 0.0);
+    let width = len(&width, 0.0);
     (width > 0.0 && bstyle != BorderStyle::None).then(|| Edge {
         width,
         style: bstyle,
@@ -550,9 +550,9 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let style = self.style(cell.style);
         let (pad, bord) = self.frame(cell, 0.0);
         let floor = pad.horizontal() + bord.horizontal();
-        let size = |size: Size| definite_box(style, size, None, floor).map(|w| w.max(floor));
-        let (width, low) = (size(style.width), size(style.min_width));
-        let high = size(style.max_width).map(|w| w.max(low.unwrap_or(0.0)));
+        let size = |size: &Size| definite_box(style, size, None, floor).map(|w| w.max(floor));
+        let (width, low) = (size(&style.width), size(&style.min_width));
+        let high = size(&style.max_width).map(|w| w.max(low.unwrap_or(0.0)));
         let (content_min, content_max) = self.content_sizes(cell)?;
         let mut min = content_min.max(low.unwrap_or(0.0));
         let mut max = width.unwrap_or(content_max);
@@ -560,11 +560,11 @@ impl<'a, 'b> Ctx<'a, 'b> {
             min = min.min(high);
             max = max.min(high);
         }
-        let percent = |size: Size| match size {
-            Size::Length(Length::Percent(p)) => Some(p),
+        let percent = |size: &Size| match size {
+            Size::Length(Length::Percent(p)) => Some(*p),
             _ => None,
         };
-        let percent = match (percent(style.width), percent(style.max_width)) {
+        let percent = match (percent(&style.width), percent(&style.max_width)) {
             (Some(w), Some(high)) => Some(w.min(high)),
             (w, _) => w,
         };
@@ -695,8 +695,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
             let (v, h) = (room(ncols, start, end), room(rows.len(), top, bottom));
             Ok((v, h, Some(lines)))
         } else {
-            let sx = len(style.border_spacing.x, 0.0);
-            let sy = len(style.border_spacing.y, 0.0);
+            let sx = len(&style.border_spacing.x, 0.0);
+            let sy = len(&style.border_spacing.y, 0.0);
             let v = if ncols == 0 {
                 Vec::new()
             } else {
@@ -752,7 +752,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let mut naturals: Vec<Vec<(f32, Option<f32>)>> = Vec::with_capacity(rows.len());
         let mut spanning = Vec::new();
         for (r, row) in rows.iter().enumerate() {
-            let own = definite(self.style(row.node.style).height, None);
+            let own = definite(&self.style(row.node.style).height, None);
             let mut h = own.unwrap_or(0.0);
             let mut set = own.is_some();
             let (mut above, mut below) = (0.0f32, 0.0f32);
@@ -764,11 +764,11 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 let cs = self.style(cell.node.style);
                 if cell.rows == 1 {
                     h = h.max(ch);
-                    set |= definite(cs.height, None).is_some();
+                    set |= definite(&cs.height, None).is_some();
                 } else {
                     spanning.push((r, cell.rows, ch));
                 }
-                if on_baseline(cs.vertical_align) {
+                if on_baseline(&cs.vertical_align.clone()) {
                     let base = laid.first_baseline.unwrap_or(ch);
                     above = above.max(base);
                     // How far down a spanning cell goes is not this row's.
@@ -778,7 +778,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 }
                 // The cell's own `height` makes its row higher, not what is
                 // aligned in it (CSS 2 §17.5.3).
-                let natural = if definite(cs.height, None).is_some() {
+                let natural = if definite(&cs.height, None).is_some() {
                     let content = Sizing {
                         content_height: true,
                         ..cell_sizing(w, None)
@@ -845,7 +845,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 .cells
                 .iter()
                 .zip(naturals.get(r).into_iter().flatten())
-                .filter(|(cell, _)| on_baseline(self.style(cell.node.style).vertical_align))
+                .filter(|(cell, _)| on_baseline(&self.style(cell.node.style).vertical_align))
                 .filter_map(|(_, (_, b))| *b)
                 .fold(None, |m: Option<f32>, b| Some(m.map_or(b, |m| m.max(b))));
             let rx = mirror(first_x, cover_w);
@@ -996,12 +996,16 @@ impl<'a, 'b> Ctx<'a, 'b> {
     fn cell_width(&self, cell: &BoxNode, base: Option<f32>) -> Option<f32> {
         let style = self.style(cell.style);
         if matches!(style.width, Size::Length(Length::Percent(_))) {
-            return definite(style.width, base);
+            return definite(&style.width, base);
+        }
+        // CSS Tables 3 §3.8: with both a percentage and a length, `auto`.
+        if matches!(style.width.clone(), Size::Length(l) if l.has_percent()) {
+            return None;
         }
         let (pad, bord) = self.frame(cell, 0.0);
         definite_box(
             style,
-            style.width,
+            &style.width,
             base,
             pad.horizontal() + bord.horizontal(),
         )
@@ -1140,7 +1144,7 @@ fn share(heights: &mut [f32], fixed: &[bool], spans: Option<&[bool]>, extra: f32
 
 /// Whether a cell's first line goes on its row's baseline: all but three values
 /// do that to a cell, `text-top` and lengths too (CSS 2 §17.5.3).
-fn on_baseline(align: VerticalAlign) -> bool {
+fn on_baseline(align: &VerticalAlign) -> bool {
     !matches!(
         align,
         VerticalAlign::Top | VerticalAlign::Middle | VerticalAlign::Bottom

@@ -115,10 +115,16 @@ pub fn layout_fixed(
                     .styles
                     .get(f.style)
                     .unwrap_or_else(|| crate::block::initial_style());
-                if matches!((s.left, s.right), (LengthAuto::Auto, LengthAuto::Auto)) {
+                if matches!(
+                    (s.left.clone(), s.right.clone()),
+                    (LengthAuto::Auto, LengthAuto::Auto)
+                ) {
                     f.rect.x = orig.rect.x;
                 }
-                if matches!((s.top, s.bottom), (LengthAuto::Auto, LengthAuto::Auto)) {
+                if matches!(
+                    (s.top.clone(), s.bottom.clone()),
+                    (LengthAuto::Auto, LengthAuto::Auto)
+                ) {
                     f.rect.y = orig.rect.y;
                 }
             }
@@ -284,12 +290,12 @@ fn out_of_flow(style: &ComputedStyle) -> bool {
 }
 
 fn transformed(style: &ComputedStyle) -> bool {
-    let moved = |l: otf_treeframe_style::Length| {
-        !matches!(l, otf_treeframe_style::Length::Px(v) if v == 0.0)
-            && !matches!(l, otf_treeframe_style::Length::Percent(v) if v == 0.0)
+    let moved = |l: &otf_treeframe_style::Length| {
+        !matches!(l, otf_treeframe_style::Length::Px(v) if *v == 0.0)
+            && !matches!(l, otf_treeframe_style::Length::Percent(v) if *v == 0.0)
     };
-    moved(style.translate.x)
-        || moved(style.translate.y)
+    moved(&style.translate.x)
+        || moved(&style.translate.y)
         || style.rotate != 0.0
         || style.scale.x != 1.0
         || style.scale.y != 1.0

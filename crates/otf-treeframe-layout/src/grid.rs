@@ -54,8 +54,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
         (min, max): (Option<f32>, Option<f32>),
     ) -> Result<FlexOut, Error> {
         let style = self.style(b.style);
-        let col_gap = len(style.column_gap, width);
-        let row_gap = len(style.row_gap, height.unwrap_or(0.0));
+        let col_gap = len(&style.column_gap, width);
+        let row_gap = len(&style.row_gap, height.unwrap_or(0.0));
         let rtl = style.direction == Direction::Rtl;
 
         let mut children = Vec::new();
@@ -131,8 +131,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
             let area_w = span_size(&col_sizes, area.col, area.cols, col_gap);
             let area_h = span_size(&row_sizes, area.row, area.rows, row_gap);
             let (mt, mb) = (
-                margin(item_style.margin_top, width).unwrap_or(0.0),
-                margin(item_style.margin_bottom, width).unwrap_or(0.0),
+                margin(&item_style.margin_top, width).unwrap_or(0.0),
+                margin(&item_style.margin_bottom, width).unwrap_or(0.0),
             );
             let align = align_self(item_style, style);
             let stretch = matches!(align, ItemAlign::Stretch | ItemAlign::Normal)
@@ -181,7 +181,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
         nodes: &'b [BoxNode],
     ) -> Result<(f32, f32), Error> {
         let style = self.style(b.style);
-        let gap = len(style.column_gap, 0.0);
+        let gap = len(&style.column_gap, 0.0);
         let items: Vec<&'b BoxNode> = nodes.iter().filter(|n| !n.out_of_flow).collect();
         let (areas, cols, _) = self.place_items(style, &items);
         let mut contributions = Vec::new();
@@ -210,7 +210,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
 
     fn inline_margins(&self, node: &BoxNode, width: f32) -> f32 {
         let s = self.style(node.style);
-        margin(s.margin_left, width).unwrap_or(0.0) + margin(s.margin_right, width).unwrap_or(0.0)
+        margin(&s.margin_left, width).unwrap_or(0.0) + margin(&s.margin_right, width).unwrap_or(0.0)
     }
 
     /// Places items in order (`grid-auto-flow: row`, sparse) and gives the
@@ -293,7 +293,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
             min: Breadth::Auto,
             max: Breadth::Auto,
         };
-        cols.resize(ncols, auto);
+        cols.resize(ncols, auto.clone());
         let nrows = taken.len().max(rows.len());
         rows.resize(nrows, auto);
         (areas, cols, rows)
@@ -352,7 +352,7 @@ fn span_size(sizes: &[f32], start: usize, count: usize, gap: f32) -> f32 {
 }
 
 /// One track while sizing.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct Sizer {
     base: f32,
     /// The growth limit; infinite until an intrinsic one is known.
@@ -374,16 +374,18 @@ pub(crate) fn size_tracks(
     gap: f32,
     stretch: bool,
 ) -> Vec<f32> {
-    let fixed = |b: Breadth| match b {
-        Breadth::Length(Length::Px(px)) => Some(px),
+    let fixed = |b: &Breadth| match b {
+        Breadth::Length(Length::Px(px)) => Some(*px),
         Breadth::Length(Length::Percent(p)) => space.map(|s| s * p / 100.0),
+        Breadth::Length(l) if l.has_percent() => space.map(|s| l.at(s)),
+        Breadth::Length(l) => Some(l.at(0.0)),
         _ => None,
     };
     let mut t: Vec<Sizer> = tracks
         .iter()
         .map(|track| {
-            let base = fixed(track.min);
-            let limit = fixed(track.max);
+            let base = fixed(&track.min);
+            let limit = fixed(&track.max);
             let fr = match track.max {
                 Breadth::Fr(f) => Some(f),
                 _ => None,
@@ -391,11 +393,11 @@ pub(crate) fn size_tracks(
             // An `fr` minimum is not allowed; `auto` stands in, as does a
             // percentage in an indefinite space.
             let min_content = base.is_none().then_some(match track.min {
-                Breadth::MinContent | Breadth::MaxContent => track.min,
+                Breadth::MinContent | Breadth::MaxContent => track.min.clone(),
                 _ => Breadth::Auto,
             });
             let max_content = (limit.is_none() && fr.is_none()).then_some(match track.max {
-                Breadth::MinContent | Breadth::MaxContent => track.max,
+                Breadth::MinContent | Breadth::MaxContent => track.max.clone(),
                 _ => Breadth::Auto,
             });
             let base = base.unwrap_or(0.0);
@@ -428,9 +430,9 @@ pub(crate) fn size_tracks(
                 continue;
             };
             if s.min_content.is_some() {
-                s.base = s.base.max(min_of(s.min_content));
+                s.base = s.base.max(min_of(s.min_content.clone()));
             }
-            if let Some(max) = s.max_content {
+            if let Some(max) = s.max_content.clone() {
                 let want = match max {
                     Breadth::MinContent => c.min,
                     _ => c.max,
@@ -613,7 +615,7 @@ mod tests {
         // grid-cols-3: repeat(3, minmax(0, 1fr)).
         let fr = track(px(0.0), Breadth::Fr(1.0));
         assert_eq!(
-            size_tracks(&[fr, fr, fr], &[], Some(320.0), 10.0, true),
+            size_tracks(&[fr.clone(), fr.clone(), fr], &[], Some(320.0), 10.0, true),
             [100.0; 3]
         );
         // 200px 1fr auto, in 600 with no gaps: auto takes its max-content
@@ -649,13 +651,13 @@ mod tests {
         let fr = track(AUTO, Breadth::Fr(1.0));
         let items = [item(0, 1, 250.0, 250.0)];
         assert_eq!(
-            size_tracks(&[fr, fr], &items, Some(300.0), 0.0, true),
+            size_tracks(&[fr.clone(), fr], &items, Some(300.0), 0.0, true),
             [250.0, 50.0]
         );
         // minmax(0, 1fr) does.
         let fr0 = track(px(0.0), Breadth::Fr(1.0));
         assert_eq!(
-            size_tracks(&[fr0, fr0], &items, Some(300.0), 0.0, true),
+            size_tracks(&[fr0.clone(), fr0], &items, Some(300.0), 0.0, true),
             [150.0, 150.0]
         );
     }

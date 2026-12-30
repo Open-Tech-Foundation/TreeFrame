@@ -66,7 +66,7 @@ fn one_style_per_non_text_node_in_document_order() {
     );
     assert_eq!(s.len(), 4);
     assert!(!s.is_empty());
-    let pads: Vec<_> = s.iter().map(|s| s.padding_top).collect();
+    let pads: Vec<_> = s.iter().map(|s| s.padding_top.clone()).collect();
     assert_eq!(
         pads,
         [
@@ -97,7 +97,7 @@ fn page_and_tag_defaults() {
     // Preflight: headings inherit size and weight; TreeFrame avoids a break after them.
     let h1 = s.get(1).unwrap();
     assert_eq!(
-        (h1.font_size, h1.font_weight),
+        (h1.font_size.clone(), h1.font_weight),
         (Length::Px(16.0), FontWeight::Weight(400))
     );
     assert_eq!(h1.break_after, BreakBetween::Avoid);
@@ -121,7 +121,7 @@ fn page_and_tag_defaults() {
     );
     let img = s.get(6).unwrap();
     assert_eq!(
-        (img.display, img.max_width),
+        (img.display, img.max_width.clone()),
         (Display::Block, Size::Length(Length::Percent(100.0)))
     );
     assert_eq!(s.get(7).unwrap().display, Display::Inline);
@@ -831,7 +831,7 @@ fn dark_follows_the_colour_scheme() {
     let pad = |class: &str, media: Media| {
         let json = format!(r#"{{"type":"div","dir":"rtl","className":"{class}"}}"#);
         let s = styles_with(&json, &Theme::new(), media).unwrap();
-        s.get(0).unwrap().padding_top
+        s.get(0).unwrap().padding_top.clone()
     };
     let (wide, narrow) = (Media::new(800.0, 600.0), Media::new(400.0, 600.0));
     let dark = |m: Media| m.color_scheme(ColorScheme::Dark);

@@ -23,11 +23,11 @@ A library may have chosen another default, which counts as a difference here. Ea
 
 |  | TreeFrame | Takumi | Satori |
 | --- | ---: | ---: | ---: |
-| **Features drawn right** | **95 of 119** | **118 of 119** | **105 of 119** |
-| The same, by how many templates use each | 93% | 100% | 94% |
-| Templates with nothing it draws wrong or refuses | 48% | 95% | 63% |
+| **Features drawn right** | **97 of 119** | **118 of 119** | **105 of 119** |
+| The same, by how many templates use each | 94% | 100% | 94% |
+| Templates with nothing it draws wrong or refuses | 49% | 95% | 63% |
 | Drawn wrong or left out, with no error | ❌ 2 | ❌ 1 | ❌ 14 |
-| Refused with an error | 22 | 0 | 0 |
+| Refused with an error | 20 | 0 | 0 |
 | Mistakes in a tree it reports | ✅ 6 of 6 | ❌ 0 of 6 | ❌ 2 of 6 |
 | File formats it writes | 5 of 9 | 8 of 9 | 1 of 9 |
 
@@ -35,7 +35,7 @@ Right, by group (✅ all, ⚠️ half or more, ❌ fewer):
 
 |  | TreeFrame | Takumi | Satori |
 | --- | ---: | ---: | ---: |
-| Layout | ⚠️ 27 of 35 | ✅ 35 of 35 | ✅ 35 of 35 |
+| Layout | ⚠️ 29 of 35 | ✅ 35 of 35 | ✅ 35 of 35 |
 | Tables and lists | ✅ 10 of 10 | ✅ 10 of 10 | ❌ 2 of 10 |
 | Text | ⚠️ 22 of 28 | ⚠️ 27 of 28 | ⚠️ 22 of 28 |
 | Colour and backgrounds | ⚠️ 16 of 17 | ✅ 17 of 17 | ✅ 17 of 17 |
@@ -43,7 +43,7 @@ Right, by group (✅ all, ⚠️ half or more, ❌ fewer):
 | Transforms | ❌ 0 of 2 | ✅ 2 of 2 | ✅ 2 of 2 |
 | Images and SVG | ⚠️ 4 of 8 | ✅ 8 of 8 | ✅ 8 of 8 |
 
-48 of TreeFrame's 55 refusals, common or rare, say what to write instead.
+46 of TreeFrame's 53 refusals, common or rare, say what to write instead.
 
 ## Where TreeFrame is ahead
 
@@ -73,13 +73,11 @@ Features another library draws right and it does not.
 | var() | 33% | ❌ refused | ✅ right | ✅ right |
 | transform: rotate() scale() | 14% | ❌ refused | ✅ right | ✅ right |
 | grid: repeat(auto-fit, minmax()) | 11% | ❌ refused | ✅ right | ✅ right |
-| min() / max() / clamp() | 9% | ❌ refused | ✅ right | ✅ right |
 | aspect-ratio | 8% | ❌ refused | ✅ right | ✅ right |
 | svg: text | 8% | ❌ refused | ✅ right | ✅ right |
 | svg: strokes and dashes | 7% | ❌ refused | ✅ right | ✅ right |
 | justify-items / justify-self | 6% | ❌ refused | ✅ right | ✅ right |
 | font-variant-numeric | 5% | ❌ refused | ✅ right | ✅ right |
-| calc() | 5% | ❌ refused | ✅ right | ✅ right |
 | text-decoration: underline | 4% | ⚠️ differs (0.96%) | ✅ right | ⚠️ differs (0.44%) |
 | text-wrap: balance | 3% | ❌ refused | ✅ right | ✅ right |
 | color-mix() | 3% | ❌ refused | ✅ right | ✅ right |
@@ -173,13 +171,13 @@ Whether a mistake in a tree is an error, or a picture comes out all the same.
 | display: none | 10% | ✅ right | ✅ right | ✅ right |
 | z-index | 10% | ✅ right | ✅ right | ✅ right |
 | inset | 10% | ✅ right | ✅ right | ✅ right |
-| min() / max() / clamp() | 9% | ❌ refused | ✅ right | ✅ right |
+| min() / max() / clamp() | 9% | ✅ right | ✅ right | ✅ right |
 | aspect-ratio | 8% | ❌ refused | ✅ right | ✅ right |
 | grid: minmax() | 7% | ✅ right | ✅ right | ✅ right |
 | align-items: baseline | 6% | ✅ right | ✅ right | ✅ right |
 | justify-items / justify-self | 6% | ❌ refused | ✅ right | ✅ right |
 | grid: spans | 6% | ✅ right | ✅ right | ✅ right |
-| calc() | 5% | ❌ refused | ✅ right | ✅ right |
+| calc() | 5% | ✅ right | ✅ right | ✅ right |
 | align-self | 4% | ✅ right | ✅ right | ✅ right |
 | position: fixed | 3% | ✅ right | ✅ right | ✅ right |
 | float | 2% | ❌ refused | ✅ right | ✅ right |

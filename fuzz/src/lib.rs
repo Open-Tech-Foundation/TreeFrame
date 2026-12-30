@@ -154,17 +154,37 @@ const STYLES: &[(&str, &[&str])] = &[
         &["flex", "grid", "block", "inline", "inline-block", "none"],
     ),
     ("position", &["relative", "absolute", "fixed", "static"]),
-    ("width", &["50%", "0", "120px", "auto", "1e6px"]),
-    ("height", &["50%", "0", "30px", "auto", "900px"]),
-    ("margin", &["-20px", "auto", "8px 0", "50%"]),
+    (
+        "width",
+        &[
+            "calc(100% - 9px)",
+            "min(50%, 3em + 2vw)",
+            "50%",
+            "0",
+            "120px",
+            "auto",
+            "1e6px",
+        ],
+    ),
+    (
+        "height",
+        &["max(9%, 1px * 7)", "50%", "0", "30px", "auto", "900px"],
+    ),
+    (
+        "margin",
+        &["calc(-1 * (3px + 5%))", "-20px", "auto", "8px 0", "50%"],
+    ),
     ("padding", &["8px", "5% 1em", "0"]),
     (
         "border",
         &["3px double red", "1px dashed", "0", "40px solid #0008"],
     ),
-    ("borderRadius", &["8px", "50%", "0"]),
+    ("borderRadius", &["calc(90% - 9px)", "8px", "50%", "0"]),
     ("boxDecorationBreak", &["clone", "slice"]),
-    ("fontSize", &["8px", "2em", "0", "60px"]),
+    (
+        "fontSize",
+        &["clamp(1px, 5vw + 1em, 60px)", "8px", "2em", "0", "60px"],
+    ),
     ("lineHeight", &["1", "normal", "0", "40px"]),
     ("letterSpacing", &["0.1em", "-3px"]),
     (
@@ -208,9 +228,15 @@ const STYLES: &[(&str, &[&str])] = &[
     ),
     ("backgroundSize", &["cover", "contain, 7px", "0.01px 3px"]),
     ("backgroundPosition", &["right 3px bottom", "50% -9px"]),
-    ("backgroundRepeat", &["space round", "no-repeat", "repeat-x"]),
+    (
+        "backgroundRepeat",
+        &["space round", "no-repeat", "repeat-x"],
+    ),
     ("backgroundOrigin", &["content-box", "border-box"]),
-    ("backgroundClip", &["text", "text, content-box", "padding-box"]),
+    (
+        "backgroundClip",
+        &["text", "text, content-box", "padding-box"],
+    ),
     ("WebkitTextFillColor", &["transparent", "#f008"]),
     (
         "maskImage",

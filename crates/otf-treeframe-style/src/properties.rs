@@ -169,6 +169,7 @@ fn list_style(text: &str) -> Result<Vec<Declaration>, String> {
 fn non_negative_number(text: &str) -> Result<f32, String> {
     match values::number(text) {
         Some(n) if n >= 0.0 => Ok(n),
+        Some(_) if crate::math::is_math(text) => Ok(0.0),
         _ => Err(format!("\"{}\" is not a number of 0 or more", text.trim())),
     }
 }

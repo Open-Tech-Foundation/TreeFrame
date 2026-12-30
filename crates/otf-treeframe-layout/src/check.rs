@@ -135,7 +135,7 @@ fn shift(
     atom: bool,
 ) -> Result<Shift, Error> {
     let parent_size = font_px(parent_style);
-    let by = match own.vertical_align {
+    let by = match &own.vertical_align {
         VerticalAlign::Baseline | VerticalAlign::Top | VerticalAlign::Bottom => return Ok(parent),
         VerticalAlign::Middle => {
             return match parent {
@@ -148,13 +148,13 @@ fn shift(
         }
         VerticalAlign::Sub => Shift::Px(-(parent_size / 5.0 + 1.0)),
         VerticalAlign::Super => Shift::Px(parent_size / 3.0 + 1.0),
-        VerticalAlign::Length(Length::Percent(p)) => {
+        VerticalAlign::Length(shift) if shift.has_percent() => {
             let size = font_px(own);
-            match own.line_height {
-                LineHeight::Number(n) => Shift::Px(p / 100.0 * (n * size)),
-                LineHeight::Length(l) => Shift::Px(p / 100.0 * len(l, 0.0)),
+            match &own.line_height {
+                LineHeight::Number(n) => Shift::Px(shift.at(n * size)),
+                LineHeight::Length(l) => Shift::Px(shift.at(len(l, 0.0))),
                 // The font's content area: never zero.
-                LineHeight::Normal if p == 0.0 => Shift::Px(0.0),
+                LineHeight::Normal if *shift == Length::Percent(0.0) => Shift::Px(0.0),
                 LineHeight::Normal => Shift::Unknown,
             }
         }
@@ -198,8 +198,8 @@ fn has_edges(style: &ComputedStyle) -> bool {
         LengthAuto::Length(l) => l != Length::ZERO,
         LengthAuto::Auto => false,
     };
-    margin(style.margin_left)
-        || margin(style.margin_right)
+    margin(style.margin_left.clone())
+        || margin(style.margin_right.clone())
         || style.padding_left != Length::ZERO
         || style.padding_right != Length::ZERO
         || border(style).horizontal() > 0.0

@@ -49,7 +49,7 @@ impl Item<'_> {
     }
 }
 
-pub(crate) fn margin(value: LengthAuto, base: f32) -> Option<f32> {
+pub(crate) fn margin(value: &LengthAuto, base: f32) -> Option<f32> {
     match value {
         LengthAuto::Auto => None,
         LengthAuto::Length(l) => Some(len(l, base)),
@@ -88,11 +88,19 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let main_avail = if row { Some(width) } else { height };
         let cross_avail = if row { height } else { Some(width) };
         let main_gap = len(
-            if row { style.column_gap } else { style.row_gap },
+            if row {
+                &style.column_gap
+            } else {
+                &style.row_gap
+            },
             main_avail.unwrap_or(0.0),
         );
         let cross_gap = len(
-            if row { style.row_gap } else { style.column_gap },
+            if row {
+                &style.row_gap
+            } else {
+                &style.column_gap
+            },
             cross_avail.unwrap_or(0.0),
         );
 
@@ -373,12 +381,12 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let axes = Axes::of(container);
         let style = self.style(node.style);
         let (left, right) = (
-            margin(style.margin_left, width),
-            margin(style.margin_right, width),
+            margin(&style.margin_left, width),
+            margin(&style.margin_right, width),
         );
         let (top, bottom) = (
-            margin(style.margin_top, width),
-            margin(style.margin_bottom, width),
+            margin(&style.margin_top, width),
+            margin(&style.margin_bottom, width),
         );
         // Main start, main end, cross start, cross end: the physical sides
         // the axes start from.
@@ -398,9 +406,17 @@ impl<'a, 'b> Ctx<'a, 'b> {
             [block[0], block[1], inline[0], inline[1]]
         };
         let (main_size, min_size, max_size) = if row {
-            (style.width, style.min_width, style.max_width)
+            (
+                style.width.clone(),
+                style.min_width.clone(),
+                style.max_width.clone(),
+            )
         } else {
-            (style.height, style.min_height, style.max_height)
+            (
+                style.height.clone(),
+                style.min_height.clone(),
+                style.max_height.clone(),
+            )
         };
         let floor = {
             let (pad, bord) = self.frame(node, width);
@@ -410,9 +426,9 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 pad.vertical() + bord.vertical()
             }
         };
-        let size = |s: Size| definite_box(style, s, main_avail, floor);
-        let basis = match style.flex_basis {
-            Size::Auto => main_size,
+        let size = |s: &Size| definite_box(style, s, main_avail, floor);
+        let basis = match &style.flex_basis {
+            Size::Auto => &main_size,
             other => other,
         };
         let content = |ctx: &mut Self| -> Result<f32, Error> {
@@ -428,7 +444,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
             Some(b) => b,
             None => content(self)?,
         };
-        let min = match size(min_size) {
+        let min = match size(&min_size) {
             Some(m) => m,
             None if style.overflow == Overflow::Visible && min_size == Size::Auto => {
                 // The automatic minimum size: the content's minimum, no
@@ -437,18 +453,18 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 // the specified size and the maximum.)
                 let content_min = if row {
                     let (min, _) = self.content_sizes(node)?;
-                    size(style.max_width).map_or(min, |m| min.min(m))
+                    size(&style.max_width).map_or(min, |m| min.min(m))
                 } else {
                     content(self)?
                 };
-                match size(main_size) {
+                match size(&main_size) {
                     Some(s) => content_min.min(s),
                     None => content_min,
                 }
             }
             None => 0.0,
         };
-        let max = size(max_size).unwrap_or(f32::INFINITY);
+        let max = size(&max_size).unwrap_or(f32::INFINITY);
         let hypothetical = base.min(max).max(min);
         Ok(Item {
             node,
@@ -483,8 +499,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
             && !matches!(style.margin_right, LengthAuto::Auto);
         let _ = node;
         if stretch {
-            let m = margin(style.margin_left, width).unwrap_or(0.0)
-                + margin(style.margin_right, width).unwrap_or(0.0);
+            let m = margin(&style.margin_left, width).unwrap_or(0.0)
+                + margin(&style.margin_right, width).unwrap_or(0.0);
             Sizing {
                 width: Some((width - m).max(0.0)),
                 bfc: true,
@@ -550,14 +566,14 @@ impl<'a, 'b> Ctx<'a, 'b> {
             FlexDirection::Row | FlexDirection::RowReverse
         );
         let wrap = style.flex_wrap != FlexWrap::Nowrap;
-        let gap = len(style.column_gap, 0.0);
+        let gap = len(&style.column_gap, 0.0);
         let (mut min, mut max) = (0.0f32, 0.0f32);
         let mut count = 0;
         for node in nodes.iter().filter(|n| !n.out_of_flow) {
             let (cmin, cmax) = self.intrinsic(node)?;
             let s = self.style(node.style);
-            let m = margin(s.margin_left, 0.0).unwrap_or(0.0)
-                + margin(s.margin_right, 0.0).unwrap_or(0.0);
+            let m = margin(&s.margin_left, 0.0).unwrap_or(0.0)
+                + margin(&s.margin_right, 0.0).unwrap_or(0.0);
             if row {
                 max += cmax + m;
                 if wrap {

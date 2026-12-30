@@ -39,8 +39,8 @@ fn goldens() {
     macro_rules! runs {
         ($($i:literal)*) => { [$(case::<$i>),*] };
     }
-    let runs: [fn(bool) -> Result<Golden, String>; 22] =
-        runs!(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21);
+    let runs: [fn(bool) -> Result<Golden, String>; 23] =
+        runs!(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22);
     assert_eq!(runs.len(), cases().len(), "a case for every document");
     for ((name, ..), run) in cases().into_iter().zip(runs) {
         suite.register(GoldenCase::new(name, run));

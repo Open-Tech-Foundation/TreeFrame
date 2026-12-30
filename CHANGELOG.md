@@ -33,12 +33,16 @@ pages and PDF stay there.
 - **otf-treeframe-style:** base styles as browsers have them, or Tailwind's preflight;
   `style` objects; and Tailwind 4.3.5's classes.
 - **otf-treeframe-style:** a hint on each common CSS property and value that is refused,
-  such as `transform`, `calc()` and `display: contents`. The values are gaps of a new kind,
+  such as `transform`, `float` and `display: contents`. The values are gaps of a new kind,
   `GapKind::Value`, listed in `docs/SUPPORTED.md`.
 - **otf-treeframe-style, otf-treeframe-paint:** backgrounds in layers, each an image or a
   gradient with its own size, position, repeat, origin and clip, as `style` properties, the
   `background` shorthand and Tailwind classes. Conic and repeating gradients, and blending
   in Oklch. `background-clip: text` and `-webkit-text-fill-color`, for gradient text.
+- **otf-treeframe-style:** `calc()`, `min()`, `max()` and `clamp()` wherever a length, a
+  percentage, a number or an angle is, in `style` objects and Tailwind classes
+  (`w-[calc(100%-40px)]`). `Length::Calc` is what layout resolves; `Length` is `Clone`, no
+  longer `Copy`, and `Length::at` gives its px.
 - **otf-treeframe-layout:** block, inline, flex, grid and table layout, and positioning,
   left to right and right to left. Lines are in whole pixels, as in Chrome.
 - **otf-treeframe-layout:** `fragment` and `layout_fixed` cut a layout into pieces, for

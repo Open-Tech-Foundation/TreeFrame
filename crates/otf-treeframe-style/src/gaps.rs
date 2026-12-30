@@ -67,6 +67,9 @@ const MASKS: &str = "Masks combine with `mask-intersect` or `mask-add`, repeat w
                      (`mask-repeat`, `mask-no-repeat`) and are linear, radial or images.";
 const MASK_INHERIT: &str = "Only the mask's opacity counts: use `black`, `transparent` or an \
                             opacity such as `black/50`.";
+const ROUND: &str =
+    "Work the value out first: the functions read are `calc()`, `min()`, `max()` and `clamp()`.";
+
 const ATTACHMENT: &str = "Nothing scrolls here: a background lies on its box, so leave this out.";
 
 /// The classes, variants and `style` properties TreeFrame refuses.
@@ -312,14 +315,15 @@ pub const GAPS: &[Gap] = &[
     ),
     class(
         &[
-            "*[*ch]", "*[*ex]", "*[*cqw]", "*[*cqh]", "*[*cap]", "*[*ic]", "*[*lh]",
+            "*[*ch]", "*[*ch)]", "*[*ex]", "*[*cqw]", "*[*cqh]", "*[*cap]", "*[*ic]", "*[*lh]",
         ],
         "Use px, rem, em, % or the theme's scale.",
     ),
     class(
-        &["*[calc(*", "*[min(*", "*[max(*", "*[clamp(*", "*[var(*"],
-        "Use a fixed value, or let `flex` or `grid` size it.",
+        &["*[var(*"],
+        "There are no custom properties: write the value itself, or name it in the theme.",
     ),
+    class(&["*[round(*", "*[mod(*", "*[rem(*"], ROUND),
     class(
         &[
             "object-fill",
@@ -820,17 +824,7 @@ pub const GAPS: &[Gap] = &[
         &["*: *var(*"],
         "There are no custom properties: write the value itself.",
     ),
-    value(
-        &[
-            "*: *calc(*",
-            "*: *clamp(*",
-            "*: min(*",
-            "*: * min(*",
-            "*: max(*",
-            "*: * max(*",
-        ],
-        "Use a fixed value, or let `flex` or `grid` size it; `minWidth` and `maxWidth` set bounds.",
-    ),
+    value(&["*: *round(*", "*: *mod(*", "*: *rem(*"], ROUND),
     value(
         &[
             "*: repeat(auto-fit*",
@@ -1068,12 +1062,18 @@ pub(crate) fn value_hint(name: &str, value: &str) -> Option<&'static str> {
     use otf_treeframe_nodes::gaps::hint;
     let value = value.trim().to_ascii_lowercase();
     hint(GAPS, GapKind::Value, &format!("{name}: {value}")).or_else(|| {
-        // A number with a unit is looked up as one of that unit: `1ch`.
-        value.split_ascii_whitespace().take(16).find_map(|word| {
-            let number = word.trim_end_matches(|c: char| c.is_ascii_alphabetic());
-            let unit = word.strip_prefix(number)?;
-            number.parse::<f32>().ok()?;
-            hint(GAPS, GapKind::Value, &format!("{name}: 1{unit}"))
-        })
+        // A number with a unit is looked up as one of that unit, `1ch`, inside
+        // functions too.
+        let parts = |c: char| c.is_ascii_whitespace() || matches!(c, '(' | ')' | ',');
+        value
+            .split(parts)
+            .filter(|w| !w.is_empty())
+            .take(16)
+            .find_map(|word| {
+                let number = word.trim_end_matches(|c: char| c.is_ascii_alphabetic());
+                let unit = word.strip_prefix(number)?;
+                number.parse::<f32>().ok()?;
+                hint(GAPS, GapKind::Value, &format!("{name}: 1{unit}"))
+            })
     })
 }

@@ -699,8 +699,8 @@ impl<'p> Painter<'p, '_> {
             let Some(color) = ink(&shadow.color, &style.color).filter(|c| c.a > 0.0) else {
                 continue;
             };
-            let [dx, dy, sigma] =
-                [shadow.x, shadow.y, shadow.deviation].map(|v| f64::from(px(v, 0.0)));
+            let [dx, dy, sigma] = [shadow.x.clone(), shadow.y.clone(), shadow.deviation.clone()]
+                .map(|v| f64::from(px(&v, 0.0)));
             let shadow = DropShadow {
                 offset: Vec2::new(dx, dy),
                 sigma: sigma.max(0.0),
@@ -805,8 +805,8 @@ impl<'p> Painter<'p, '_> {
         let (clip, r) = area.part(style.mask_clip);
         let tiles = self.tiles(
             image,
-            style.mask_size,
-            style.mask_position,
+            style.mask_size.clone(),
+            style.mask_position.clone(),
             style.mask_repeat,
             origin,
         )?;
@@ -842,11 +842,11 @@ impl<'p> Painter<'p, '_> {
         // An image has a size and proportions, a gradient neither.
         let natural = node.map(|n| self.intrinsic(n));
         let (ow, oh) = (origin.width, origin.height);
-        let (mut tw, mut th) = match (size, natural) {
+        let (mut tw, mut th) = match (&size, natural) {
             (LayerSize::Cover | LayerSize::Contain, None) => (ow, oh),
             (size @ (LayerSize::Cover | LayerSize::Contain), Some((nw, nh))) => {
                 let (sx, sy) = (ow / nw.max(1.0), oh / nh.max(1.0));
-                let s = if size == LayerSize::Cover {
+                let s = if *size == LayerSize::Cover {
                     sx.max(sy)
                 } else {
                     sx.min(sy)
@@ -854,7 +854,7 @@ impl<'p> Painter<'p, '_> {
                 (nw * s, nh * s)
             }
             (LayerSize::Lengths(w, h), natural) => {
-                let side = |v: LengthAuto, base: f32| match v {
+                let side = |v: &LengthAuto, base: f32| match v {
                     LengthAuto::Auto => None,
                     LengthAuto::Length(l) => Some(px(l, base)),
                 };
@@ -878,9 +878,9 @@ impl<'p> Painter<'p, '_> {
             let count = (room / side).round().max(1.0);
             if room > 0.0 { room / count } else { side }
         };
-        let auto = |vertical: bool| match size {
+        let auto = |vertical: bool| match &size {
             LayerSize::Lengths(w, h) => {
-                natural.is_some() && (if vertical { h } else { w }) == LengthAuto::Auto
+                natural.is_some() && (if vertical { h } else { w }) == &LengthAuto::Auto
             }
             _ => false,
         };
@@ -906,7 +906,7 @@ impl<'p> Painter<'p, '_> {
                 return (0.0, (room - count * size) / (count - 1.0), true);
             }
             let left = room - size;
-            let offset = px(a.offset, left);
+            let offset = px(&a.offset, left);
             let offset = if a.from_end { left - offset } else { offset };
             let more = matches!(repeat, Repeat::Repeat | Repeat::Round);
             (offset, 0.0, more)
@@ -1158,7 +1158,8 @@ impl<'p> Painter<'p, '_> {
                 continue;
             };
             let [dx, dy, blur, spread] =
-                [s.x, s.y, s.blur, s.spread].map(|v| f64::from(px(v, 0.0)));
+                [s.x.clone(), s.y.clone(), s.blur.clone(), s.spread.clone()]
+                    .map(|v| f64::from(px(&v, 0.0)));
             if dx == 0.0 && dy == 0.0 && blur == 0.0 && spread == 0.0 {
                 continue;
             }
@@ -1438,7 +1439,10 @@ impl<'p> Painter<'p, '_> {
         let position = nth(
             &style.background_position,
             i,
-            GradientCenter { x: start, y: start },
+            GradientCenter {
+                x: start.clone(),
+                y: start,
+            },
         );
         let size = nth(&style.background_size, i, LayerSize::AUTO);
         let Some(tiles) = self.tiles(image, size, position, repeat, origin)? else {
@@ -1515,7 +1519,7 @@ impl<'p> Painter<'p, '_> {
         w: f32,
         h: f32,
     ) -> Result<Option<(Paint, Affine)>, Error> {
-        let (cx, cy) = centered(g.center, w, h);
+        let (cx, cy) = centered(g.center.clone(), w, h);
         // Distances to the sides, and the corners as offsets from the centre.
         let (left, right, top, bottom) = (cx.abs(), (w - cx).abs(), cy.abs(), (h - cy).abs());
         let corners = [(left, top), (right, top), (left, bottom), (right, bottom)];
@@ -1541,12 +1545,12 @@ impl<'p> Painter<'p, '_> {
                 (left.min(right), top.min(bottom))
             }
         };
-        let (rx, ry) = match (g.shape, g.size) {
+        let (rx, ry) = match (g.shape, g.size.clone()) {
             (_, RadialSize::Radius(r)) => {
-                let r = px(r, w);
+                let r = px(&r, w);
                 (r, r)
             }
-            (_, RadialSize::Radii(a, b)) => (px(a, w), px(b, h)),
+            (_, RadialSize::Radii(a, b)) => (px(&a, w), px(&b, h)),
             (RadialShape::Circle, RadialSize::Extent(e)) => {
                 let r = match e {
                     RadialExtent::ClosestSide => left.min(right).min(top).min(bottom),
@@ -1723,7 +1727,7 @@ impl<'p> Painter<'p, '_> {
         let Some(ranged) = ranged else {
             return Ok(last_color(&g.stops, current));
         };
-        let (cx, cy) = centered(g.center, w, h);
+        let (cx, cy) = centered(g.center.clone(), w, h);
         Ok(Some(Paint::ConicGradient {
             center: Point::new(f64::from(x + cx), f64::from(y + cy)),
             start_angle: f64::from(g.from).to_radians(),
@@ -2122,7 +2126,7 @@ impl<'p> Painter<'p, '_> {
         let base = SvgPaint {
             fill: style.fill.clone(),
             stroke: style.stroke.clone(),
-            width: px(style.stroke_width, 1.0),
+            width: px(&style.stroke_width, 1.0),
             cap: vector.paint.stroke_linecap.unwrap_or(LineCap::Butt),
             join: vector.paint.stroke_linejoin.unwrap_or(LineJoin::Miter),
         };
@@ -2365,7 +2369,7 @@ impl<'p> Painter<'p, '_> {
                     clusters: &clusters,
                 });
                 // The glyphs are in their places; the spacing says why.
-                let letter_spacing = Some(px(style.letter_spacing, span.size));
+                let letter_spacing = Some(px(&style.letter_spacing, span.size));
                 let (black, filled) = (solid(EngineColor::BLACK), solid(color));
                 let draws = |paint| TextRun {
                     transform: place,
@@ -2445,10 +2449,7 @@ impl<'p> Painter<'p, '_> {
                     };
                     let thickness = match owner.text_decoration_thickness {
                         DecorationThickness::Auto | DecorationThickness::FromFont => font_thickness,
-                        DecorationThickness::Length(Length::Percent(p)) => {
-                            p / 100.0 * px(owner.font_size, 16.0)
-                        }
-                        DecorationThickness::Length(l) => px(l, 0.0),
+                        DecorationThickness::Length(l) => px(&l, px(&owner.font_size, 16.0)),
                     };
                     if thickness <= 0.0 || dcolor.a <= 0.0 {
                         continue;
@@ -2883,7 +2884,8 @@ fn text_shadows(style: &ComputedStyle) -> Vec<DropShadow> {
         .iter()
         .filter_map(|s| {
             let color = ink(&s.color, &style.color).filter(|c| c.a > 0.0)?;
-            let [dx, dy, blur] = [s.x, s.y, s.blur].map(|v| f64::from(px(v, 0.0)));
+            let [dx, dy, blur] =
+                [s.x.clone(), s.y.clone(), s.blur.clone()].map(|v| f64::from(px(&v, 0.0)));
             Some(DropShadow {
                 offset: Vec2::new(dx, dy),
                 // A blur radius is two standard deviations.
@@ -3016,9 +3018,9 @@ struct Ranged {
 }
 
 /// Value `i` of a list that repeats until every image has one.
-fn nth<T: Copy>(list: &[T], i: usize, initial: T) -> T {
+fn nth<T: Clone>(list: &[T], i: usize, initial: T) -> T {
     let i = i.checked_rem(list.len()).unwrap_or(0);
-    list.get(i).copied().unwrap_or(initial)
+    list.get(i).cloned().unwrap_or(initial)
 }
 
 fn extend(repeating: bool) -> Extend {
@@ -3032,7 +3034,7 @@ fn extend(repeating: bool) -> Extend {
 /// A gradient's centre in its box.
 fn centered(center: GradientCenter, w: f32, h: f32) -> (f32, f32) {
     let axis = |a: PositionAxis, size: f32| {
-        let offset = px(a.offset, size);
+        let offset = px(&a.offset, size);
         if a.from_end { size - offset } else { offset }
     };
     (axis(center.x, w), axis(center.y, h))
@@ -3050,7 +3052,11 @@ fn positions(list: &[GradientStop], length: f32) -> Vec<f32> {
     let n = list.len();
     let mut pos: Vec<Option<f32>> = list
         .iter()
-        .map(|s| s.position.map(|p| px(p, length) / length.max(f32::EPSILON)))
+        .map(|s| {
+            s.position
+                .as_ref()
+                .map(|p| px(p, length) / length.max(f32::EPSILON))
+        })
         .collect();
     if let Some(first) = pos.first_mut()
         && first.is_none()

@@ -146,6 +146,10 @@ numbers (decimal, alpha, roman) are text ending a space before the item.
 - `hover:`, `focus:` and the other state variants are errors.
 - Units: CSS px (1/96 in) and `rem` = 16 px; the default spacing step is
   0.25 rem.
+- `calc()`, `min()`, `max()` and `clamp()` work wherever a length, percentage, number or
+  angle does, nested too, with `+`, `-`, `*`, `/` and `pi`. In a class, operators need no
+  spaces around them. A result out of a property's range is the nearest value in it. Other
+  math functions, such as `round()`, are errors with a hint.
 
 **Hints, validation and the reference:**
 - Every known gap is in a table with a hint: tags and attributes in

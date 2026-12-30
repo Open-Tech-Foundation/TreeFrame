@@ -83,11 +83,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 <!-- compare:start (written by `tsr compare`; do not edit) -->
 |  | TreeFrame | Takumi | Satori |
 | --- | ---: | ---: | ---: |
-| **Features drawn right** | **95 of 119** | **118 of 119** | **105 of 119** |
-| The same, by how many templates use each | 93% | 100% | 94% |
-| Templates with nothing it draws wrong or refuses | 48% | 95% | 63% |
+| **Features drawn right** | **97 of 119** | **118 of 119** | **105 of 119** |
+| The same, by how many templates use each | 94% | 100% | 94% |
+| Templates with nothing it draws wrong or refuses | 49% | 95% | 63% |
 | Drawn wrong or left out, with no error | ❌ 2 | ❌ 1 | ❌ 14 |
-| Refused with an error | 22 | 0 | 0 |
+| Refused with an error | 20 | 0 | 0 |
 | Mistakes in a tree it reports | ✅ 6 of 6 | ❌ 0 of 6 | ❌ 2 of 6 |
 | File formats it writes | 5 of 9 | 8 of 9 | 1 of 9 |
 
@@ -95,7 +95,7 @@ Right, by group (✅ all, ⚠️ half or more, ❌ fewer):
 
 |  | TreeFrame | Takumi | Satori |
 | --- | ---: | ---: | ---: |
-| Layout | ⚠️ 27 of 35 | ✅ 35 of 35 | ✅ 35 of 35 |
+| Layout | ⚠️ 29 of 35 | ✅ 35 of 35 | ✅ 35 of 35 |
 | Tables and lists | ✅ 10 of 10 | ✅ 10 of 10 | ❌ 2 of 10 |
 | Text | ⚠️ 22 of 28 | ⚠️ 27 of 28 | ⚠️ 22 of 28 |
 | Colour and backgrounds | ⚠️ 16 of 17 | ✅ 17 of 17 | ✅ 17 of 17 |
@@ -129,13 +129,11 @@ The features are those that at least 1% of 300 public templates use (100 social 
 | var() | 33% | ❌ refused | ✅ right | ✅ right |
 | transform: rotate() scale() | 14% | ❌ refused | ✅ right | ✅ right |
 | grid: repeat(auto-fit, minmax()) | 11% | ❌ refused | ✅ right | ✅ right |
-| min() / max() / clamp() | 9% | ❌ refused | ✅ right | ✅ right |
 | aspect-ratio | 8% | ❌ refused | ✅ right | ✅ right |
 | svg: text | 8% | ❌ refused | ✅ right | ✅ right |
 | svg: strokes and dashes | 7% | ❌ refused | ✅ right | ✅ right |
 | justify-items / justify-self | 6% | ❌ refused | ✅ right | ✅ right |
 | font-variant-numeric | 5% | ❌ refused | ✅ right | ✅ right |
-| calc() | 5% | ❌ refused | ✅ right | ✅ right |
 | text-decoration: underline | 4% | ⚠️ differs (0.96%) | ✅ right | ⚠️ differs (0.44%) |
 | text-wrap: balance | 3% | ❌ refused | ✅ right | ✅ right |
 | color-mix() | 3% | ❌ refused | ✅ right | ✅ right |

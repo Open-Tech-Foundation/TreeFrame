@@ -1299,6 +1299,7 @@ pub fn cases() -> Vec<(&'static str, String, f32, f32, Look)> {
             400.0,
             TAILWIND,
         ),
+        ("math", math(), 600.0, 440.0, TAILWIND),
         ("masks", MASKS.to_owned(), 720.0, 524.0, TAILWIND),
         (
             "cast-shadows",
@@ -1353,4 +1354,58 @@ fn base64(data: &[u8]) -> String {
         }
     }
     out
+}
+
+/// Math functions in lengths: beside percentages, of the font size and the
+/// image's, and in every place a box, a grid and a gradient take one.
+pub fn math() -> String {
+    let bar = |class: &str| el("div", &format!("h-5 bg-sky-500 {class}"), &[]);
+    let sizes = el(
+        "div",
+        "space-y-2 bg-slate-200",
+        &[
+            bar("w-[calc(100%-40px)]"),
+            bar("w-[min(100%,300px)]"),
+            bar("w-[clamp(100px,30%,130px)] ml-[calc(50%-10px)]"),
+            bar("w-[calc((100%-2rem)/3)] rounded-[calc(1rem-6px)]"),
+            bar("w-[max(10%,calc(20vw-20px))]"),
+        ],
+    );
+    let cell = |class: &str| el("div", &format!("bg-emerald-600 h-8 {class}"), &[]);
+    let grid = el(
+        "div",
+        "mt-4 grid grid-cols-[calc(25%+20px)_minmax(0,1fr)_min(20%,60px)] gap-[calc(1rem/2)]",
+        &[cell(""), cell("mt-[calc(1rem-10px)]"), cell("")],
+    );
+    let flex = el(
+        "div",
+        "mt-4 flex gap-2",
+        &[cell("basis-[calc(50%-4px)]"), cell("basis-[calc(50%-4px)]")],
+    );
+    let over = el(
+        "div",
+        "relative mt-4 h-20 bg-amber-200 p-[max(5%,8px)]",
+        &[
+            el(
+                "div",
+                "absolute top-[calc(50%-10px)] left-[calc(100%-60px)] size-5 bg-rose-600",
+                &[],
+            ),
+            el(
+                "div",
+                "h-full bg-[linear-gradient(90deg,#1e3a8a_calc(50%-20px),#fde047_calc(50%+20px))]",
+                &[],
+            ),
+        ],
+    );
+    let title = txt(
+        "p",
+        "mt-4 text-[clamp(18px,4vw,30px)] leading-[calc(1em+8px)]",
+        "Clamped title",
+    );
+    el(
+        "div",
+        "h-full w-full bg-white p-4",
+        &[sizes, grid, flex, over, title],
+    )
 }

@@ -5,15 +5,16 @@
 //! Parsers return a plain message on failure; callers add which class or
 //! property it was.
 
+use crate::math::{Calc, Value, is_math, math};
 use otf_2d_engine_draw::{Ink, parse_color};
 
 /// px per CSS unit. `rem` is fixed at 16 px (docs/SPEC.md §4).
 const PX_PER_REM: f32 = 16.0;
 const PX_PER_IN: f32 = 96.0;
 
-/// A length. Computed styles hold only `Px` and `Percent`; the rest are
-/// resolved when styles are computed.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// A length. Computed styles hold only `Px`, `Percent` and, for those
+/// together, `Calc`; the rest are resolved when styles are computed.
+#[derive(Clone, Debug, PartialEq)]
 pub enum Length {
     /// CSS px (1/96 in).
     Px(f32),
@@ -25,32 +26,69 @@ pub enum Length {
     Vw(f32),
     /// A percentage of the page or image height.
     Vh(f32),
+    /// What `calc()`, `min()`, `max()` or `clamp()` makes of several units.
+    Calc(Calc),
 }
 
 impl Length {
     /// Zero px.
     pub const ZERO: Length = Length::Px(0.0);
 
-    #[cfg(feature = "tailwind")]
-    fn negate(self) -> Self {
+    /// The length in px, with percentages of `base`. `em`, `vw` and `vh`
+    /// are px once styles are computed; before that they are 0 here.
+    #[must_use]
+    pub fn at(&self, base: f32) -> f32 {
         match self {
-            Self::Px(v) => Self::Px(-v),
-            Self::Em(v) => Self::Em(-v),
-            Self::Percent(v) => Self::Percent(-v),
-            Self::Vw(v) => Self::Vw(-v),
-            Self::Vh(v) => Self::Vh(-v),
+            Self::Px(v) => *v,
+            Self::Percent(p) => p / 100.0 * base,
+            Self::Calc(c) => c.at(base),
+            Self::Em(_) | Self::Vw(_) | Self::Vh(_) => 0.0,
         }
     }
 
-    fn is_negative(self) -> bool {
+    /// Whether a percentage is part of it, `0%` on its own included.
+    #[must_use]
+    pub fn has_percent(&self) -> bool {
         match self {
-            Self::Px(v) | Self::Em(v) | Self::Percent(v) | Self::Vw(v) | Self::Vh(v) => v < 0.0,
+            Self::Percent(_) => true,
+            Self::Calc(c) => c.has_percent(),
+            _ => false,
+        }
+    }
+
+    #[cfg(feature = "tailwind")]
+    /// `k` times as much.
+    pub(crate) fn times(self, k: f32) -> Self {
+        match self {
+            Self::Px(v) => Self::Px(v * k),
+            Self::Em(v) => Self::Em(v * k),
+            Self::Percent(v) => Self::Percent(v * k),
+            Self::Vw(v) => Self::Vw(v * k),
+            Self::Vh(v) => Self::Vh(v * k),
+            Self::Calc(c) => c.times(f64::from(k)),
+        }
+    }
+
+    /// 0 where it is less.
+    fn floored(self) -> Self {
+        match self {
+            Self::Calc(c) => c.floored(),
+            other if other.is_negative() => Self::ZERO,
+            other => other,
+        }
+    }
+
+    fn is_negative(&self) -> bool {
+        match self {
+            Self::Px(v) | Self::Em(v) | Self::Percent(v) | Self::Vw(v) | Self::Vh(v) => *v < 0.0,
+            // Known only in layout; [`non_negative`] sets a floor.
+            Self::Calc(_) => false,
         }
     }
 }
 
 /// `width`, `height`, their minimums and maximums, and `flex-basis`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Size {
     /// `auto`.
     Auto,
@@ -67,7 +105,7 @@ pub enum Size {
 }
 
 /// A length or `auto`: margins and insets.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum LengthAuto {
     /// `auto`.
     Auto,
@@ -76,7 +114,7 @@ pub enum LengthAuto {
 }
 
 /// A corner radius.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Radius {
     /// A length.
     Length(Length),
@@ -85,7 +123,7 @@ pub enum Radius {
 }
 
 /// `line-height`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum LineHeight {
     /// `normal`.
     Normal,
@@ -321,7 +359,7 @@ pub enum SelfAlign {
 }
 
 /// One edge of a grid track's size.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Breadth {
     /// A length.
     Length(Length),
@@ -337,7 +375,7 @@ pub enum Breadth {
 
 /// A grid track: its minimum and maximum size. `200px` is both, `1fr` is
 /// `auto` to `1fr`, `minmax(0, 1fr)` is `0` to `1fr`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Track {
     /// The minimum.
     pub min: Breadth,
@@ -441,7 +479,7 @@ pub enum DecorationStyle {
 }
 
 /// `text-decoration-thickness`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum DecorationThickness {
     /// `auto`: the font's.
     Auto,
@@ -482,7 +520,7 @@ pub enum TextTransform {
 }
 
 /// `vertical-align`: where an inline box sits on its line.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum VerticalAlign {
     /// `baseline`: its baseline on the parent's.
     Baseline,
@@ -652,7 +690,7 @@ pub enum RadialExtent {
 }
 
 /// A radial gradient's size.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum RadialSize {
     /// An extent keyword.
     Extent(RadialExtent),
@@ -665,7 +703,7 @@ pub enum RadialSize {
 
 /// One axis of a `<position>`: an offset from the start (left or top) or
 /// from the end (right or bottom) of the box.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PositionAxis {
     /// The offset; a percentage is of the box's size on this axis.
     pub offset: Length,
@@ -687,7 +725,7 @@ impl PositionAxis {
 }
 
 /// A `<position>`, as `at` gives a radial gradient's centre.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct GradientCenter {
     /// Horizontal.
     pub x: PositionAxis,
@@ -722,7 +760,7 @@ pub struct RadialGradient {
 
 /// What comes before a `radial-gradient()`'s stops: what Tailwind keeps in
 /// `--tw-gradient-position` for `bg-radial`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RadialPrelude {
     pub(crate) shape: RadialShape,
     pub(crate) size: RadialSize,
@@ -832,7 +870,7 @@ pub enum MaskMode {
 }
 
 /// `background-size` and `mask-size`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum LayerSize {
     /// `cover`.
     Cover,
@@ -1060,7 +1098,7 @@ pub enum TableLayout {
 
 /// `border-spacing`: between cells, and between them and the table's
 /// edges, in the separate model.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct BorderSpacing {
     /// Horizontal.
     pub x: Length,
@@ -1082,7 +1120,7 @@ pub(crate) fn border_spacing(text: &str) -> Result<BorderSpacing, String> {
     match words(text).as_slice() {
         [both] => {
             let v = one(both)?;
-            Ok(BorderSpacing { x: v, y: v })
+            Ok(BorderSpacing { x: v.clone(), y: v })
         }
         [x, y] => Ok(BorderSpacing {
             x: one(x)?,
@@ -1093,7 +1131,7 @@ pub(crate) fn border_spacing(text: &str) -> Result<BorderSpacing, String> {
 }
 
 /// `translate`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Translate {
     /// Horizontal; a percentage is of the box's own width.
     pub x: Length,
@@ -1236,6 +1274,16 @@ pub(crate) fn function(text: &str) -> Option<(String, &str)> {
 
 /// A CSS number: sign, digits, point, exponent; finite.
 pub(crate) fn number(text: &str) -> Option<f32> {
+    if let Some(value) = math(text) {
+        return match value {
+            Ok(Value::Number(n)) => Some(n),
+            _ => None,
+        };
+    }
+    literal(text)
+}
+
+fn literal(text: &str) -> Option<f32> {
     let text = text.trim();
     let valid = !text.is_empty()
         && text
@@ -1249,7 +1297,7 @@ pub(crate) fn number(text: &str) -> Option<f32> {
 }
 
 /// Splits `12.5px` into `(12.5, "px")`.
-fn dimension(text: &str) -> Option<(f32, &str)> {
+pub(crate) fn dimension(text: &str) -> Option<(f32, &str)> {
     let text = text.trim();
     let split = text
         .char_indices()
@@ -1261,7 +1309,7 @@ fn dimension(text: &str) -> Option<(f32, &str)> {
     if digits.ends_with(char::is_whitespace) {
         return None;
     }
-    let value = number(digits)?;
+    let value = literal(digits)?;
     Some((value, text.get(split..)?))
 }
 
@@ -1286,6 +1334,12 @@ fn exponent_at(text: &str, i: usize) -> bool {
 /// A length or percentage. Unitless 0 is 0 px.
 pub(crate) fn length(text: &str) -> Result<Length, String> {
     let fail = || format!("\"{}\" is not a length", text.trim());
+    if let Some(value) = math(text) {
+        return match value? {
+            Value::Length(length) => Ok(length),
+            _ => Err(fail()),
+        };
+    }
     let (value, unit) = dimension(text).ok_or_else(fail)?;
     Ok(match unit.to_ascii_lowercase().as_str() {
         "" if value == 0.0 => Length::Px(0.0),
@@ -1308,6 +1362,11 @@ pub(crate) fn length(text: &str) -> Result<Length, String> {
 /// A length that must not be negative.
 pub(crate) fn non_negative(text: &str) -> Result<Length, String> {
     let value = length(text)?;
+    // Out of range, a math function gives the nearest value in range (CSS
+    // Values 4 §10.12).
+    if is_math(text) {
+        return Ok(value.floored());
+    }
     if value.is_negative() {
         return Err(format!("\"{}\" must not be negative", text.trim()));
     }
@@ -1320,18 +1379,27 @@ pub(crate) fn non_negative_length(value: Length) -> Result<Length, String> {
     if value.is_negative() {
         return Err("a length must not be negative".into());
     }
-    Ok(value)
+    Ok(match value {
+        Length::Calc(c) => c.floored(),
+        other => other,
+    })
 }
 
 #[cfg(feature = "tailwind")]
 /// A length, negated if `negative`.
 pub(crate) fn signed(value: Length, negative: bool) -> Length {
-    if negative { value.negate() } else { value }
+    if negative { value.times(-1.0) } else { value }
 }
 
 /// An angle, in degrees.
 pub(crate) fn angle(text: &str) -> Result<f32, String> {
     let fail = || format!("\"{}\" is not an angle", text.trim());
+    if let Some(value) = math(text) {
+        return match value? {
+            Value::Angle(degrees) => Ok(degrees),
+            _ => Err(fail()),
+        };
+    }
     let (value, unit) = dimension(text).ok_or_else(fail)?;
     Ok(match unit.to_ascii_lowercase().as_str() {
         "deg" => value,
@@ -1346,6 +1414,13 @@ pub(crate) fn angle(text: &str) -> Result<f32, String> {
 /// A number or a percentage, as a fraction (`50%` is 0.5).
 pub(crate) fn number_or_percent(text: &str) -> Result<f32, String> {
     let fail = || format!("\"{}\" is not a number or a percentage", text.trim());
+    if let Some(value) = math(text) {
+        return match value? {
+            Value::Number(n) => Ok(n),
+            Value::Length(Length::Percent(p)) => Ok(p / 100.0),
+            _ => Err(fail()),
+        };
+    }
     let (value, unit) = dimension(text).ok_or_else(fail)?;
     match unit {
         "" => Ok(value),
@@ -1386,6 +1461,9 @@ pub(crate) fn line_height(text: &str) -> Result<LineHeight, String> {
         return Ok(LineHeight::Normal);
     }
     if let Some(value) = number(text) {
+        if is_math(text) {
+            return Ok(LineHeight::Number(value.max(0.0)));
+        }
         if value < 0.0 {
             return Err(format!("\"{text}\" must not be negative"));
         }
@@ -1412,7 +1490,8 @@ pub fn svg_paint(text: &str) -> Result<Color, String> {
 /// `stroke-width`: a length, or a bare number of px (user units).
 pub(crate) fn stroke_width(text: &str) -> Result<Length, String> {
     match number(text.trim()) {
-        Some(n) if n < 0.0 => Err(format!("\"{text}\" must not be negative")),
+        Some(n) if n < 0.0 && !is_math(text) => Err(format!("\"{text}\" must not be negative")),
+        Some(n) if n < 0.0 => Ok(Length::ZERO),
         Some(n) => Ok(Length::Px(n)),
         None => non_negative(text),
     }
@@ -1498,7 +1577,7 @@ fn shadow(text: &str) -> Result<BoxShadow, String> {
             if ended || lengths.len() == 4 {
                 return Err(fail("it takes 2 to 4 lengths, side by side"));
             }
-            if matches!(value, Length::Percent(_)) {
+            if value.has_percent() {
                 return Err(fail("a shadow takes lengths, not percentages"));
             }
             lengths.push(value);
@@ -1520,9 +1599,9 @@ fn shadow(text: &str) -> Result<BoxShadow, String> {
         }
     }
     let (x, y, blur, spread) = match lengths.as_slice() {
-        [x, y] => (*x, *y, Length::ZERO, Length::ZERO),
-        [x, y, blur] => (*x, *y, *blur, Length::ZERO),
-        [x, y, blur, spread] => (*x, *y, *blur, *spread),
+        [x, y] => (x.clone(), y.clone(), Length::ZERO, Length::ZERO),
+        [x, y, blur] => (x.clone(), y.clone(), blur.clone(), Length::ZERO),
+        [x, y, blur, spread] => (x.clone(), y.clone(), blur.clone(), spread.clone()),
         _ => return Err(fail("it needs two lengths or more")),
     };
     if blur.is_negative() {
@@ -1575,9 +1654,9 @@ fn visible(color: &Color) -> bool {
 pub(crate) fn drop_shadow(args: &str) -> Result<DropShadow, String> {
     match text_shadow_list(args)?.as_slice() {
         [s] => Ok(DropShadow {
-            x: s.x,
-            y: s.y,
-            deviation: s.blur,
+            x: s.x.clone(),
+            y: s.y.clone(),
+            deviation: s.blur.clone(),
             color: s.color.clone(),
         }),
         _ => Err(format!("drop-shadow({args}): it takes one shadow")),
@@ -1875,7 +1954,10 @@ pub(crate) fn background(text: &str) -> Result<Background, String> {
         out.image.push(image.unwrap_or(LayerImage::None));
         let start = PositionAxis::start(Length::Percent(0.0));
         out.position.push(if at.is_empty() {
-            GradientCenter { x: start, y: start }
+            GradientCenter {
+                x: start.clone(),
+                y: start,
+            }
         } else {
             background_position(&at.join(" "))?
                 .pop()
@@ -1961,7 +2043,9 @@ fn breadth(text: &str) -> Result<Breadth, String> {
 }
 
 fn track(text: &str) -> Result<Track, String> {
-    if let Some((name, args)) = function(text) {
+    if let Some((name, args)) = function(text)
+        && !is_math(text)
+    {
         if name != "minmax" {
             return Err(format!("\"{text}\" is not a grid track"));
         }
@@ -1980,7 +2064,7 @@ fn track(text: &str) -> Result<Track, String> {
             max: value,
         },
         _ => Track {
-            min: value,
+            min: value.clone(),
             max: value,
         },
     })
@@ -2280,15 +2364,15 @@ pub(crate) fn radial_prelude(text: &str) -> Result<RadialPrelude, String> {
         ([], Some(e)) => RadialSize::Extent(e),
         ([], None) => RadialSize::Extent(RadialExtent::FarthestCorner),
         ([r], None) => {
-            if matches!(r, Length::Percent(_)) {
+            if r.has_percent() {
                 return Err(bad("a circle's radius cannot be a percentage"));
             }
-            RadialSize::Radius(*r)
+            RadialSize::Radius(r.clone())
         }
-        ([rx, ry], None) => RadialSize::Radii(*rx, *ry),
+        ([rx, ry], None) => RadialSize::Radii(rx.clone(), ry.clone()),
         _ => return Err(bad("too many sizes")),
     };
-    let shape = match (shape, size) {
+    let shape = match (shape, &size) {
         (None, RadialSize::Radius(_)) => RadialShape::Circle,
         (None, _) => RadialShape::Ellipse,
         (Some(RadialShape::Circle), RadialSize::Radii(..)) => {
@@ -2381,6 +2465,7 @@ fn layer_image(property: &str, text: &str) -> Result<LayerImage, String> {
 fn turn(text: &str) -> Result<Length, String> {
     match length(text) {
         Ok(Length::Percent(p)) => Ok(Length::Percent(p)),
+        Ok(Length::Calc(c)) if !c.has_other() => Ok(Length::Calc(c)),
         _ => angle(text).map(|deg| Length::Percent(deg / 3.6)),
     }
 }
@@ -2415,7 +2500,7 @@ pub(crate) fn linear_prelude(first: &str) -> Result<Option<LinearPrelude>, Strin
 }
 
 /// What precedes a `conic-gradient()`'s stops.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ConicPrelude {
     pub(crate) from: f32,
     pub(crate) center: GradientCenter,
@@ -2479,12 +2564,12 @@ pub(crate) fn scale(text: &str) -> Result<Scale, String> {
 }
 
 /// Reads a keyword from a table of (CSS name, value).
-pub(crate) fn keyword<T: Copy>(text: &str, table: &[(&str, T)], what: &str) -> Result<T, String> {
+pub(crate) fn keyword<T: Clone>(text: &str, table: &[(&str, T)], what: &str) -> Result<T, String> {
     let text = text.trim();
     table
         .iter()
         .find(|(name, _)| *name == text)
-        .map(|(_, value)| *value)
+        .map(|(_, value)| value.clone())
         .ok_or_else(|| format!("{what} \"{text}\""))
 }
 
@@ -2722,10 +2807,13 @@ mod tests {
         assert!(mask_image(&vec!["url(a)"; MAX_LAYERS + 1].join(",")).is_err());
         let (a, px) = (LengthAuto::Auto, |v| LengthAuto::Length(Length::Px(v)));
         assert_eq!(mask_size("cover").unwrap(), LayerSize::Cover);
-        assert_eq!(mask_size("4px").unwrap(), LayerSize::Lengths(px(4.0), a));
+        assert_eq!(
+            mask_size("4px").unwrap(),
+            LayerSize::Lengths(px(4.0), a.clone())
+        );
         assert_eq!(
             mask_size("auto 4px").unwrap(),
-            LayerSize::Lengths(a, px(4.0))
+            LayerSize::Lengths(a.clone(), px(4.0))
         );
         assert!(mask_size("-4px").is_err() && mask_size("1px 1px 1px").is_err());
         let r = |x, y| LayerRepeat { x, y };
@@ -2749,7 +2837,12 @@ mod tests {
         let list = box_shadow("0 4px 6px -1px rgb(0 0 0 / 0.1), inset 1rem 2px red").unwrap();
         assert_eq!(list.len(), 2);
         assert_eq!(
-            (list[0].x, list[0].y, list[0].blur, list[0].spread),
+            (
+                list[0].x.clone(),
+                list[0].y.clone(),
+                list[0].blur.clone(),
+                list[0].spread.clone()
+            ),
             (
                 Length::ZERO,
                 Length::Px(4.0),
@@ -2813,9 +2906,12 @@ mod tests {
         assert_eq!(length("72pt"), Ok(Length::Px(96.0)));
         assert_eq!(length("0"), Ok(Length::ZERO));
         assert_eq!(length("1e1px"), Ok(Length::Px(10.0)));
-        for bad in ["12", "px", "1ch", "1 px", "", "calc(1px)", "nanpx", "infpx"] {
+        for bad in ["12", "px", "1ch", "1 px", "", "calc(1)", "nanpx", "infpx"] {
             assert!(length(bad).is_err(), "{bad}");
         }
+        assert_eq!(length("calc(1px)"), Ok(Length::Px(1.0)));
+        // A math function out of range gives the nearest value in it.
+        assert_eq!(non_negative("calc(1px - 3px)"), Ok(Length::ZERO));
         assert!(non_negative("-1px").is_err());
     }
 
@@ -2902,7 +2998,7 @@ mod tests {
             panic!("none")
         };
         assert!(g.repeating);
-        let at: Vec<_> = g.stops.iter().map(|s| s.position).collect();
+        let at: Vec<_> = g.stops.iter().map(|s| s.position.clone()).collect();
         assert_eq!(at, [0.0, 10.0, 10.0, 20.0].map(|v| Some(Length::Px(v))));
     }
 
@@ -2918,7 +3014,7 @@ mod tests {
         assert_eq!(g.from, 45.0);
         assert_eq!(g.center.x, PositionAxis::start(Length::Px(10.0)));
         assert_eq!(g.interpolation, Interpolation::Oklch);
-        let at: Vec<_> = g.stops.iter().map(|s| s.position).collect();
+        let at: Vec<_> = g.stops.iter().map(|s| s.position.clone()).collect();
         assert_eq!(at, [0.0, 25.0, 50.0].map(|v| Some(Length::Percent(v))));
         assert!(conic("repeating-conic-gradient(red, blue 30deg)").repeating);
         for bad in [

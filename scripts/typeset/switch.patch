@@ -196,7 +196,7 @@ index 5a2465e..4e03560 100644
          )))
      }
 diff --git a/crates/otf-typeset/src/pdf.rs b/crates/otf-typeset/src/pdf.rs
-index f9c378a..559ce95 100644
+index f9c378a..0cd140e 100644
 --- a/crates/otf-typeset/src/pdf.rs
 +++ b/crates/otf-typeset/src/pdf.rs
 @@ -14,12 +14,14 @@ use otf_pdf::write::{
@@ -256,6 +256,21 @@ index f9c378a..559ce95 100644
          )?);
      }
  
+@@ -651,10 +655,10 @@ fn uses(style: &ComputedStyle, feature: &str) -> bool {
+         "an opacity below 1" => {
+             style.opacity < 1.0
+                 || [
+-                    (&style.border_top_color, style.border_top_width),
+-                    (&style.border_right_color, style.border_right_width),
+-                    (&style.border_bottom_color, style.border_bottom_width),
+-                    (&style.border_left_color, style.border_left_width),
++                    (&style.border_top_color, &style.border_top_width),
++                    (&style.border_right_color, &style.border_right_width),
++                    (&style.border_bottom_color, &style.border_bottom_width),
++                    (&style.border_left_color, &style.border_left_width),
+                 ]
+                 .iter()
+                 .any(|(c, w)| matches!(w, Length::Px(w) if *w > 0.0) && partly(c))
 @@ -664,14 +668,17 @@ fn uses(style: &ComputedStyle, feature: &str) -> bool {
                  || style.box_shadow.iter().any(|s| partly(&s.color))
          }

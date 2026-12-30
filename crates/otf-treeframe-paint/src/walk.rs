@@ -577,8 +577,8 @@ pub(crate) fn piece_shape(style: &ComputedStyle, b: &InlineBox, piece: &InlinePi
 
 /// Whether a box has a transform (and so is a stacking context).
 pub(crate) fn transformed(style: &ComputedStyle) -> bool {
-    px(style.translate.x, 1.0) != 0.0
-        || px(style.translate.y, 1.0) != 0.0
+    px(&style.translate.x, 1.0) != 0.0
+        || px(&style.translate.y, 1.0) != 0.0
         || style.rotate != 0.0
         || style.scale.x != 1.0
         || style.scale.y != 1.0
@@ -590,8 +590,8 @@ fn turned(style: &ComputedStyle, x: f32, y: f32, w: f32, h: f32, outer: Affine) 
     if !transformed(style) {
         return outer;
     }
-    let tx = px(style.translate.x, w);
-    let ty = px(style.translate.y, h);
+    let tx = px(&style.translate.x, w);
+    let ty = px(&style.translate.y, h);
     let c = Vec2::new(f64::from(x + w / 2.0), f64::from(y + h / 2.0));
     Affine::translate(-c)
         .then(Affine::scale_non_uniform(
@@ -626,17 +626,15 @@ pub(crate) fn sliced(frag: &Fragment, style: &ComputedStyle, w: f32, h: f32) -> 
 /// The corner radii of a box `w` × `h`, scaled down together where they
 /// overlap (CSS Backgrounds 3 §5.5).
 pub(crate) fn radii(style: &ComputedStyle, w: f32, h: f32) -> [f32; 4] {
-    let r = |radius: Radius| match radius {
+    let r = |radius: &Radius| match radius {
         Radius::Full => f32::INFINITY,
-        Radius::Length(Length::Px(px)) => px.max(0.0),
-        Radius::Length(Length::Percent(p)) => (p / 100.0 * w.min(h)).max(0.0),
-        Radius::Length(_) => 0.0,
+        Radius::Length(length) => px(length, w.min(h)).max(0.0),
     };
     let mut c = [
-        r(style.border_top_left_radius),
-        r(style.border_top_right_radius),
-        r(style.border_bottom_right_radius),
-        r(style.border_bottom_left_radius),
+        r(&style.border_top_left_radius),
+        r(&style.border_top_right_radius),
+        r(&style.border_bottom_right_radius),
+        r(&style.border_bottom_left_radius),
     ];
     let half = w.min(h) / 2.0;
     for v in &mut c {
@@ -683,12 +681,8 @@ pub(crate) fn inset_radii(r: [f32; 4], d: &Sides) -> [f32; 4] {
 }
 
 /// A length in px; a percentage is of `base`.
-pub(crate) fn px(length: Length, base: f32) -> f32 {
-    match length {
-        Length::Px(v) => v,
-        Length::Percent(p) => p / 100.0 * base,
-        _ => 0.0,
-    }
+pub(crate) fn px(length: &Length, base: f32) -> f32 {
+    length.at(base)
 }
 
 #[cfg(test)]

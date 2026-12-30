@@ -18,7 +18,7 @@ use crate::values::{self, *};
 ///
 /// let tree = Tree::from_json(br#"{"type": "h1"}"#)?;
 /// let (theme, page) = (Theme::new(), Media::new(794.0, 1123.0));
-/// let h1 = |base| compute(&tree, &theme, base, page).map(|s| s.get(0).unwrap().font_size);
+/// let h1 = |base| compute(&tree, &theme, base, page).map(|s| s.get(0).unwrap().font_size.clone());
 /// assert_eq!(h1(Base::Browser)?, Length::Px(32.0));
 /// assert_eq!(h1(Base::Tailwind)?, Length::Px(16.0));
 /// # Ok::<(), otf_treeframe_nodes::Error>(())
@@ -85,7 +85,7 @@ fn border_styles(style: BorderStyle) -> [D; 4] {
 /// `margin-block: <em>em`.
 fn margin_block(em: f32) -> [D; 2] {
     let margin = LengthAuto::Length(Length::Em(em));
-    [D::MarginTop(margin), D::MarginBottom(margin)]
+    [D::MarginTop(margin.clone()), D::MarginBottom(margin)]
 }
 
 fn decoration(underline: bool, line_through: bool) -> D {
@@ -178,7 +178,7 @@ fn browser(node: &Node, cx: &Context<'_>) -> Vec<Op> {
         Tag::Blockquote | Tag::Figure => {
             d.extend(margin_block(1.0));
             let side = LengthAuto::Length(Length::Px(40.0));
-            d.extend([D::MarginLeft(side), D::MarginRight(side)]);
+            d.extend([D::MarginLeft(side.clone()), D::MarginRight(side)]);
         }
         Tag::Address => d.push(D::FontStyle(FontStyle::Italic)),
         Tag::Pre => {
@@ -252,11 +252,11 @@ fn browser(node: &Node, cx: &Context<'_>) -> Vec<Op> {
         Tag::Td | Tag::Th => {
             let pad = Length::Px(1.0);
             d.extend([
-                D::VerticalAlign(cx.parent.vertical_align),
-                D::PaddingTop(pad),
-                D::PaddingRight(pad),
-                D::PaddingBottom(pad),
-                D::PaddingLeft(pad),
+                D::VerticalAlign(cx.parent.vertical_align.clone()),
+                D::PaddingTop(pad.clone()),
+                D::PaddingRight(pad.clone()),
+                D::PaddingBottom(pad.clone()),
+                D::PaddingLeft(pad.clone()),
             ]);
             if tag == Tag::Th {
                 d.push(D::FontWeight(FontWeight::Weight(700)));
@@ -276,10 +276,10 @@ fn browser(node: &Node, cx: &Context<'_>) -> Vec<Op> {
             ]);
             let width = Length::Px(1.0);
             d.extend([
-                D::BorderTopWidth(width),
-                D::BorderRightWidth(width),
-                D::BorderBottomWidth(width),
-                D::BorderLeftWidth(width),
+                D::BorderTopWidth(width.clone()),
+                D::BorderRightWidth(width.clone()),
+                D::BorderBottomWidth(width.clone()),
+                D::BorderLeftWidth(width.clone()),
             ]);
             d.extend(border_styles(BorderStyle::Solid));
             let (dark, light) = (rgb(154, 154, 154), rgb(238, 238, 238));
@@ -347,10 +347,10 @@ fn preflight(node: &Node, parent: &ComputedStyle, theme: &Theme) -> Vec<D> {
         Tag::Thead | Tag::Tbody | Tag::Tfoot | Tag::Tr => {
             d.push(D::VerticalAlign(VerticalAlign::Middle));
         }
-        Tag::Td => d.push(D::VerticalAlign(parent.vertical_align)),
+        Tag::Td => d.push(D::VerticalAlign(parent.vertical_align.clone())),
         Tag::Th => {
             d.extend([
-                D::VerticalAlign(parent.vertical_align),
+                D::VerticalAlign(parent.vertical_align.clone()),
                 D::FontWeight(FontWeight::Weight(700)),
             ]);
             d.extend(th_align(parent));

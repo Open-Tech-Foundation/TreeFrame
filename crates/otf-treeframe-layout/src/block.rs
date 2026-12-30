@@ -148,16 +148,11 @@ pub(crate) fn initial_style() -> &'static ComputedStyle {
 }
 
 /// A length against a base for percentages.
-pub(crate) fn len(length: Length, base: f32) -> f32 {
-    match length {
-        Length::Percent(p) => p / 100.0 * base,
-        Length::Px(px) => px,
-        // `em`, `vw` and `vh` are px after styling; anything left is 0.
-        _ => 0.0,
-    }
+pub(crate) fn len(length: &Length, base: f32) -> f32 {
+    length.at(base)
 }
 
-fn len_auto(value: LengthAuto, base: f32) -> Option<f32> {
+fn len_auto(value: &LengthAuto, base: f32) -> Option<f32> {
     match value {
         LengthAuto::Auto => None,
         LengthAuto::Length(l) => Some(len(l, base)),
@@ -165,9 +160,9 @@ fn len_auto(value: LengthAuto, base: f32) -> Option<f32> {
 }
 
 /// A size, if definite: px, or a percentage of a known base.
-pub(crate) fn definite(size: Size, base: Option<f32>) -> Option<f32> {
+pub(crate) fn definite(size: &Size, base: Option<f32>) -> Option<f32> {
     match size {
-        Size::Length(Length::Percent(p)) => base.map(|b| p / 100.0 * b),
+        Size::Length(l) if l.has_percent() => base.map(|b| len(l, b)),
         Size::Length(l) => Some(len(l, 0.0)),
         _ => None,
     }
@@ -178,7 +173,7 @@ pub(crate) fn definite(size: Size, base: Option<f32>) -> Option<f32> {
 /// `box-sizing: content-box` leaves out.
 pub(crate) fn definite_box(
     style: &ComputedStyle,
-    size: Size,
+    size: &Size,
     base: Option<f32>,
     floor: f32,
 ) -> Option<f32> {
@@ -190,10 +185,10 @@ pub(crate) fn definite_box(
 
 pub(crate) fn padding(style: &ComputedStyle, base: f32) -> Sides {
     Sides {
-        top: len(style.padding_top, base).max(0.0),
-        right: len(style.padding_right, base).max(0.0),
-        bottom: len(style.padding_bottom, base).max(0.0),
-        left: len(style.padding_left, base).max(0.0),
+        top: len(&style.padding_top, base).max(0.0),
+        right: len(&style.padding_right, base).max(0.0),
+        bottom: len(&style.padding_bottom, base).max(0.0),
+        left: len(&style.padding_left, base).max(0.0),
     }
 }
 
@@ -203,14 +198,14 @@ pub(crate) fn border(style: &ComputedStyle) -> Sides {
         if s == BorderStyle::None {
             0.0
         } else {
-            len(w, 0.0).max(0.0)
+            len(&w, 0.0).max(0.0)
         }
     };
     Sides {
-        top: width(style.border_top_width, style.border_top_style),
-        right: width(style.border_right_width, style.border_right_style),
-        bottom: width(style.border_bottom_width, style.border_bottom_style),
-        left: width(style.border_left_width, style.border_left_style),
+        top: width(style.border_top_width.clone(), style.border_top_style),
+        right: width(style.border_right_width.clone(), style.border_right_style),
+        bottom: width(style.border_bottom_width.clone(), style.border_bottom_style),
+        left: width(style.border_left_width.clone(), style.border_left_style),
     }
 }
 
@@ -374,10 +369,10 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let (pad, bord) = self.frame(b, avail);
         let floor_w = pad.horizontal() + bord.horizontal();
         let floor_h = pad.vertical() + bord.vertical();
-        let mut margin_l = len_auto(style.margin_left, avail);
-        let mut margin_r = len_auto(style.margin_right, avail);
-        let margin_t = len_auto(style.margin_top, avail).unwrap_or(0.0);
-        let margin_b = len_auto(style.margin_bottom, avail).unwrap_or(0.0);
+        let mut margin_l = len_auto(&style.margin_left, avail);
+        let mut margin_r = len_auto(&style.margin_right, avail);
+        let margin_t = len_auto(&style.margin_top, avail).unwrap_or(0.0);
+        let margin_b = len_auto(&style.margin_bottom, avail).unwrap_or(0.0);
         let bfc = sizing.bfc
             || b.out_of_flow
             || style.overflow != Overflow::Visible
@@ -388,9 +383,9 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let positioned = style.position != Position::Static;
 
         // Width.
-        let min_w = definite_box(style, style.min_width, Some(avail), floor_w);
-        let max_w = definite_box(style, style.max_width, Some(avail), floor_w);
-        let specified_w = self.size_keyword(b, style.width, avail, floor_w)?;
+        let min_w = definite_box(style, &style.min_width, Some(avail), floor_w);
+        let max_w = definite_box(style, &style.max_width, Some(avail), floor_w);
+        let specified_w = self.size_keyword(b, style.width.clone(), avail, floor_w)?;
         let image = match &b.kind {
             BoxKind::Image {
                 node,
@@ -404,12 +399,12 @@ impl<'a, 'b> Ctx<'a, 'b> {
             // An image given its width (a flex item) takes the height its
             // ratio gives, unless it has one of its own.
             let h = image.and_then(|(_, iw, ih)| {
-                if definite(style.height, cb_height).is_some() || iw <= 0.0 {
+                if definite(&style.height, cb_height).is_some() || iw <= 0.0 {
                     return None;
                 }
                 let h = (w - floor_w).max(0.0) * ih / iw + floor_h;
-                let min = definite_box(style, style.min_height, cb_height, floor_h);
-                let max = definite_box(style, style.max_height, cb_height, floor_h);
+                let min = definite_box(style, &style.min_height, cb_height, floor_h);
+                let max = definite_box(style, &style.max_height, cb_height, floor_h);
                 Some(clamp(h, min, max, floor_h))
             });
             (w, h)
@@ -456,8 +451,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let content_w = (width - floor_w).max(0.0);
 
         // Height, when known before the content.
-        let min_h = definite_box(style, style.min_height, cb_height, floor_h);
-        let max_h = definite_box(style, style.max_height, cb_height, floor_h);
+        let min_h = definite_box(style, &style.min_height, cb_height, floor_h);
+        let max_h = definite_box(style, &style.max_height, cb_height, floor_h);
         // A table's captions take the width of its border box; a height it is
         // given from outside (a flex item's) holds them too.
         let (captions, caption_h) = if is_table {
@@ -469,7 +464,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
             .height
             .map(|h| (h - caption_h.0 - caption_h.1).max(0.0));
         let known_h = given_h.or(image_height).or_else(|| {
-            definite_box(style, style.height, cb_height, floor_h)
+            definite_box(style, &style.height, cb_height, floor_h)
                 .filter(|_| !sizing.content_height)
                 .map(|h| clamp(h, min_h, max_h, floor_h))
         });
@@ -697,10 +692,10 @@ impl<'a, 'b> Ctx<'a, 'b> {
                     height: line,
                     ..
                 } = if self.fonts.is_empty() {
-                    FontLine::without_font(size * 0.9, size * 0.25, size, style.line_height)
+                    FontLine::without_font(size * 0.9, size * 0.25, size, style.line_height.clone())
                 } else {
                     let stack = self.fonts.stack(style, "")?;
-                    FontLine::new(&stack, size, style.line_height)
+                    FontLine::new(&stack, size, style.line_height.clone())
                 };
                 let y = origin.1 + baseline.unwrap_or(own);
                 // Chrome's sizes, which are whole pixels from the font's
@@ -753,7 +748,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 let (min, max) = self.intrinsic(b)?;
                 Some(min.max(avail).min(max))
             }
-            other => definite_box(self.style(b.style), other, Some(avail), floor),
+            other => definite_box(self.style(b.style), &other, Some(avail), floor),
         })
     }
 
@@ -772,22 +767,22 @@ impl<'a, 'b> Ctx<'a, 'b> {
     ) -> (f32, f32) {
         let ratio = if ih > 0.0 { iw / ih } else { 1.0 };
         let w_spec =
-            definite_box(style, style.width, Some(avail), floor_w).map(|w| (w - floor_w).max(0.0));
+            definite_box(style, &style.width, Some(avail), floor_w).map(|w| (w - floor_w).max(0.0));
         let h_spec =
-            definite_box(style, style.height, cb_height, floor_h).map(|h| (h - floor_h).max(0.0));
+            definite_box(style, &style.height, cb_height, floor_h).map(|h| (h - floor_h).max(0.0));
         let (mut w, mut h) = match (w_spec, h_spec) {
             (Some(w), Some(h)) => (w, h),
             (Some(w), None) => (w, if ratio > 0.0 { w / ratio } else { 0.0 }),
             (None, Some(h)) => (h * ratio, h),
             (None, None) => (iw, ih),
         };
-        let max_w = definite_box(style, style.max_width, Some(avail), floor_w)
+        let max_w = definite_box(style, &style.max_width, Some(avail), floor_w)
             .map(|m| (m - floor_w).max(0.0));
-        let max_h = definite_box(style, style.max_height, cb_height, floor_h)
+        let max_h = definite_box(style, &style.max_height, cb_height, floor_h)
             .map(|m| (m - floor_h).max(0.0));
-        let min_w = definite_box(style, style.min_width, Some(avail), floor_w)
+        let min_w = definite_box(style, &style.min_width, Some(avail), floor_w)
             .map(|m| (m - floor_w).max(0.0));
-        let min_h = definite_box(style, style.min_height, cb_height, floor_h)
+        let min_h = definite_box(style, &style.min_height, cb_height, floor_h)
             .map(|m| (m - floor_h).max(0.0));
         if let Some(max) = max_w
             && w > max
@@ -931,19 +926,19 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 take_placeholder(frag, pending.placeholder, 0.0, 0.0).unwrap_or((cb.x, cb.y));
             let b = pending.node;
             let style = self.style(b.style);
-            let left = len_auto(style.left, cb.width);
-            let right = len_auto(style.right, cb.width);
-            let top = len_auto(style.top, cb.height);
-            let bottom = len_auto(style.bottom, cb.height);
-            let ml = len_auto(style.margin_left, cb.width).unwrap_or(0.0);
-            let mr = len_auto(style.margin_right, cb.width).unwrap_or(0.0);
-            let mt = len_auto(style.margin_top, cb.width).unwrap_or(0.0);
-            let mb = len_auto(style.margin_bottom, cb.width).unwrap_or(0.0);
-            let stretch_w = match (left, right, style.width) {
+            let left = len_auto(&style.left, cb.width);
+            let right = len_auto(&style.right, cb.width);
+            let top = len_auto(&style.top, cb.height);
+            let bottom = len_auto(&style.bottom, cb.height);
+            let ml = len_auto(&style.margin_left, cb.width).unwrap_or(0.0);
+            let mr = len_auto(&style.margin_right, cb.width).unwrap_or(0.0);
+            let mt = len_auto(&style.margin_top, cb.width).unwrap_or(0.0);
+            let mb = len_auto(&style.margin_bottom, cb.width).unwrap_or(0.0);
+            let stretch_w = match (left, right, style.width.clone()) {
                 (Some(l), Some(r), Size::Auto) => Some((cb.width - l - r - ml - mr).max(0.0)),
                 _ => None,
             };
-            let stretch_h = match (top, bottom, style.height) {
+            let stretch_h = match (top, bottom, style.height.clone()) {
                 (Some(t), Some(bm), Size::Auto) => Some((cb.height - t - bm - mt - mb).max(0.0)),
                 _ => None,
             };
@@ -1015,9 +1010,9 @@ impl<'a, 'b> Ctx<'a, 'b> {
         let style = self.style(b.style);
         let (pad, bord) = self.frame(b, 0.0);
         let floor = pad.horizontal() + bord.horizontal();
-        let min_w = definite_box(style, style.min_width, None, floor);
-        let max_w = definite_box(style, style.max_width, None, floor);
-        if let Some(w) = definite_box(style, style.width, None, floor) {
+        let min_w = definite_box(style, &style.min_width, None, floor);
+        let max_w = definite_box(style, &style.max_width, None, floor);
+        if let Some(w) = definite_box(style, &style.width, None, floor) {
             let w = clamp(w, min_w, max_w, floor);
             return Ok((w, w));
         }
@@ -1040,7 +1035,7 @@ impl<'a, 'b> Ctx<'a, 'b> {
             BoxKind::Image { width, height, .. } => {
                 let ratio = if *height > 0.0 { width / height } else { 1.0 };
                 let floor_h = pad.vertical() + bord.vertical();
-                let w = definite_box(style, style.height, None, floor_h)
+                let w = definite_box(style, &style.height, None, floor_h)
                     .map_or(*width, |h| (h - floor_h).max(0.0) * ratio);
                 (w, w)
             }
@@ -1049,8 +1044,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 for child in children.iter().filter(|c| !c.out_of_flow) {
                     let (cmin, cmax) = self.intrinsic(child)?;
                     let cs = self.style(child.style);
-                    let m = len_auto(cs.margin_left, 0.0).unwrap_or(0.0)
-                        + len_auto(cs.margin_right, 0.0).unwrap_or(0.0);
+                    let m = len_auto(&cs.margin_left, 0.0).unwrap_or(0.0)
+                        + len_auto(&cs.margin_right, 0.0).unwrap_or(0.0);
                     min = min.max(cmin + m);
                     max = max.max(cmax + m);
                 }
@@ -1075,8 +1070,8 @@ impl<'a, 'b> Ctx<'a, 'b> {
                 if cs.display != Display::TableCaption {
                     continue;
                 }
-                let margins = len_auto(cs.margin_left, 0.0).unwrap_or(0.0)
-                    + len_auto(cs.margin_right, 0.0).unwrap_or(0.0);
+                let margins = len_auto(&cs.margin_left, 0.0).unwrap_or(0.0)
+                    + len_auto(&cs.margin_right, 0.0).unwrap_or(0.0);
                 let need = self.intrinsic(part)?.0 + margins;
                 sizes = (sizes.0.max(need), sizes.1.max(need));
             }
@@ -1089,12 +1084,12 @@ impl<'a, 'b> Ctx<'a, 'b> {
 /// Whether a box's layout reads its containing block's height: through a
 /// percentage height, min or max height, or relative offset.
 fn uses_cb_height(style: &ComputedStyle) -> bool {
-    let size = |s: Size| matches!(s, Size::Length(Length::Percent(_)));
-    let offset = |o: LengthAuto| matches!(o, LengthAuto::Length(Length::Percent(_)));
-    size(style.height)
-        || size(style.min_height)
-        || size(style.max_height)
-        || (style.position == Position::Relative && (offset(style.top) || offset(style.bottom)))
+    let size = |s: &Size| matches!(s, Size::Length(l) if l.has_percent());
+    let offset = |o: &LengthAuto| matches!(o, LengthAuto::Length(l) if l.has_percent());
+    size(&style.height)
+        || size(&style.min_height)
+        || size(&style.max_height)
+        || (style.position == Position::Relative && (offset(&style.top) || offset(&style.bottom)))
 }
 
 /// Block children, laid out.
@@ -1131,12 +1126,12 @@ pub(crate) fn relative_offset(style: &ComputedStyle, cb_w: f32, cb_h: Option<f32
         return (0.0, 0.0);
     }
     let h = cb_h.unwrap_or(0.0);
-    let dx = match (len_auto(style.left, cb_w), len_auto(style.right, cb_w)) {
+    let dx = match (len_auto(&style.left, cb_w), len_auto(&style.right, cb_w)) {
         (Some(l), _) => l,
         (None, Some(r)) => -r,
         _ => 0.0,
     };
-    let dy = match (len_auto(style.top, h), len_auto(style.bottom, h)) {
+    let dy = match (len_auto(&style.top, h), len_auto(&style.bottom, h)) {
         (Some(t), _) => t,
         (None, Some(b)) => -b,
         _ => 0.0,

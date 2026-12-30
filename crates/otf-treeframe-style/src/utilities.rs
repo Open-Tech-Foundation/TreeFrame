@@ -221,7 +221,7 @@ fn arbitrary(inner: &str) -> String {
             c => out.push(c),
         }
     }
-    out
+    crate::math::spaced(&out)
 }
 
 fn value_of(text: &str) -> Option<Value> {
@@ -579,13 +579,7 @@ impl Class<'_> {
             return Ok(None);
         }
         let step = self.parse(values::length(self.theme_value("--spacing")?))?;
-        Ok(Some(match step {
-            Length::Px(px) => Length::Px(px * n),
-            Length::Em(em) => Length::Em(em * n),
-            Length::Percent(p) => Length::Percent(p * n),
-            Length::Vw(v) => Length::Vw(v * n),
-            Length::Vh(v) => Length::Vh(v * n),
-        }))
+        Ok(Some(step.times(n)))
     }
 
     /// A colour from a named value or an arbitrary one, with an opacity
@@ -1382,7 +1376,7 @@ fn functional(parts: &Parts<'_>, class: &Class<'_>) -> Result<Option<Effects>, E
             };
             let effects = sides(root.get(1..).unwrap_or(""))
                 .iter()
-                .map(|&side| set(padding(side, length)))
+                .map(|&side| set(padding(side, length.clone())))
                 .collect();
             (effects, props_1(prop))
         }
@@ -1407,7 +1401,7 @@ fn functional(parts: &Parts<'_>, class: &Class<'_>) -> Result<Option<Effects>, E
             };
             let effects = sides(root.get(1..).unwrap_or(""))
                 .iter()
-                .map(|&side| set(margin(side, value)))
+                .map(|&side| set(margin(side, value.clone())))
                 .collect();
             (effects, props_1(prop))
         }
@@ -1421,7 +1415,7 @@ fn functional(parts: &Parts<'_>, class: &Class<'_>) -> Result<Option<Effects>, E
             let length = class.parse(values::non_negative_length(length))?;
             match root {
                 "gap" => (
-                    vec![set(RowGap(length)), set(ColumnGap(length))],
+                    vec![set(RowGap(length.clone())), set(ColumnGap(length))],
                     props_1("gap"),
                 ),
                 "gap-x" => (vec![set(ColumnGap(length))], props_1("column-gap")),
@@ -1465,7 +1459,10 @@ fn functional(parts: &Parts<'_>, class: &Class<'_>) -> Result<Option<Effects>, E
                 _ => (&[Side::Left], "left"),
             };
             (
-                targets.iter().map(|&s| set(inset(s, value))).collect(),
+                targets
+                    .iter()
+                    .map(|&s| set(inset(s, value.clone())))
+                    .collect(),
                 props_1(prop),
             )
         }
@@ -1499,14 +1496,14 @@ fn functional(parts: &Parts<'_>, class: &Class<'_>) -> Result<Option<Effects>, E
                 "max-h" => (vec![set(MaxHeight(size))], props_1("max-height")),
                 "basis" => (vec![set(FlexBasis(size))], props_1("flex-basis")),
                 _ => {
-                    let height = match (value, size) {
+                    let height = match (value, &size) {
                         (Value::Named(n), Size::Length(Length::Vw(v))) if n == "screen" => {
-                            Size::Length(Length::Vh(v))
+                            Size::Length(Length::Vh(*v))
                         }
-                        _ => size,
+                        _ => size.clone(),
                     };
                     (
-                        vec![set(Width(size)), set(Height(height))],
+                        vec![set(Width(size.clone())), set(Height(height))],
                         sort(&["width", "height"], 3),
                     )
                 }
@@ -1551,7 +1548,7 @@ fn functional(parts: &Parts<'_>, class: &Class<'_>) -> Result<Option<Effects>, E
             if let Some(width) = width {
                 let mut effects: Vec<_> = targets
                     .iter()
-                    .map(|&s| set(border_width(s, width)))
+                    .map(|&s| set(border_width(s, width.clone())))
                     .collect();
                 effects.extend(
                     targets
@@ -1701,7 +1698,10 @@ fn functional(parts: &Parts<'_>, class: &Class<'_>) -> Result<Option<Effects>, E
             .unwrap_or(1);
             let count = if root == "rounded" { 1 } else { count };
             (
-                corners.iter().map(|(f, _)| set(f(radius))).collect(),
+                corners
+                    .iter()
+                    .map(|(f, _)| set(f(radius.clone())))
+                    .collect(),
                 sort(&props, count),
             )
         }
@@ -1899,7 +1899,7 @@ fn functional(parts: &Parts<'_>, class: &Class<'_>) -> Result<Option<Effects>, E
             };
             (
                 vec![
-                    (Target::Element, Effect::Leading(line_height)),
+                    (Target::Element, Effect::Leading(line_height.clone())),
                     set(LineHeight(line_height)),
                 ],
                 sort(&["line-height"], 2),
@@ -2766,7 +2766,7 @@ fn functional(parts: &Parts<'_>, class: &Class<'_>) -> Result<Option<Effects>, E
             };
             let length = class.parse(values::non_negative_length(length))?;
             let deferred = (Target::Element, Effect::Deferred(Deferred::BorderSpacing));
-            let x = (Target::Element, Effect::BorderSpacingX(length));
+            let x = (Target::Element, Effect::BorderSpacingX(length.clone()));
             let y = (Target::Element, Effect::BorderSpacingY(length));
             match root {
                 "border-spacing" => (

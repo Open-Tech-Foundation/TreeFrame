@@ -37,6 +37,7 @@ pub mod reference;
 #[cfg(feature = "tailwind")]
 #[rustfmt::skip]
 mod generated;
+mod math;
 mod properties;
 mod theme;
 #[cfg(feature = "tailwind")]
@@ -47,6 +48,7 @@ pub use base::Base;
 pub use cascade::{
     ColorScheme, Media, Styles, check, compute, compute_cancellable, compute_checked,
 };
+pub use math::Calc;
 pub use properties::{ComputedStyle, Declaration, Property};
 pub use theme::Theme;
 pub use values::*;
