@@ -1,12 +1,14 @@
 # TreeFrame, Takumi and Satori, feature by feature
 
-<!-- Written by `tsr compare` from results.json. Do not edit. -->
+<!-- Written by `tsr compare` from results.json and ../usage/counts.json. Do not edit. -->
 
-186 features, each a small tree drawn by every library. A picture is right when at most 0.3% of its pixels are not as in the picture the CSS specifications ask for. Chrome draws that picture; where Chrome breaks a rule, the specification wins.
+186 features, each a small tree drawn by every library; the 115 that templates use make the scores. A picture is right when at most 0.3% of its pixels are not as in the picture the CSS specifications ask for. Chrome draws that picture; where Chrome breaks a rule, the specification wins.
 
-Drawn 2026-12-30 with TreeFrame 0.1.0, Takumi 2.25.1, Satori 0.67.2 (its SVG drawn by resvg-js 2.6.2) and Google Chrome 159.0.8154.112.
+The features are those that at least 1% of 300 public templates use (100 social cards, 100 invoices, reports, certificates, 100 templates in agent skills), counted by a script. Whether a template has nothing drawn wrong goes by these features one at a time, not by drawing the template, and leaves aside how its styles are written: a stylesheet has to become `style` objects or Tailwind classes for TreeFrame.
 
-To reproduce it, run `tsr compare`: it needs Node and Chrome or Chromium. The pictures are then in `target/compare/index.html`, side by side. [cases.mjs](cases.mjs) has the trees.
+Drawn 2026-12-30 with TreeFrame 0.1.0, Takumi 2.25.1, Satori 0.67.2 (its SVG drawn by resvg-js 2.6.2) and Google Chrome 159.0.8154.112. Templates counted 2026-12-30.
+
+To reproduce it, run `tsr compare`: it needs Node and Chrome or Chromium. The pictures are then in `target/compare/index.html`, side by side. [cases.mjs](cases.mjs) has the trees. `tsr usage` counts the templates again: [sources.json](../usage/sources.json) lists them, one from each repository, and [detectors.mjs](../usage/detectors.mjs) says how each feature is found in one.
 
 | | What it means |
 | --- | --- |
@@ -15,16 +17,17 @@ To reproduce it, run `tsr compare`: it needs Node and Chrome or Chromium. The pi
 | ❌ ignored | The picture is the same with and without the feature, and no error was given; the library may have printed a warning |
 | ❌ refused | An error, and no picture |
 
-A library may have chosen another default, which counts as a difference here. The cases are a selection of common CSS, HTML and SVG, not all of it, and each tries a feature in one way only.
+A library may have chosen another default, which counts as a difference here. Each case tries a feature in one way only.
 
 ## Scores
 
 |  | TreeFrame | Takumi | Satori |
 | --- | ---: | ---: | ---: |
-| **Features drawn right** | **120 of 186** | **176 of 186** | **157 of 186** |
-| Right, of those it accepts | 98% | 95% | 85% |
-| Drawn wrong or left out, with no error | ❌ 2 | ❌ 10 | ❌ 28 |
-| Refused with an error | 64 | 0 | 1 |
+| **Features drawn right** | **83 of 115** | **114 of 115** | **101 of 115** |
+| The same, by how many templates use each | 87% | 100% | 94% |
+| Templates with nothing it draws wrong or refuses | 42% | 95% | 63% |
+| Drawn wrong or left out, with no error | ❌ 2 | ❌ 1 | ❌ 14 |
+| Refused with an error | 30 | 0 | 0 |
 | Mistakes in a tree it reports | ✅ 6 of 6 | ❌ 0 of 6 | ❌ 2 of 6 |
 | File formats it writes | 5 of 9 | 8 of 9 | 1 of 9 |
 
@@ -32,118 +35,78 @@ Right, by group (✅ all, ⚠️ half or more, ❌ fewer):
 
 |  | TreeFrame | Takumi | Satori |
 | --- | ---: | ---: | ---: |
-| Layout | ⚠️ 33 of 53 | ⚠️ 50 of 53 | ⚠️ 50 of 53 |
-| Tables and lists | ⚠️ 14 of 15 | ✅ 15 of 15 | ❌ 5 of 15 |
-| Text | ⚠️ 34 of 43 | ⚠️ 41 of 43 | ⚠️ 32 of 43 |
-| Colour and backgrounds | ❌ 7 of 17 | ✅ 17 of 17 | ✅ 17 of 17 |
-| Borders and effects | ⚠️ 20 of 31 | ⚠️ 30 of 31 | ⚠️ 30 of 31 |
-| Transforms | ❌ 3 of 8 | ⚠️ 7 of 8 | ⚠️ 7 of 8 |
-| Images and SVG | ❌ 5 of 12 | ✅ 12 of 12 | ⚠️ 11 of 12 |
-| Rules Chrome breaks | ✅ 3 of 3 | ❌ 0 of 3 | ❌ 1 of 3 |
+| Layout | ⚠️ 27 of 35 | ✅ 35 of 35 | ✅ 35 of 35 |
+| Tables and lists | ✅ 10 of 10 | ✅ 10 of 10 | ❌ 2 of 10 |
+| Text | ⚠️ 21 of 28 | ⚠️ 27 of 28 | ⚠️ 22 of 28 |
+| Colour and backgrounds | ❌ 4 of 9 | ✅ 9 of 9 | ✅ 9 of 9 |
+| Borders and effects | ⚠️ 16 of 19 | ✅ 19 of 19 | ✅ 19 of 19 |
+| Transforms | ❌ 0 of 2 | ✅ 2 of 2 | ✅ 2 of 2 |
+| Images and SVG | ⚠️ 4 of 8 | ✅ 8 of 8 | ✅ 8 of 8 |
 | Ways to write styles | ❌ 1 of 4 | ✅ 4 of 4 | ✅ 4 of 4 |
 
-56 of TreeFrame's 64 refusals say what to write instead.
+56 of TreeFrame's 64 refusals, common or rare, say what to write instead.
 
 ## Where TreeFrame is ahead
 
 Features it draws right and another library does not.
 
-| Feature | TreeFrame | Takumi | Satori |
-| --- | ---: | ---: | ---: |
-| default box-sizing | ✅ right | ⚠️ differs (14.46%) | ✅ right |
-| table | ✅ right | ✅ right | ⚠️ differs (19.49%) |
-| border-collapse | ✅ right | ✅ right | ❌ ignored |
-| border-spacing | ✅ right | ✅ right | ❌ ignored |
-| colspan and rowspan | ✅ right | ✅ right | ❌ ignored |
-| caption | ✅ right | ✅ right | ⚠️ differs (15.78%) |
-| table-layout: fixed | ✅ right | ✅ right | ❌ ignored |
-| cells are centred by default | ✅ right | ✅ right | ⚠️ differs (57.47%) |
-| height on a cell | ✅ right | ✅ right | ❌ ignored |
-| vertical-align in cells | ✅ right | ✅ right | ❌ ignored |
-| vertical-align: text-top on a cell | ✅ right | ✅ right | ❌ ignored |
-| text-align-last | ✅ right | ✅ right | ❌ ignored |
-| text-transform: a word across elements | ✅ right | ✅ right | ⚠️ differs (3.91%) |
-| text-shadow | ✅ right | ✅ right | ⚠️ differs (0.39%) |
-| text-shadow, blurred | ✅ right | ✅ right | ⚠️ differs (0.32%) |
-| box-decoration-break: clone | ✅ right | ✅ right | ⚠️ differs (1.63%) |
-| sub / sup | ✅ right | ✅ right | ⚠️ differs (0.37%) |
-| Arabic shaping, right to left | ✅ right | ✅ right | ⚠️ differs (1.3%) |
-| Thai line breaking | ✅ right | ⚠️ differs (3.11%) | ⚠️ differs (3.47%) |
-| colour emoji (COLR font) | ✅ right | ❌ ignored | ❌ ignored |
-| lowercase: a final sigma in an element of its own | ✅ right | ⚠️ differs (1.42%) | ⚠️ differs (1.42%) |
-| capitalize: Dutch “ij” across elements | ✅ right | ⚠️ differs (0.65%) | ✅ right |
-| collapsed borders: none on the right | ✅ right | ⚠️ differs (1.03%) | ❌ ignored |
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| table | 26% | ✅ right | ✅ right | ⚠️ differs (19.49%) |
+| cells are centred by default | 25% | ✅ right | ✅ right | ⚠️ differs (57.47%) |
+| border-collapse | 23% | ✅ right | ✅ right | ❌ ignored |
+| vertical-align in cells | 12% | ✅ right | ✅ right | ❌ ignored |
+| colspan and rowspan | 9% | ✅ right | ✅ right | ❌ ignored |
+| colour emoji (COLR font) | 4% | ✅ right | ❌ ignored | ❌ ignored |
+| border-spacing | 4% | ✅ right | ✅ right | ❌ ignored |
+| text-shadow | 2% | ✅ right | ✅ right | ⚠️ differs (0.39%) |
+| text-shadow, blurred | 2% | ✅ right | ✅ right | ⚠️ differs (0.32%) |
+| table-layout: fixed | 2% | ✅ right | ✅ right | ❌ ignored |
+| height on a cell | 2% | ✅ right | ✅ right | ❌ ignored |
+| sub / sup | 1% | ✅ right | ✅ right | ⚠️ differs (0.37%) |
 
 ## Where TreeFrame falls short
 
 Features another library draws right and it does not.
 
-| Feature | TreeFrame | Takumi | Satori |
-| --- | ---: | ---: | ---: |
-| display: contents | ❌ refused | ✅ right | ✅ right |
-| display: flow-root | ❌ refused | ✅ right | ✅ right |
-| visibility: hidden | ❌ refused | ✅ right | ✅ right |
-| order | ❌ refused | ✅ right | ✅ right |
-| grid: repeat(auto-fit, minmax()) | ❌ refused | ✅ right | ✅ right |
-| grid: named areas | ❌ refused | ✅ right | ✅ right |
-| grid: auto rows / columns | ❌ refused | ✅ right | ✅ right |
-| grid: auto-flow column | ❌ refused | ✅ right | ✅ right |
-| grid: auto-flow dense | ❌ refused | ✅ right | ✅ right |
-| grid: subgrid | ❌ refused | ✅ right | ❌ refused |
-| justify-items / justify-self | ❌ refused | ✅ right | ✅ right |
-| aspect-ratio | ❌ refused | ✅ right | ✅ right |
-| calc() | ❌ refused | ✅ right | ✅ right |
-| min() / max() / clamp() | ❌ refused | ✅ right | ✅ right |
-| var() | ❌ refused | ✅ right | ✅ right |
-| float | ❌ refused | ✅ right | ✅ right |
-| margin-inline / padding-block | ❌ refused | ✅ right | ✅ right |
-| inset-inline | ❌ refused | ✅ right | ✅ right |
-| list-style-position: inside | ❌ refused | ✅ right | ✅ right |
-| text-indent | ❌ refused | ✅ right | ✅ right |
-| text-decoration: underline | ⚠️ differs (0.96%) | ✅ right | ⚠️ differs (0.44%) |
-| decoration colour, style, thickness | ⚠️ differs (1.32%) | ✅ right | ⚠️ differs (2.03%) |
-| text-underline-offset | ❌ refused | ✅ right | ✅ right |
-| text-wrap: balance | ❌ refused | ✅ right | ✅ right |
-| font-feature-settings | ❌ refused | ✅ right | ✅ right |
-| font-variant-numeric | ❌ refused | ✅ right | ✅ right |
-| -webkit-text-stroke | ❌ refused | ✅ right | ✅ right |
-| background-clip: text | ❌ refused | ✅ right | ✅ right |
-| color-mix() | ❌ refused | ✅ right | ✅ right |
-| linear-gradient in oklch | ❌ refused | ✅ right | ✅ right |
-| conic-gradient | ❌ refused | ✅ right | ✅ right |
-| repeating-linear-gradient | ❌ refused | ✅ right | ✅ right |
-| repeating-radial-gradient | ❌ refused | ✅ right | ✅ right |
-| several backgrounds | ❌ refused | ✅ right | ✅ right |
-| background-image: url() | ❌ refused | ✅ right | ✅ right |
-| background-size, position, repeat | ❌ refused | ✅ right | ✅ right |
-| background-clip / origin | ❌ refused | ✅ right | ✅ right |
-| light-dark() | ❌ refused | ✅ right | ✅ right |
-| border: inset / groove | ❌ refused | ✅ right | ✅ right |
-| elliptical corners | ❌ refused | ✅ right | ✅ right |
-| outline | ❌ refused | ✅ right | ✅ right |
-| filter: blur() | ❌ refused | ✅ right | ✅ right |
-| filter: grayscale(), brightness() | ❌ refused | ✅ right | ✅ right |
-| backdrop-filter | ❌ refused | ✅ right | ✅ right |
-| mask-composite | ❌ refused | ✅ right | ✅ right |
-| clip-path: circle() | ❌ refused | ✅ right | ✅ right |
-| clip-path: polygon() | ❌ refused | ✅ right | ✅ right |
-| clip-path: inset(round) | ❌ refused | ✅ right | ✅ right |
-| transform: rotate() scale() | ❌ refused | ✅ right | ✅ right |
-| transform: skewX() | ❌ refused | ✅ right | ✅ right |
-| transform: matrix() | ❌ refused | ✅ right | ✅ right |
-| transform-origin | ❌ refused | ✅ right | ✅ right |
-| object-position | ❌ refused | ✅ right | ✅ right |
-| object-fit: none | ❌ refused | ✅ right | ❌ ignored |
-| svg: strokes and dashes | ❌ refused | ✅ right | ✅ right |
-| svg: transform on g | ❌ refused | ✅ right | ✅ right |
-| svg: linearGradient | ❌ refused | ✅ right | ✅ right |
-| svg: use | ❌ refused | ✅ right | ✅ right |
-| svg: text | ❌ refused | ✅ right | ✅ right |
-| a stylesheet with class selectors | ❌ refused | ✅ right | ✅ right |
-| ::before with content | ❌ refused | ✅ right | ✅ right |
-| @media (min-width) | ❌ refused | ✅ right | ✅ right |
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| a stylesheet with class selectors | 62% | ❌ refused | ✅ right | ✅ right |
+| var() | 33% | ❌ refused | ✅ right | ✅ right |
+| ::before with content | 23% | ❌ refused | ✅ right | ✅ right |
+| @media (min-width) | 22% | ❌ refused | ✅ right | ✅ right |
+| transform: rotate() scale() | 14% | ❌ refused | ✅ right | ✅ right |
+| grid: repeat(auto-fit, minmax()) | 11% | ❌ refused | ✅ right | ✅ right |
+| several backgrounds | 9% | ❌ refused | ✅ right | ✅ right |
+| min() / max() / clamp() | 9% | ❌ refused | ✅ right | ✅ right |
+| background-size, position, repeat | 9% | ❌ refused | ✅ right | ✅ right |
+| aspect-ratio | 8% | ❌ refused | ✅ right | ✅ right |
+| svg: text | 8% | ❌ refused | ✅ right | ✅ right |
+| svg: strokes and dashes | 7% | ❌ refused | ✅ right | ✅ right |
+| justify-items / justify-self | 6% | ❌ refused | ✅ right | ✅ right |
+| font-variant-numeric | 5% | ❌ refused | ✅ right | ✅ right |
+| calc() | 5% | ❌ refused | ✅ right | ✅ right |
+| text-decoration: underline | 4% | ⚠️ differs (0.96%) | ✅ right | ⚠️ differs (0.44%) |
+| text-wrap: balance | 3% | ❌ refused | ✅ right | ✅ right |
+| background-image: url() | 3% | ❌ refused | ✅ right | ✅ right |
+| background-clip: text | 3% | ❌ refused | ✅ right | ✅ right |
+| color-mix() | 3% | ❌ refused | ✅ right | ✅ right |
+| filter: grayscale(), brightness() | 3% | ❌ refused | ✅ right | ✅ right |
+| float | 2% | ❌ refused | ✅ right | ✅ right |
+| text-underline-offset | 2% | ❌ refused | ✅ right | ✅ right |
+| margin-inline / padding-block | 2% | ❌ refused | ✅ right | ✅ right |
+| text-indent | 2% | ❌ refused | ✅ right | ✅ right |
+| transform-origin | 2% | ❌ refused | ✅ right | ✅ right |
+| svg: linearGradient | 2% | ❌ refused | ✅ right | ✅ right |
+| repeating-linear-gradient | 2% | ❌ refused | ✅ right | ✅ right |
+| backdrop-filter | 2% | ❌ refused | ✅ right | ✅ right |
+| svg: transform on g | 2% | ❌ refused | ✅ right | ✅ right |
+| decoration colour, style, thickness | 1% | ⚠️ differs (1.32%) | ✅ right | ⚠️ differs (2.03%) |
+| clip-path: polygon() | 1% | ❌ refused | ✅ right | ✅ right |
 
 ## Where Chrome is not as the specification says
+
+Not in the scores.
 
 | Feature | Chrome | TreeFrame | Takumi | Satori | The rule |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -180,235 +143,274 @@ Whether a mistake in a tree is an error, or a picture comes out all the same.
 | An image that was never given | ✅ an error | ❌ a picture | ✅ an error |
 | An element that does not exist (`<dvi>`) | ✅ an error | ❌ a picture | ❌ a picture |
 
-# Every feature
+## Features that templates use
 
-## Layout
+### Layout
 
-| Feature | TreeFrame | Takumi | Satori |
-| --- | ---: | ---: | ---: |
-| display: block, margins collapse | ✅ right | ✅ right | ✅ right |
-| display: inline-block | ✅ right | ✅ right | ✅ right |
-| display: none | ✅ right | ✅ right | ✅ right |
-| display: contents | ❌ refused | ✅ right | ✅ right |
-| display: flow-root | ❌ refused | ✅ right | ✅ right |
-| visibility: hidden | ❌ refused | ✅ right | ✅ right |
-| flex-direction: column | ✅ right | ✅ right | ✅ right |
-| flex-direction: row-reverse | ✅ right | ✅ right | ✅ right |
-| flex-wrap: wrap | ✅ right | ✅ right | ✅ right |
-| flex-wrap: wrap-reverse | ✅ right | ✅ right | ✅ right |
-| flex grow / shrink / basis | ✅ right | ✅ right | ✅ right |
-| justify-content: space-between | ✅ right | ✅ right | ✅ right |
-| justify-content: space-evenly | ✅ right | ✅ right | ✅ right |
-| align-items: center | ✅ right | ✅ right | ✅ right |
-| align-items: baseline | ✅ right | ✅ right | ✅ right |
-| align-self | ✅ right | ✅ right | ✅ right |
-| align-content | ✅ right | ✅ right | ✅ right |
-| gap | ✅ right | ✅ right | ✅ right |
-| order | ❌ refused | ✅ right | ✅ right |
-| grid: fr and px tracks | ✅ right | ✅ right | ✅ right |
-| grid: repeat(3, 1fr) | ✅ right | ✅ right | ✅ right |
-| grid: repeat(auto-fit, minmax()) | ❌ refused | ✅ right | ✅ right |
-| grid: minmax() | ✅ right | ✅ right | ✅ right |
-| grid: spans | ✅ right | ✅ right | ✅ right |
-| grid: named areas | ❌ refused | ✅ right | ✅ right |
-| grid: auto rows / columns | ❌ refused | ✅ right | ✅ right |
-| grid: auto-flow column | ❌ refused | ✅ right | ✅ right |
-| grid: auto-flow dense | ❌ refused | ✅ right | ✅ right |
-| grid: subgrid | ❌ refused | ✅ right | ❌ refused |
-| justify-items / justify-self | ❌ refused | ✅ right | ✅ right |
-| position: relative | ✅ right | ✅ right | ✅ right |
-| position: absolute | ✅ right | ✅ right | ✅ right |
-| position: fixed | ✅ right | ✅ right | ✅ right |
-| z-index | ✅ right | ✅ right | ✅ right |
-| inset | ✅ right | ✅ right | ✅ right |
-| min / max width and height | ✅ right | ✅ right | ✅ right |
-| percent sizes | ✅ right | ✅ right | ✅ right |
-| aspect-ratio | ❌ refused | ✅ right | ✅ right |
-| width: fit-content | ✅ right | ✅ right | ✅ right |
-| width: min-content | ✅ right | ✅ right | ✅ right |
-| default box-sizing | ✅ right | ⚠️ differs (14.46%) | ✅ right |
-| box-sizing: border-box | ✅ right | ✅ right | ✅ right |
-| box-sizing: content-box | ✅ right | ✅ right | ✅ right |
-| calc() | ❌ refused | ✅ right | ✅ right |
-| min() / max() / clamp() | ❌ refused | ✅ right | ✅ right |
-| var() | ❌ refused | ✅ right | ✅ right |
-| em and rem units | ✅ right | ✅ right | ✅ right |
-| vw and vh units | ✅ right | ✅ right | ✅ right |
-| float | ❌ refused | ✅ right | ✅ right |
-| columns | ❌ refused | ❌ ignored | ❌ ignored |
-| writing-mode: vertical-rl | ❌ refused | ❌ ignored | ⚠️ differs (0.84%) |
-| margin-inline / padding-block | ❌ refused | ✅ right | ✅ right |
-| inset-inline | ❌ refused | ✅ right | ✅ right |
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| percent sizes | 77% | ✅ right | ✅ right | ✅ right |
+| min / max width and height | 60% | ✅ right | ✅ right | ✅ right |
+| align-items: center | 58% | ✅ right | ✅ right | ✅ right |
+| gap | 58% | ✅ right | ✅ right | ✅ right |
+| display: block, margins collapse | 56% | ✅ right | ✅ right | ✅ right |
+| flex-direction: column | 50% | ✅ right | ✅ right | ✅ right |
+| em and rem units | 50% | ✅ right | ✅ right | ✅ right |
+| justify-content: space-between | 39% | ✅ right | ✅ right | ✅ right |
+| box-sizing: border-box | 38% | ✅ right | ✅ right | ✅ right |
+| flex grow / shrink / basis | 34% | ✅ right | ✅ right | ✅ right |
+| position: absolute | 34% | ✅ right | ✅ right | ✅ right |
+| position: relative | 33% | ✅ right | ✅ right | ✅ right |
+| var() | 33% | ❌ refused | ✅ right | ✅ right |
+| display: inline-block | 23% | ✅ right | ✅ right | ✅ right |
+| flex-wrap: wrap | 18% | ✅ right | ✅ right | ✅ right |
+| grid: fr and px tracks | 18% | ✅ right | ✅ right | ✅ right |
+| vw and vh units | 13% | ✅ right | ✅ right | ✅ right |
+| grid: repeat(3, 1fr) | 12% | ✅ right | ✅ right | ✅ right |
+| grid: repeat(auto-fit, minmax()) | 11% | ❌ refused | ✅ right | ✅ right |
+| display: none | 10% | ✅ right | ✅ right | ✅ right |
+| z-index | 10% | ✅ right | ✅ right | ✅ right |
+| inset | 10% | ✅ right | ✅ right | ✅ right |
+| min() / max() / clamp() | 9% | ❌ refused | ✅ right | ✅ right |
+| aspect-ratio | 8% | ❌ refused | ✅ right | ✅ right |
+| grid: minmax() | 7% | ✅ right | ✅ right | ✅ right |
+| align-items: baseline | 6% | ✅ right | ✅ right | ✅ right |
+| justify-items / justify-self | 6% | ❌ refused | ✅ right | ✅ right |
+| grid: spans | 6% | ✅ right | ✅ right | ✅ right |
+| calc() | 5% | ❌ refused | ✅ right | ✅ right |
+| align-self | 4% | ✅ right | ✅ right | ✅ right |
+| position: fixed | 3% | ✅ right | ✅ right | ✅ right |
+| float | 2% | ❌ refused | ✅ right | ✅ right |
+| margin-inline / padding-block | 2% | ❌ refused | ✅ right | ✅ right |
+| align-content | 2% | ✅ right | ✅ right | ✅ right |
+| width: fit-content | 1% | ✅ right | ✅ right | ✅ right |
 
-## Tables and lists
+### Tables and lists
 
-| Feature | TreeFrame | Takumi | Satori |
-| --- | ---: | ---: | ---: |
-| table | ✅ right | ✅ right | ⚠️ differs (19.49%) |
-| border-collapse | ✅ right | ✅ right | ❌ ignored |
-| border-spacing | ✅ right | ✅ right | ❌ ignored |
-| colspan and rowspan | ✅ right | ✅ right | ❌ ignored |
-| caption | ✅ right | ✅ right | ⚠️ differs (15.78%) |
-| table-layout: fixed | ✅ right | ✅ right | ❌ ignored |
-| cells are centred by default | ✅ right | ✅ right | ⚠️ differs (57.47%) |
-| height on a cell | ✅ right | ✅ right | ❌ ignored |
-| vertical-align in cells | ✅ right | ✅ right | ❌ ignored |
-| vertical-align: text-top on a cell | ✅ right | ✅ right | ❌ ignored |
-| ul: disc markers | ✅ right | ✅ right | ✅ right |
-| ol: numbers | ✅ right | ✅ right | ✅ right |
-| list-style-type: lower-roman | ✅ right | ✅ right | ✅ right |
-| list-style-type: square | ✅ right | ✅ right | ✅ right |
-| list-style-position: inside | ❌ refused | ✅ right | ✅ right |
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| table | 26% | ✅ right | ✅ right | ⚠️ differs (19.49%) |
+| cells are centred by default | 25% | ✅ right | ✅ right | ⚠️ differs (57.47%) |
+| border-collapse | 23% | ✅ right | ✅ right | ❌ ignored |
+| vertical-align in cells | 12% | ✅ right | ✅ right | ❌ ignored |
+| colspan and rowspan | 9% | ✅ right | ✅ right | ❌ ignored |
+| ul: disc markers | 8% | ✅ right | ✅ right | ✅ right |
+| border-spacing | 4% | ✅ right | ✅ right | ❌ ignored |
+| ol: numbers | 3% | ✅ right | ✅ right | ✅ right |
+| table-layout: fixed | 2% | ✅ right | ✅ right | ❌ ignored |
+| height on a cell | 2% | ✅ right | ✅ right | ❌ ignored |
 
-## Text
+### Text
 
-| Feature | TreeFrame | Takumi | Satori |
-| --- | ---: | ---: | ---: |
-| wrapping paragraph | ✅ right | ✅ right | ✅ right |
-| font-weight: 700 | ✅ right | ✅ right | ✅ right |
-| letter-spacing | ✅ right | ✅ right | ✅ right |
-| word-spacing | ✅ right | ✅ right | ✅ right |
-| line-height | ✅ right | ✅ right | ✅ right |
-| text-align: center | ✅ right | ✅ right | ✅ right |
-| text-align: right | ✅ right | ✅ right | ✅ right |
-| text-align: justify | ✅ right | ✅ right | ✅ right |
-| text-align-last | ✅ right | ✅ right | ❌ ignored |
-| text-indent | ❌ refused | ✅ right | ✅ right |
-| text-transform: uppercase | ✅ right | ✅ right | ✅ right |
-| text-transform: capitalize | ✅ right | ✅ right | ✅ right |
-| text-transform: a word across elements | ✅ right | ✅ right | ⚠️ differs (3.91%) |
-| text-decoration: underline | ⚠️ differs (0.96%) | ✅ right | ⚠️ differs (0.44%) |
-| decoration colour, style, thickness | ⚠️ differs (1.32%) | ✅ right | ⚠️ differs (2.03%) |
-| text-underline-offset | ❌ refused | ✅ right | ✅ right |
-| text-shadow | ✅ right | ✅ right | ⚠️ differs (0.39%) |
-| text-shadow, blurred | ✅ right | ✅ right | ⚠️ differs (0.32%) |
-| text-overflow: ellipsis | ✅ right | ✅ right | ✅ right |
-| line-clamp | ✅ right | ✅ right | ✅ right |
-| white-space: nowrap | ✅ right | ✅ right | ✅ right |
-| white-space: pre-wrap | ✅ right | ✅ right | ✅ right |
-| white-space: pre-line | ✅ right | ✅ right | ✅ right |
-| word-break: break-all | ✅ right | ✅ right | ✅ right |
-| overflow-wrap: anywhere | ✅ right | ✅ right | ✅ right |
-| text-wrap: balance | ❌ refused | ✅ right | ✅ right |
-| hyphens (soft hyphen) | ✅ right | ✅ right | ✅ right |
-| font-feature-settings | ❌ refused | ✅ right | ✅ right |
-| font-variant-numeric | ❌ refused | ✅ right | ✅ right |
-| -webkit-text-stroke | ❌ refused | ✅ right | ✅ right |
-| background-clip: text | ❌ refused | ✅ right | ✅ right |
-| styled inline span | ✅ right | ✅ right | ✅ right |
-| inline span with padding, background | ✅ right | ✅ right | ✅ right |
-| box-decoration-break: clone | ✅ right | ✅ right | ⚠️ differs (1.63%) |
-| inline span: font-size and baseline | ✅ right | ✅ right | ✅ right |
-| sub / sup | ✅ right | ✅ right | ⚠️ differs (0.37%) |
-| vertical-align: middle, inline box | ✅ right | ✅ right | ✅ right |
-| Arabic shaping, right to left | ✅ right | ✅ right | ⚠️ differs (1.3%) |
-| Hebrew and Latin mixed | ✅ right | ✅ right | ✅ right |
-| Devanagari clusters | ✅ right | ✅ right | ✅ right |
-| Thai line breaking | ✅ right | ⚠️ differs (3.11%) | ⚠️ differs (3.47%) |
-| colour emoji (COLR font) | ✅ right | ❌ ignored | ❌ ignored |
-| direction: rtl, layout | ✅ right | ✅ right | ✅ right |
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| font-weight: 700 | 76% | ✅ right | ✅ right | ✅ right |
+| line-height | 71% | ✅ right | ✅ right | ✅ right |
+| letter-spacing | 58% | ✅ right | ✅ right | ✅ right |
+| styled inline span | 56% | ✅ right | ✅ right | ✅ right |
+| wrapping paragraph | 42% | ✅ right | ✅ right | ✅ right |
+| text-align: center | 40% | ✅ right | ✅ right | ✅ right |
+| text-transform: uppercase | 33% | ✅ right | ✅ right | ✅ right |
+| text-align: right | 20% | ✅ right | ✅ right | ✅ right |
+| white-space: nowrap | 20% | ✅ right | ✅ right | ✅ right |
+| overflow-wrap: anywhere | 10% | ✅ right | ✅ right | ✅ right |
+| text-overflow: ellipsis | 8% | ✅ right | ✅ right | ✅ right |
+| font-variant-numeric | 5% | ❌ refused | ✅ right | ✅ right |
+| vertical-align: middle, inline box | 5% | ✅ right | ✅ right | ✅ right |
+| white-space: pre-wrap | 5% | ✅ right | ✅ right | ✅ right |
+| text-decoration: underline | 4% | ⚠️ differs (0.96%) | ✅ right | ⚠️ differs (0.44%) |
+| colour emoji (COLR font) | 4% | ✅ right | ❌ ignored | ❌ ignored |
+| text-wrap: balance | 3% | ❌ refused | ✅ right | ✅ right |
+| word-break: break-all | 3% | ✅ right | ✅ right | ✅ right |
+| background-clip: text | 3% | ❌ refused | ✅ right | ✅ right |
+| text-align: justify | 2% | ✅ right | ✅ right | ✅ right |
+| text-underline-offset | 2% | ❌ refused | ✅ right | ✅ right |
+| text-shadow | 2% | ✅ right | ✅ right | ⚠️ differs (0.39%) |
+| text-shadow, blurred | 2% | ✅ right | ✅ right | ⚠️ differs (0.32%) |
+| text-indent | 2% | ❌ refused | ✅ right | ✅ right |
+| direction: rtl, layout | 2% | ✅ right | ✅ right | ✅ right |
+| word-spacing | 1% | ✅ right | ✅ right | ✅ right |
+| decoration colour, style, thickness | 1% | ⚠️ differs (1.32%) | ✅ right | ⚠️ differs (2.03%) |
+| sub / sup | 1% | ✅ right | ✅ right | ⚠️ differs (0.37%) |
 
-## Colour and backgrounds
+### Colour and backgrounds
 
-| Feature | TreeFrame | Takumi | Satori |
-| --- | ---: | ---: | ---: |
-| hex, rgb(), hsl() colours | ✅ right | ✅ right | ✅ right |
-| oklch() | ✅ right | ✅ right | ✅ right |
-| color-mix() | ❌ refused | ✅ right | ✅ right |
-| currentColor | ✅ right | ✅ right | ✅ right |
-| linear-gradient | ✅ right | ✅ right | ✅ right |
-| linear-gradient in oklch | ❌ refused | ✅ right | ✅ right |
-| radial-gradient | ✅ right | ✅ right | ✅ right |
-| conic-gradient | ❌ refused | ✅ right | ✅ right |
-| repeating-linear-gradient | ❌ refused | ✅ right | ✅ right |
-| repeating-radial-gradient | ❌ refused | ✅ right | ✅ right |
-| several backgrounds | ❌ refused | ✅ right | ✅ right |
-| background-image: url() | ❌ refused | ✅ right | ✅ right |
-| background-size, position, repeat | ❌ refused | ✅ right | ✅ right |
-| background-clip / origin | ❌ refused | ✅ right | ✅ right |
-| gradient under a see-through border | ✅ right | ✅ right | ✅ right |
-| background-blend-mode | ✅ right | ✅ right | ✅ right |
-| light-dark() | ❌ refused | ✅ right | ✅ right |
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| hex, rgb(), hsl() colours | 77% | ✅ right | ✅ right | ✅ right |
+| linear-gradient | 20% | ✅ right | ✅ right | ✅ right |
+| radial-gradient | 12% | ✅ right | ✅ right | ✅ right |
+| several backgrounds | 9% | ❌ refused | ✅ right | ✅ right |
+| background-size, position, repeat | 9% | ❌ refused | ✅ right | ✅ right |
+| background-image: url() | 3% | ❌ refused | ✅ right | ✅ right |
+| currentColor | 3% | ✅ right | ✅ right | ✅ right |
+| color-mix() | 3% | ❌ refused | ✅ right | ✅ right |
+| repeating-linear-gradient | 2% | ❌ refused | ✅ right | ✅ right |
 
-## Borders and effects
+### Borders and effects
 
-| Feature | TreeFrame | Takumi | Satori |
-| --- | ---: | ---: | ---: |
-| border: solid | ✅ right | ✅ right | ✅ right |
-| border: dashed | ✅ right | ✅ right | ✅ right |
-| border: dotted | ✅ right | ✅ right | ✅ right |
-| border: dashed, one side | ✅ right | ✅ right | ✅ right |
-| border: dashed and dotted sides | ✅ right | ✅ right | ✅ right |
-| border: dashed, 1px | ✅ right | ✅ right | ✅ right |
-| border: double | ✅ right | ✅ right | ✅ right |
-| border: inset / groove | ❌ refused | ✅ right | ✅ right |
-| different colour per side | ✅ right | ✅ right | ✅ right |
-| border-radius | ✅ right | ✅ right | ✅ right |
-| elliptical corners | ❌ refused | ✅ right | ✅ right |
-| border-radius with border | ✅ right | ✅ right | ✅ right |
-| border-image | ❌ refused | ⚠️ differs (10.94%) | ⚠️ differs (10.94%) |
-| outline | ❌ refused | ✅ right | ✅ right |
-| box-shadow | ✅ right | ✅ right | ✅ right |
-| box-shadow: spread, several | ✅ right | ✅ right | ✅ right |
-| box-shadow: inset | ✅ right | ✅ right | ✅ right |
-| opacity | ✅ right | ✅ right | ✅ right |
-| overflow: hidden | ✅ right | ✅ right | ✅ right |
-| overflow: hidden with round corners | ✅ right | ✅ right | ✅ right |
-| filter: blur() | ❌ refused | ✅ right | ✅ right |
-| filter: drop-shadow() | ✅ right | ✅ right | ✅ right |
-| filter: grayscale(), brightness() | ❌ refused | ✅ right | ✅ right |
-| backdrop-filter | ❌ refused | ✅ right | ✅ right |
-| mix-blend-mode | ✅ right | ✅ right | ✅ right |
-| mask-image: gradient | ✅ right | ✅ right | ✅ right |
-| mask-image: url() | ✅ right | ✅ right | ✅ right |
-| mask-composite | ❌ refused | ✅ right | ✅ right |
-| clip-path: circle() | ❌ refused | ✅ right | ✅ right |
-| clip-path: polygon() | ❌ refused | ✅ right | ✅ right |
-| clip-path: inset(round) | ❌ refused | ✅ right | ✅ right |
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| border: solid | 68% | ✅ right | ✅ right | ✅ right |
+| border-radius | 61% | ✅ right | ✅ right | ✅ right |
+| different colour per side | 46% | ✅ right | ✅ right | ✅ right |
+| border-radius with border | 43% | ✅ right | ✅ right | ✅ right |
+| overflow: hidden | 38% | ✅ right | ✅ right | ✅ right |
+| overflow: hidden with round corners | 30% | ✅ right | ✅ right | ✅ right |
+| box-shadow | 20% | ✅ right | ✅ right | ✅ right |
+| opacity | 16% | ✅ right | ✅ right | ✅ right |
+| border: dashed | 8% | ✅ right | ✅ right | ✅ right |
+| border: dashed, one side | 5% | ✅ right | ✅ right | ✅ right |
+| box-shadow: inset | 5% | ✅ right | ✅ right | ✅ right |
+| box-shadow: spread, several | 4% | ✅ right | ✅ right | ✅ right |
+| border: dashed, 1px | 4% | ✅ right | ✅ right | ✅ right |
+| filter: grayscale(), brightness() | 3% | ❌ refused | ✅ right | ✅ right |
+| backdrop-filter | 2% | ❌ refused | ✅ right | ✅ right |
+| border: double | 1% | ✅ right | ✅ right | ✅ right |
+| mask-image: gradient | 1% | ✅ right | ✅ right | ✅ right |
+| filter: drop-shadow() | 1% | ✅ right | ✅ right | ✅ right |
+| clip-path: polygon() | 1% | ❌ refused | ✅ right | ✅ right |
 
-## Transforms
+### Transforms
 
-| Feature | TreeFrame | Takumi | Satori |
-| --- | ---: | ---: | ---: |
-| rotate | ✅ right | ✅ right | ✅ right |
-| scale | ✅ right | ✅ right | ✅ right |
-| translate | ✅ right | ✅ right | ✅ right |
-| transform: rotate() scale() | ❌ refused | ✅ right | ✅ right |
-| transform: skewX() | ❌ refused | ✅ right | ✅ right |
-| transform: matrix() | ❌ refused | ✅ right | ✅ right |
-| transform-origin | ❌ refused | ✅ right | ✅ right |
-| 3D: perspective, rotateY() | ❌ refused | ❌ ignored | ⚠️ differs (2.86%) |
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| transform: rotate() scale() | 14% | ❌ refused | ✅ right | ✅ right |
+| transform-origin | 2% | ❌ refused | ✅ right | ✅ right |
 
-## Images and SVG
+### Images and SVG
 
-| Feature | TreeFrame | Takumi | Satori |
-| --- | ---: | ---: | ---: |
-| img | ✅ right | ✅ right | ✅ right |
-| object-fit: cover | ✅ right | ✅ right | ✅ right |
-| object-fit: contain | ✅ right | ✅ right | ✅ right |
-| object-position | ❌ refused | ✅ right | ✅ right |
-| object-fit: none | ❌ refused | ✅ right | ❌ ignored |
-| img with radius and border | ✅ right | ✅ right | ✅ right |
-| svg: path, rect, circle | ✅ right | ✅ right | ✅ right |
-| svg: strokes and dashes | ❌ refused | ✅ right | ✅ right |
-| svg: transform on g | ❌ refused | ✅ right | ✅ right |
-| svg: linearGradient | ❌ refused | ✅ right | ✅ right |
-| svg: use | ❌ refused | ✅ right | ✅ right |
-| svg: text | ❌ refused | ✅ right | ✅ right |
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| img | 27% | ✅ right | ✅ right | ✅ right |
+| svg: path, rect, circle | 22% | ✅ right | ✅ right | ✅ right |
+| svg: text | 8% | ❌ refused | ✅ right | ✅ right |
+| svg: strokes and dashes | 7% | ❌ refused | ✅ right | ✅ right |
+| object-fit: cover | 6% | ✅ right | ✅ right | ✅ right |
+| object-fit: contain | 4% | ✅ right | ✅ right | ✅ right |
+| svg: linearGradient | 2% | ❌ refused | ✅ right | ✅ right |
+| svg: transform on g | 2% | ❌ refused | ✅ right | ✅ right |
 
-## Rules Chrome breaks
+### Ways to write styles
 
-| Feature | TreeFrame | Takumi | Satori |
-| --- | ---: | ---: | ---: |
-| lowercase: a final sigma in an element of its own | ✅ right | ⚠️ differs (1.42%) | ⚠️ differs (1.42%) |
-| capitalize: Dutch “ij” across elements | ✅ right | ⚠️ differs (0.65%) | ✅ right |
-| collapsed borders: none on the right | ✅ right | ⚠️ differs (1.03%) | ❌ ignored |
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| a stylesheet with class selectors | 62% | ❌ refused | ✅ right | ✅ right |
+| ::before with content | 23% | ❌ refused | ✅ right | ✅ right |
+| @media (min-width) | 22% | ❌ refused | ✅ right | ✅ right |
+| Tailwind classes | 7% | ✅ right | ✅ right | ✅ right |
 
-## Ways to write styles
+## Rare features
 
-| Feature | TreeFrame | Takumi | Satori |
-| --- | ---: | ---: | ---: |
-| a stylesheet with class selectors | ❌ refused | ✅ right | ✅ right |
-| ::before with content | ❌ refused | ✅ right | ✅ right |
-| @media (min-width) | ❌ refused | ✅ right | ✅ right |
-| Tailwind classes | ✅ right | ✅ right | ✅ right |
+Used by fewer than 1% of the templates, or not looked for in them. Not in the scores.
+
+### Layout
+
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| display: contents | 1% | ❌ refused | ✅ right | ✅ right |
+| display: flow-root | 0% | ❌ refused | ✅ right | ✅ right |
+| visibility: hidden | 1% | ❌ refused | ✅ right | ✅ right |
+| flex-direction: row-reverse | 0% | ✅ right | ✅ right | ✅ right |
+| flex-wrap: wrap-reverse | 0% | ✅ right | ✅ right | ✅ right |
+| justify-content: space-evenly | 1% | ✅ right | ✅ right | ✅ right |
+| order | 0% | ❌ refused | ✅ right | ✅ right |
+| grid: named areas | 1% | ❌ refused | ✅ right | ✅ right |
+| grid: auto rows / columns | 0% | ❌ refused | ✅ right | ✅ right |
+| grid: auto-flow column | 0% | ❌ refused | ✅ right | ✅ right |
+| grid: auto-flow dense | 0% | ❌ refused | ✅ right | ✅ right |
+| grid: subgrid | 0% | ❌ refused | ✅ right | ❌ refused |
+| width: min-content | 0% | ✅ right | ✅ right | ✅ right |
+| default box-sizing | 0% | ✅ right | ⚠️ differs (14.46%) | ✅ right |
+| box-sizing: content-box | 1% | ✅ right | ✅ right | ✅ right |
+| columns | 0% | ❌ refused | ❌ ignored | ❌ ignored |
+| writing-mode: vertical-rl | 1% | ❌ refused | ❌ ignored | ⚠️ differs (0.84%) |
+| inset-inline | 0% | ❌ refused | ✅ right | ✅ right |
+
+### Tables and lists
+
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| caption | 1% | ✅ right | ✅ right | ⚠️ differs (15.78%) |
+| vertical-align: text-top on a cell | 0% | ✅ right | ✅ right | ❌ ignored |
+| list-style-type: lower-roman | 0% | ✅ right | ✅ right | ✅ right |
+| list-style-type: square | 0% | ✅ right | ✅ right | ✅ right |
+| list-style-position: inside | 0% | ❌ refused | ✅ right | ✅ right |
+
+### Text
+
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| text-align-last | 0% | ✅ right | ✅ right | ❌ ignored |
+| text-transform: capitalize | 0% | ✅ right | ✅ right | ✅ right |
+| text-transform: a word across elements | 0% | ✅ right | ✅ right | ⚠️ differs (3.91%) |
+| line-clamp | 0% | ✅ right | ✅ right | ✅ right |
+| white-space: pre-line | 1% | ✅ right | ✅ right | ✅ right |
+| hyphens (soft hyphen) | 0% | ✅ right | ✅ right | ✅ right |
+| font-feature-settings | 0% | ❌ refused | ✅ right | ✅ right |
+| -webkit-text-stroke | 1% | ❌ refused | ✅ right | ✅ right |
+| inline span with padding, background | 0% | ✅ right | ✅ right | ✅ right |
+| box-decoration-break: clone | 0% | ✅ right | ✅ right | ⚠️ differs (1.63%) |
+| inline span: font-size and baseline | 0% | ✅ right | ✅ right | ✅ right |
+| Arabic shaping, right to left | 0% | ✅ right | ✅ right | ⚠️ differs (1.3%) |
+| Hebrew and Latin mixed | 0% | ✅ right | ✅ right | ✅ right |
+| Devanagari clusters | 0% | ✅ right | ✅ right | ✅ right |
+| Thai line breaking | 0% | ✅ right | ⚠️ differs (3.11%) | ⚠️ differs (3.47%) |
+
+### Colour and backgrounds
+
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| oklch() | 1% | ✅ right | ✅ right | ✅ right |
+| linear-gradient in oklch | 0% | ❌ refused | ✅ right | ✅ right |
+| conic-gradient | 0% | ❌ refused | ✅ right | ✅ right |
+| repeating-radial-gradient | 0% | ❌ refused | ✅ right | ✅ right |
+| background-clip / origin | 0% | ❌ refused | ✅ right | ✅ right |
+| gradient under a see-through border | 0% | ✅ right | ✅ right | ✅ right |
+| background-blend-mode | 0% | ✅ right | ✅ right | ✅ right |
+| light-dark() | 0% | ❌ refused | ✅ right | ✅ right |
+
+### Borders and effects
+
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| border: dotted | 0% | ✅ right | ✅ right | ✅ right |
+| border: dashed and dotted sides | 0% | ✅ right | ✅ right | ✅ right |
+| border: inset / groove | 0% | ❌ refused | ✅ right | ✅ right |
+| elliptical corners | 0% | ❌ refused | ✅ right | ✅ right |
+| border-image | 0% | ❌ refused | ⚠️ differs (10.94%) | ⚠️ differs (10.94%) |
+| outline | 0% | ❌ refused | ✅ right | ✅ right |
+| filter: blur() | 1% | ❌ refused | ✅ right | ✅ right |
+| mix-blend-mode | 0% | ✅ right | ✅ right | ✅ right |
+| mask-image: url() | 0% | ✅ right | ✅ right | ✅ right |
+| mask-composite | 0% | ❌ refused | ✅ right | ✅ right |
+| clip-path: circle() | 0% | ❌ refused | ✅ right | ✅ right |
+| clip-path: inset(round) | 0% | ❌ refused | ✅ right | ✅ right |
+
+### Transforms
+
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| rotate | 0% | ✅ right | ✅ right | ✅ right |
+| scale | 0% | ✅ right | ✅ right | ✅ right |
+| translate | 0% | ✅ right | ✅ right | ✅ right |
+| transform: skewX() | 0% | ❌ refused | ✅ right | ✅ right |
+| transform: matrix() | 0% | ❌ refused | ✅ right | ✅ right |
+| 3D: perspective, rotateY() | 0% | ❌ refused | ❌ ignored | ⚠️ differs (2.86%) |
+
+### Images and SVG
+
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| object-position | 0% | ❌ refused | ✅ right | ✅ right |
+| object-fit: none | 0% | ❌ refused | ✅ right | ❌ ignored |
+| img with radius and border | 0% | ✅ right | ✅ right | ✅ right |
+| svg: use | 0% | ❌ refused | ✅ right | ✅ right |
+
+### Rules Chrome breaks
+
+| Feature | Templates that use it | TreeFrame | Takumi | Satori |
+| --- | ---: | ---: | ---: | ---: |
+| lowercase: a final sigma in an element of its own | 0% | ✅ right | ⚠️ differs (1.42%) | ⚠️ differs (1.42%) |
+| capitalize: Dutch “ij” across elements | 0% | ✅ right | ⚠️ differs (0.65%) | ✅ right |
+| collapsed borders: none on the right | 0% | ✅ right | ⚠️ differs (1.03%) | ❌ ignored |

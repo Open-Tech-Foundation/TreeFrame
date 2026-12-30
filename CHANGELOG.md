@@ -52,7 +52,8 @@ pages and PDF stay there.
   for the README's table.
 - `tsr compare` draws many features with TreeFrame, Takumi, Satori and Chrome, and writes
   the README's scores and `bench/compare/COMPARISON.md`. The CSS specifications decide what
-  is right, also where Chrome does not follow them.
+  is right, also where Chrome does not follow them. The scores count the features that real
+  templates use: `tsr usage` finds them in 300 public ones.
 
 ### Changed from Typeset 0.2
 - Error codes are `ERR_TREEFRAME_*`, not `ERR_TYPESET_*`.

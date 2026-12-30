@@ -347,6 +347,21 @@ change with its versions.
 *Rejected:* taking Node's memory off the npm package's: an estimate where it can be
 measured.
 
+## D21: Real templates decide which features count
+2026-12-31. TreeFrame is for templates that people and AI agents write, not for web pages.
+
+- **The scores count what at least 1% of 300 public templates use:** social cards,
+  invoices and reports, and templates in agent skills, one from each repository, chosen by
+  a script (`bench/usage/`). What the rest use stays in COMPARISON.md, outside the scores.
+- **The number to raise** is the share of those templates with nothing TreeFrame refuses or
+  draws wrong.
+- *Why:* a list made by hand is either a browser's, or one we pick to look good.
+- *Limits:* social cards on GitHub are mostly written for Satori, so they use what it has.
+  Features are found by patterns in the source, which can miss some.
+
+*Rejected:* the full list of CSS features as the goal; leaving out features because we do
+not have them.
+
 ## Proposed
 
 *None.*

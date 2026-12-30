@@ -1,0 +1,1508 @@
+{
+ "cards": [
+  {
+   "repo": "Priyanshu-byte-coder/devtrack",
+   "commit": "d39b0f38b5bf090631d0dc6a654f570fdf66afa8",
+   "path": "src/app/api/wrapped/og/route.tsx"
+  },
+  {
+   "repo": "ncdai/chanhdai.com",
+   "commit": "ef3ce214edb785ce5a8479f9eb03c1e3871fb202",
+   "path": "src/app/og/simple/route.tsx"
+  },
+  {
+   "repo": "liveloveapp/hashbrown",
+   "commit": "f848a8d23ede8712afbe2ddd9cec0e5b0c13f398",
+   "path": "www/src/lib/og/card.tsx"
+  },
+  {
+   "repo": "rerun-build/rerun",
+   "commit": "bd5ee6946a3678a55c87684e14cc1f8053af8548",
+   "path": "apps/ui/lib/published/og-image.tsx"
+  },
+  {
+   "repo": "frontpagefyi/frontpage",
+   "commit": "750b2d6c69a2aca3aa44e18fdda4e019648aa1b3",
+   "path": "apps/frontpage/app/(app)/post/[postAuthor]/[postRkey]/[commentAuthor]/[commentRkey]/og-image/route.tsx"
+  },
+  {
+   "repo": "fuma-nama/fumadocs",
+   "commit": "6e7699420f633602899646cd8dbcd9708de90b0e",
+   "path": "packages/ui/src/og/takumi.tsx"
+  },
+  {
+   "repo": "soumatheusgomes/editonny",
+   "commit": "49714f2fba6eafb76b903376e1fe9f50b685506a",
+   "path": "web/src/app/[locale]/opengraph-image.tsx"
+  },
+  {
+   "repo": "jnsahaj/tweakcn",
+   "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456",
+   "path": "app/themes/[themeId]/opengraph-image.tsx"
+  },
+  {
+   "repo": "bestofjs/bestofjs",
+   "commit": "5019069f139423eacac68a8bf11fa3ba1d30544f",
+   "path": "apps/web/src/app/api/og/projects/route.tsx"
+  },
+  {
+   "repo": "f/prompts.chat",
+   "commit": "64bdd6e5c32ed6ebf7b0b21eb71b42a7308f49b9",
+   "path": "src/components/bots/bot-og-image.tsx"
+  },
+  {
+   "repo": "CorgiCorner/bisibility",
+   "commit": "bdcb96b1a56c8dd80540c63f638e4cc66519205a",
+   "path": "lib/report-sharing/image.tsx"
+  },
+  {
+   "repo": "serafimcloud/21st",
+   "commit": "dcaa8df4180c01fc4e962174dbfbb803d2bddeaf",
+   "path": "apps/web/app/[username]/opengraph-image.tsx"
+  },
+  {
+   "repo": "Kronova-Intelligent-Systems/asset-intel-orchestration-engine",
+   "commit": "7910ad9f0db14fcf76b81b11beacf34d2953857d",
+   "path": "app/opengraph-image.tsx"
+  },
+  {
+   "repo": "qu8n/mddog",
+   "commit": "aae4a77c05d8ec20d6c7e793122db0b72ee0700e",
+   "path": "website/app/lib/og-image.tsx"
+  },
+  {
+   "repo": "sadmann7/skateshop",
+   "commit": "f615206f929f92be47152f87f441d58dcc32c715",
+   "path": "apps/web/src/app/s/[slug]/[locale]/meta/product/[product]/og/route.tsx"
+  },
+  {
+   "repo": "better-auth/better-hub",
+   "commit": "8c695742434742a42ba000515a9f7ec6b1f0c124",
+   "path": "apps/web/src/app/(app)/repos/[owner]/[repo]/opengraph-image.tsx"
+  },
+  {
+   "repo": "dubinc/dub.link",
+   "commit": "583cebf4b435774dbf3bcd74c8eecf489a479820",
+   "path": "apps/web/app/api/og/avatar/[[...seed]]/route.tsx"
+  },
+  {
+   "repo": "lukevella/rallly",
+   "commit": "502ced2eefe71dcee66c58b155ec31b3e0bd6787",
+   "path": "apps/landing/src/app/[locale]/(main)/tools/time-zone-meeting-planner/opengraph-image.tsx"
+  },
+  {
+   "repo": "emiliaprotocol/emilia-protocol",
+   "commit": "e6cf2a62900c38c803dc5b7cee7e2ea60dea8462",
+   "path": "app/private-equity/opengraph-image.tsx"
+  },
+  {
+   "repo": "Younesfdj/gitfut",
+   "commit": "e1a3d80e207db727a2f664c82117ab5d2b771d59",
+   "path": "app/api/card-image/[username]/route.tsx"
+  },
+  {
+   "repo": "AmanVarshney01/create-better-t-stack",
+   "commit": "5b654e4af574e08af823e1be55064123f9bf35f1",
+   "path": "apps/web/src/app/og/site/[page]/route.tsx"
+  },
+  {
+   "repo": "steven-tey/weathergpt",
+   "commit": "dabf3866fcf61db3dae3f00bdd2666f2a92f4775",
+   "path": "app/[location]/opengraph-image.tsx"
+  },
+  {
+   "repo": "ahmedkhaleel2004/gitdiagram",
+   "commit": "4491aa1830932e6562f6d59ce90633115f26062b",
+   "path": "src/server/og/cards.tsx"
+  },
+  {
+   "repo": "cursor/community-plugins",
+   "commit": "3fc94aabe4ff641fa1a76768f7f283cc65455bdb",
+   "path": "apps/cursor/src/lib/og.tsx"
+  },
+  {
+   "repo": "srizzon/git-city",
+   "commit": "bcc89729d3dd7290afe8bfa86aaf746edc2601c5",
+   "path": "src/app/communities/opengraph-image.tsx"
+  },
+  {
+   "repo": "jakobbjelver/messer-swipe",
+   "commit": "b7c2d648ae05e1f3a415918c00f768a22369c887",
+   "path": "src/lib/og.tsx"
+  },
+  {
+   "repo": "oblien/openship",
+   "commit": "520dd96757b3c99525901db872ecb03e73004593",
+   "path": "apps/web/src/lib/og-image.tsx"
+  },
+  {
+   "repo": "elie222/inbox-zero",
+   "commit": "e7f4f579f8d1225cd9b89c3ace757bb17626be9c",
+   "path": "apps/web/app/book/[slug]/opengraph-image.tsx"
+  },
+  {
+   "repo": "useplunk/plunk",
+   "commit": "b2d0aa7260a73ee2537d10730fcb48dca4853ca4",
+   "path": "apps/web/src/pages/api/og.tsx"
+  },
+  {
+   "repo": "wotschofsky/domain-digger",
+   "commit": "e0e9114a89457ef78242e3890c5c9bf2c5075444",
+   "path": "app/lookup/[domain]/(dns)/opengraph-image.tsx"
+  },
+  {
+   "repo": "akshadjaiswal/Namaste-Nodejs",
+   "commit": "f30b82ac3a51971da0b2fe1f6ef83ff8ee347a1e",
+   "path": "application/app/opengraph-image.tsx"
+  },
+  {
+   "repo": "arhamkhnz/next-shadcn-admin-dashboard",
+   "commit": "b3a68528340a79911316deb600bccdf7133268b0",
+   "path": "src/scripts/social/screen-image.tsx"
+  },
+  {
+   "repo": "letterpad/letterpad",
+   "commit": "b48f5629e5794b05d8594fc9a9fb26ffc553b593",
+   "path": "apps/client/src/app/(others)/post/[slug]/opengraph-image.tsx"
+  },
+  {
+   "repo": "different-ai/openwork",
+   "commit": "dd8eddc5b938f577c891d8254069a33cf5886dcb",
+   "path": "ee/apps/den-web/app/opengraph-image.tsx"
+  },
+  {
+   "repo": "vercel-labs/visual-json",
+   "commit": "623448b7fa30d0ce139adfd9c138cc468179760d",
+   "path": "apps/web/src/app/og/og-image.tsx"
+  },
+  {
+   "repo": "ParadevAI/Paradev",
+   "commit": "d342b3fbac605ce0fbfe5652e6ecc5a73feb639b",
+   "path": "apps/marketing/src/app/[lang]/blog/[slug]/opengraph-image.tsx"
+  },
+  {
+   "repo": "rari-build/rari",
+   "commit": "0ca1a3fbb87ff9be220a29290b7c76861e82ca89",
+   "path": "examples/playground/src/app/blog/[slug]/opengraph-image.tsx"
+  },
+  {
+   "repo": "zaidmukaddam/scira",
+   "commit": "e1692f5bdec7ec3f6482a24e0c6cf9b483d810f9",
+   "path": "app/api/og/x-wrapped/route.tsx"
+  },
+  {
+   "repo": "Uniswap/interface",
+   "commit": "675b2c959406a7b92ba025888fe19bd09c9b7dfe",
+   "path": "apps/web/functions/api/image/pools.tsx"
+  },
+  {
+   "repo": "braydoncoyer/braydoncoyer.dev",
+   "commit": "911e3c1b90ab82d32043d56ba3844f2ef6a726b9",
+   "path": "app/api/og/route.tsx"
+  },
+  {
+   "repo": "Dicklesworthstone/agentic_coding_flywheel_setup",
+   "commit": "abdf8014cf5f79df77e8ea2abe74433e8b349eb6",
+   "path": "apps/web/lib/social-image-sheet.tsx"
+  },
+  {
+   "repo": "Wisp-CMS/nextjs-blog-cms-wisp",
+   "commit": "bdd10b752d5aa1dcdcb516b9d24229a4c8e2630a",
+   "path": "src/app/api/og-image/template.tsx"
+  },
+  {
+   "repo": "Codehagen/propdock",
+   "commit": "0e90fce28b22b7fab70c6b4b8d713ad075464927",
+   "path": "src/app/api/og/help/route.tsx"
+  },
+  {
+   "repo": "recallnet/js-recall",
+   "commit": "f29bc088863f9c527ec4179937b9b793c1085e7b",
+   "path": "apps/comps/app/competitions/[id]/og-image/route.tsx"
+  },
+  {
+   "repo": "hijohnnylin/neuronpedia",
+   "commit": "3822e3ef3551b2bcb0673cdb57fa620a6d8ffbac",
+   "path": "apps/webapp/app/[modelId]/[layer]/[index]/opengraph-image.tsx"
+  },
+  {
+   "repo": "captbaritone/webamp",
+   "commit": "31a4dc68cf8de9a6cf1d692906252c98c46913e0",
+   "path": "packages/skin-database/app/og/ogImages.tsx"
+  },
+  {
+   "repo": "crafter-station/petdex",
+   "commit": "917ede68d558e80330a3bb09261c73e349941d47",
+   "path": "src/app/[locale]/pets/[slug]/opengraph-image.tsx"
+  },
+  {
+   "repo": "saaranshM/unsnooze",
+   "commit": "af1ef19a2de4e6682c0e8709b9694f1d33af9158",
+   "path": "website/lib/og-card.jsx"
+  },
+  {
+   "repo": "mskayyali/nodepad",
+   "commit": "5a6bad286c7cd2d57ccc5a1011991f8795f5dc80",
+   "path": "app/opengraph-image.tsx"
+  },
+  {
+   "repo": "kapishdima/fonttrio",
+   "commit": "8af7098ada0b90f076fbfe260244d11b05dd2403",
+   "path": "app/opengraph-image.tsx"
+  },
+  {
+   "repo": "reylosql/reylo",
+   "commit": "d33e73c7136f2fc95ac5063bca5a280eb3710069",
+   "path": "site/lib/live/share-card.tsx"
+  },
+  {
+   "repo": "zgsm-ai/costrict",
+   "commit": "dd38f540d3c3171eee179792168a994d30a78292",
+   "path": "apps/web-roo-code/src/app/api/og/route.tsx"
+  },
+  {
+   "repo": "xxtomm/spell-ui",
+   "commit": "e06acbc7b78ca161681a873fd76bb3b661766696",
+   "path": "app/og/route.tsx"
+  },
+  {
+   "repo": "rauchg/next-ai-news",
+   "commit": "02a2407c67c0a045bfec70570ab496a818b140fd",
+   "path": "app/(stories)/item/[id]/opengraph-image.tsx"
+  },
+  {
+   "repo": "jacobaraujo7/remote_pi",
+   "commit": "44270aef046be711a0aa347fab5372d12c7d9a38",
+   "path": "site/src/app/opengraph-image.tsx"
+  },
+  {
+   "repo": "lowdefy/lowdefy",
+   "commit": "73dedcf77e91b6e6ec6132c63f44913f35a53c66",
+   "path": "packages/website/src/app/opengraph-image.jsx"
+  },
+  {
+   "repo": "t3dotgg/quickpic",
+   "commit": "72fe70bda369a1f74efc95348b0b39444def13c4",
+   "path": "src/app/utils/og-generator.tsx"
+  },
+  {
+   "repo": "benchflow-ai/skillsbench",
+   "commit": "c4fd665ad7221c9071263668fd77adf6ad3703d7",
+   "path": "website/src/app/opengraph-image.tsx"
+  },
+  {
+   "repo": "9d8dev/next-wp",
+   "commit": "be7a9fede25997a03a965703319b7350c63a115f",
+   "path": "app/api/og/route.tsx"
+  },
+  {
+   "repo": "Manavarya09/design-extract",
+   "commit": "a6e441460743aa0db478f01363b2c6876bbd761e",
+   "path": "website/app/design-systems/opengraph-image.js"
+  },
+  {
+   "repo": "JakobAIOdev/Vintrack-Vinted-Monitor",
+   "commit": "91ab82663a42585f61fce3f5676baf6a0b0e65b5",
+   "path": "apps/control-center/src/app/opengraph-image.tsx"
+  },
+  {
+   "repo": "wordware-ai/twitter",
+   "commit": "2c8a289fccb36989028c6404f887bf298304bbba",
+   "path": "src/app/api/og/pair/route.tsx"
+  },
+  {
+   "repo": "nolly-studio/cult-ui",
+   "commit": "d71b1428b811c2779d46ea41b7ef8c9f9c9991c2",
+   "path": "apps/www/lib/og.tsx"
+  },
+  {
+   "repo": "openvetta/open-vetta",
+   "commit": "78325f97192397103bb9de944183675b35fa27f5",
+   "path": "apps/docs-site/lib/seo/social-image.tsx"
+  },
+  {
+   "repo": "junhoyeo/tokscale",
+   "commit": "e3e480142e2f627f010a2e18d805470213ba5cd3",
+   "path": "packages/frontend/src/app/(main)/capital/_components/eventOg.tsx"
+  },
+  {
+   "repo": "katanaml/sparrow",
+   "commit": "23e938dcc2cde3bf7a9b6c26d5a95c0e45d67aba",
+   "path": "sparrow-ui/shell-next/lib/og-image.tsx"
+  },
+  {
+   "repo": "MkThingsHQ/mkdirs",
+   "commit": "5ba423d494f82135b4177252b238e0a1f148618c",
+   "path": "src/app/api/og/route.tsx"
+  },
+  {
+   "repo": "theopenco/llmgateway",
+   "commit": "13fc5a2f3821400f5dc41d54046f8cc7c9cd9a0e",
+   "path": "packages/shared/src/social-card.tsx"
+  },
+  {
+   "repo": "zenbu-labs/terminal-browser",
+   "commit": "8c6395cd74599ac13a96c9b4af0dc97644f83938",
+   "path": "pixel/website/app/opengraph-image.tsx"
+  },
+  {
+   "repo": "homarr-labs/dashboard-icons",
+   "commit": "d48edaaa9ee9ba390294d558e30497944d43532a",
+   "path": "web/src/app/og/[icon]/route.tsx"
+  },
+  {
+   "repo": "BoundaryML/baml",
+   "commit": "626b51f5ee8a722a3a068d0da48c1f5d75672456",
+   "path": "typescript2/app-developer-docs/app/opengraph-image.tsx"
+  },
+  {
+   "repo": "Hashnode/starter-kit",
+   "commit": "b90275211c2cf594391b14e17771abb4837c5e84",
+   "path": "packages/blog-starter-kit/themes/personal/pages/api/og/home.tsx"
+  },
+  {
+   "repo": "Hash-Studios/Prism",
+   "commit": "4bd575993603820ba50dc6a82fcef4eb3591126d",
+   "path": "web/app/changelog/og/[file]/route.tsx"
+  },
+  {
+   "repo": "katanemo/plano",
+   "commit": "b865d61fe742966a37d4000e09bb37521b327277",
+   "path": "apps/www/src/app/api/og/[slug]/route.tsx"
+  },
+  {
+   "repo": "riffado/riffado",
+   "commit": "a1f9694cf25687635cfc39ba234320ecb33fd698",
+   "path": "src/app/og/[slug]/route.tsx"
+  },
+  {
+   "repo": "CapSoftware/Cap",
+   "commit": "540de8a3ab9f6bf9b8908f701ac8d14b70ae03e5",
+   "path": "apps/web/lib/og/video-og.tsx"
+  },
+  {
+   "repo": "midday-ai/midday",
+   "commit": "51587319f26a0ffaa9dfccab1920373cb65689b7",
+   "path": "apps/dashboard/src/app/[locale]/(public)/p/[portalId]/opengraph-image.tsx"
+  },
+  {
+   "repo": "formbricks/formbricks",
+   "commit": "75226177ae8b263a9b5ee26d1cedd1550e953f8e",
+   "path": "apps/web/app/api/v1/client/og/route.tsx"
+  },
+  {
+   "repo": "bagisto/nextjs-commerce",
+   "commit": "6cd5acdf7ae15a160f7b32bdb12e1d9044cf160c",
+   "path": "src/components/common/OpenGraphImage.tsx"
+  },
+  {
+   "repo": "kargulstudio/calender-app-design",
+   "commit": "b4a9e8bb927724cf69ba34013b221114ab9456c3",
+   "path": "src/app/opengraph-image.tsx"
+  },
+  {
+   "repo": "bitjaru/styleseed",
+   "commit": "a7dd0fe4d22cac7308c795c6f95ed696b06cfadb",
+   "path": "demo-pricing/app/fix-ui-spacing/opengraph-image.tsx"
+  },
+  {
+   "repo": "nishant-Tiwari24/skills-for-hackathon",
+   "commit": "d6f3f3879f19a1d5d32e66ab76789ea29409ffd5",
+   "path": "website/src/app/opengraph-image.tsx"
+  },
+  {
+   "repo": "rauchg/how-is-this-not-illegal",
+   "commit": "61ea9528dae9e300b0ddeb4cfac8b3b3f630641f",
+   "path": "app/opengraph-image.js"
+  },
+  {
+   "repo": "compozy/compozy",
+   "commit": "0a60a189fbd69e1cb70d5580c223a89232bda310",
+   "path": "packages/site/lib/og/templates/blog.tsx"
+  },
+  {
+   "repo": "wakujs/waku",
+   "commit": "28694cab0770513c9443aa67686daf03070ae9b8",
+   "path": "packages/website/src/pages/_api/og-image/blog/[slug].tsx"
+  },
+  {
+   "repo": "Tameyer41/liftoff",
+   "commit": "550e4bf74eab1b329dcb64830ed6172063f34d27",
+   "path": "app/opengraph-image.tsx"
+  },
+  {
+   "repo": "openstatusHQ/openstatus",
+   "commit": "41f0cf3f3ce32ca037ed536219d58eb61d0e16bc",
+   "path": "apps/web/src/app/api/og/route.tsx"
+  },
+  {
+   "repo": "jwuthri-cloud/Tracely-ai",
+   "commit": "8c5c3d7e4ace9d8e2735049c8cfb8a4d91a6e1d4",
+   "path": "frontend/app/opengraph-image.tsx"
+  },
+  {
+   "repo": "papermark/papermark",
+   "commit": "ed19717ec02a1ac79aecf5569159aa9d2d869312",
+   "path": "app/api/og/yir/route.tsx"
+  },
+  {
+   "repo": "usemoss/moss",
+   "commit": "06b1f743bd2a5cd48a3a0645626d3859b4dae167",
+   "path": "apps/livekit-moss-vercel/agent-react/app/(app)/opengraph-image.tsx"
+  },
+  {
+   "repo": "bring-shrubbery/SVG-to-SwiftUI",
+   "commit": "87807a2cf28f18c74e920c3247bee5dd1406f71f",
+   "path": "apps/nextjs/src/app/opengraph-image.tsx"
+  },
+  {
+   "repo": "imskyleen/animate-ui",
+   "commit": "43ac1f4d356eb0c2fd162a45d0b4e735a948a5fb",
+   "path": "apps/v1/apps/www/app/docs-og/[...slug]/route.tsx"
+  },
+  {
+   "repo": "tantara/openbrief",
+   "commit": "59dda6e7c585f4a2ff067e92043223c05ab01a9e",
+   "path": "client/apps/nextjs/src/app/opengraph-image.tsx"
+  },
+  {
+   "repo": "vercel-labs/just-bash",
+   "commit": "b6e39d4a5d90ab5245b4788ca28607cd454ebede",
+   "path": "examples/website/app/opengraph-image.tsx"
+  },
+  {
+   "repo": "joeseesun/capwise",
+   "commit": "6345e80236e9e251aabbd564e83baa43a51b9627",
+   "path": "apps/web/app/api/og/route.tsx"
+  },
+  {
+   "repo": "ochyai/open-japan-politech-platform",
+   "commit": "1ed82f38173b3417494190f3ce16d0991fa8675b",
+   "path": "apps/moneyglass-admin/src/app/opengraph-image.tsx"
+  },
+  {
+   "repo": "every-app/open-seo",
+   "commit": "b0686cc0ca0a80b2afe05a122b0266cbb63692d3",
+   "path": "src/server/features/reports/reportSocialImage.tsx"
+  },
+  {
+   "repo": "typehero/typehero",
+   "commit": "7b6fbc8c56642d4c988d604a9a0bc5be38a9652a",
+   "path": "apps/og-image/app/api/user/route.tsx"
+  },
+  {
+   "repo": "cloudflare/vinext",
+   "commit": "23896c59d5c7f4edd1db5accd4c3f4cd385cb679",
+   "path": "examples/app-router-cloudflare/app/api/og/route.tsx"
+  },
+  {
+   "repo": "oiov/wr.do",
+   "commit": "393058f2a005f78d56ad8d0b2137399a73bab910",
+   "path": "app/api/og/route.tsx"
+  }
+ ],
+ "documents": [
+  {
+   "repo": "nexu-io/open-design",
+   "commit": "aab2390249f4ec90277dee0da01fb5d39ab9d695",
+   "path": "plugins/_official/examples/html-ppt-knowledge-arch-blueprint/example.html"
+  },
+  {
+   "repo": "infometa/workbuddyskills",
+   "commit": "4a9dc467aae7600e41caea538a2fb4334a38db76",
+   "path": "connectors/gaodun-job/skills/mock-interview-report/assets/report-template.html"
+  },
+  {
+   "repo": "sendwithus/templates",
+   "commit": "f555e49038ed9ac05a39bf7048a73616f69680ac",
+   "path": "templates/airmail/invoice.html"
+  },
+  {
+   "repo": "micwallace/wallacepos",
+   "commit": "d9fac87cf059cd93940f3f387a0c93220a073fd3",
+   "path": "docs-template/templates/receipt.mustache"
+  },
+  {
+   "repo": "yuhengqin/Quotern",
+   "commit": "3cce7554094588c3d23b4cc18e24e578dfc3d70d",
+   "path": "packages/cli/skills/quotern-usage/assets/report-template.html"
+  },
+  {
+   "repo": "talebook/talebook",
+   "commit": "7a6c9674d467583fbe9e8d76cf217cdc86a26c5a",
+   "path": "design/project/20261119-library-browser-runner.active.html"
+  },
+  {
+   "repo": "spurtcommerce/spurtcommerce",
+   "commit": "4992a7422968d4a14c8c232fd7ccb31ba84ff93f",
+   "path": "views/invoice-order.ejs"
+  },
+  {
+   "repo": "YosemiteCrew/Yosemite-Crew",
+   "commit": "5c34ecff6a5f71936599220b90adcb899cd9c97f",
+   "path": "apps/backend/src/utils/pdf-templates/prescription.html"
+  },
+  {
+   "repo": "ralcorta/arcasdk",
+   "commit": "517188dfceb90b5fa17b542594ac8f893914f023",
+   "path": "packages/pdf/src/templates/arca-default/invoice-document.hbs"
+  },
+  {
+   "repo": "lvzuojing/mcd-wrapped",
+   "commit": "f8c61307c8f3edb0af1fd2dfd3a3e4e0140c4d02",
+   "path": "assets/report_template.html"
+  },
+  {
+   "repo": "vigolium/vigolium",
+   "commit": "9f813c9aaf3c06129480248fcd9b19fc83b8a7fc",
+   "path": "public/static-reports/report-template.html"
+  },
+  {
+   "repo": "killbill/killbill",
+   "commit": "36c3921d0d81cdad34371925ce828382d4336764",
+   "path": "util/src/main/resources/org/killbill/billing/util/invoice/templates/HtmlInvoiceTemplate.mustache"
+  },
+  {
+   "repo": "invoiceninja/invoiceninja",
+   "commit": "33e941a3204697bcb2fdb76c9760bd631fd9adc4",
+   "path": "resources/views/pdf-designs/swift_receipt.html"
+  },
+  {
+   "repo": "VonHoltenCodes/SlowBooks-Pro-2026",
+   "commit": "b61e99abdba908d48af127430aedec0ccec6c605",
+   "path": "app/templates/invoice_pdf.html"
+  },
+  {
+   "repo": "SolidInvoice/SolidInvoice",
+   "commit": "e170ccf8fd9655bdf4b9211e96ffcd8d52050a07",
+   "path": "src/InvoiceBundle/Resources/views/Pdf/invoice.html.twig"
+  },
+  {
+   "repo": "PSBrew/MkPFS",
+   "commit": "1d5df56ae29390900e888fa12e5f9856aa797adc",
+   "path": ".claude/skills/html-report-builder/assets/report-template.html"
+  },
+  {
+   "repo": "PostHog/posthog-foss",
+   "commit": "e7c708656764ec5d10184904fcf3ee5e1dc626dd",
+   "path": "posthog/templates/admin_console/downloads/recording_deletion_certificate.html"
+  },
+  {
+   "repo": "subsurface/subsurface",
+   "commit": "e6ebf3c5e88ba4d0f94344528b6d00b360763e99",
+   "path": "printing_templates/Flowlayout.html"
+  },
+  {
+   "repo": "hunzaboy/CodedMailsFree",
+   "commit": "bdaf93d2a4c424ca6611190ec68881be6ee95204",
+   "path": "html/receipt-email-aleos.html"
+  },
+  {
+   "repo": "CloudBoost/cloudboost",
+   "commit": "aa4564056047fb6ec804590f323b7f0a2a010e3b",
+   "path": "user-service/mail-templates/invoice_pdf.html"
+  },
+  {
+   "repo": "danmolitor/forme",
+   "commit": "2c1a62abb64089d74e0c0c6aefd781d60dca9703",
+   "path": "benchmarks/corpus/invoice-50p.html"
+  },
+  {
+   "repo": "ericrisco/rsc-harness",
+   "commit": "2a1b254929d998ca7168b47c260bec3db804c0ec",
+   "path": "skills/harness/references/wiki-deep-improve-report-template.html"
+  },
+  {
+   "repo": "zenmoney/ZenPlugins",
+   "commit": "e8f6ca22fda8bf06c18d58f064a6d879e50452a9",
+   "path": "src/receiptFetchers/soliq-uz/__tests__/convertReceipt-18.html"
+  },
+  {
+   "repo": "django-getpaid/django-plans",
+   "commit": "42beda3e1d7bfe7c809523b49c26a12dace2d393",
+   "path": "plans/templates/plans/invoices/invoice_base.html"
+  },
+  {
+   "repo": "alpha1e0/kiwi",
+   "commit": "5215cf7aa7c83c7dde8c0c5e5bbc2d1099a3e93f",
+   "path": "kiwi/kiwi/data/html_report_template.html"
+  },
+  {
+   "repo": "sendgrid/email-templates",
+   "commit": "12f459a7848761c7dba024a5431c0ce468aca82d",
+   "path": "paste-templates/receipt.html"
+  },
+  {
+   "repo": "crasowas/app_privacy_manifest_fixer",
+   "commit": "60339f8ef18c21c3812c578ebecec257b1bdc5b6",
+   "path": "Report/report-template.html"
+  },
+  {
+   "repo": "gitcoinco/web",
+   "commit": "7c66485f75dbe5ca072892862ff6c9754baf889a",
+   "path": "app/dashboard/templates/bounty/invoice.html"
+  },
+  {
+   "repo": "imexlovery/video-report-agent",
+   "commit": "83637647a614b298fe121287079210512dbec12b",
+   "path": "src/video_report_agent/skills/video-report/assets/brief-report-template.html"
+  },
+  {
+   "repo": "ckissi/responsive-html-email-templates",
+   "commit": "b0fceb4211d6525cd865d9149f6a2f460b2a8d97",
+   "path": "Invoice/invoice.html"
+  },
+  {
+   "repo": "ianshulx/Django-Projects-for-beginners",
+   "commit": "42de95eb1174e544b21ac4fcddbcd95dcabf551e",
+   "path": "invoice_generator/invoice_app/templates/invoice_app/final_invoice_pdf.html"
+  },
+  {
+   "repo": "sparksuite/simple-html-invoice-template",
+   "commit": "7d74fe34c862b7712f1a23a3f12147a4a8bd53e1",
+   "path": "invoice.html"
+  },
+  {
+   "repo": "MobSF/Mobile-Security-Framework-MobSF",
+   "commit": "3ac37e74e5e7a10b55701c56daa120a2d26a7703",
+   "path": "mobsf/templates/pdf/android_report.html"
+  },
+  {
+   "repo": "redfox-data/redfox-community",
+   "commit": "14a000c62ba24432f8275b7f83b537189beef007",
+   "path": "skills/weibo-comment-search/assets/report_template.html"
+  },
+  {
+   "repo": "ampproject/amphtml",
+   "commit": "98993c73e732e3c9515a6a3b5e4739934b77380b",
+   "path": "validator/testdata/feature_tests/valid_css_at_rules_amp.html"
+  },
+  {
+   "repo": "mupen64plus-ae/mupen64plus-ae",
+   "commit": "217aa078989734d6c93ceea0def5de0c2b5a8263",
+   "path": "mupen64plus-video-glide64mk2/upstream/src/Glide64/Help/Glide64 compatibility list.html"
+  },
+  {
+   "repo": "nexu-io/openmotion",
+   "commit": "7390abc9237e80bf1846d5975f00a532c5c5466c",
+   "path": "library/design/templates/html-ppt-knowledge-arch-blueprint/example.html"
+  },
+  {
+   "repo": "karpathy/find-birds",
+   "commit": "f99b57a918f9fe0ead7f1f69b763d0b4385682cc",
+   "path": "report_template.html"
+  },
+  {
+   "repo": "open-mercato/open-mercato",
+   "commit": "017a1457ba42b267c6ca5a3b55988a4a27ca16a5",
+   "path": ".ai/specs/enterprise/assets/data-exit-gdpr-subject-erasure/mockup-02-erasure-confirm-and-certificate.html"
+  },
+  {
+   "repo": "Wxw-Gu/TraceMemo",
+   "commit": "fa774da8b4a42eb6036ef2147b72e3c423930810",
+   "path": "resources/daily_report_templates.html"
+  },
+  {
+   "repo": "horilla/horilla-hr",
+   "commit": "54ee57a7d263bcaa6392a5e22bac21ef66b23c2f",
+   "path": "payroll/templates/payroll/payslip/payslip_pdf.html"
+  },
+  {
+   "repo": "Panelica/pnlcs",
+   "commit": "fa8f0854c95b5b25bdf429483088bd65f26410be",
+   "path": "database/invoice-templates/EN_invoice_template_v1.00.html"
+  },
+  {
+   "repo": "nexu-io/opengame",
+   "commit": "8b497f8fa76efedcfa763bd20bb793b12366e5a9",
+   "path": "library/design/templates/hps-true-blueprint/example.html"
+  },
+  {
+   "repo": "different-ai/agent-bank",
+   "commit": "edf977fb0a315728ca1bf247f70249d838b01519",
+   "path": "packages/web/public/mock-emails/email-1-invoice-request.html"
+  },
+  {
+   "repo": "radekhulan/myinvoice",
+   "commit": "09b86629e008f8e370a952fe10945543cccb19d0",
+   "path": "api/templates/invoice/invoice.twig"
+  },
+  {
+   "repo": "sumitkumar1503/hospitalmanagement",
+   "commit": "853135de381be15797a219b33b7d383ae2a5c62b",
+   "path": "templates/hospital/download_bill.html"
+  },
+  {
+   "repo": "krishnaik06/The-Grand-Complete-Data-Science-Materials",
+   "commit": "13c51daa79a1c81a29e2962c04c74a6462e5fcd1",
+   "path": "ML Projects/NLP_WebAPP_Twitter_Sentiment_Analysis_knowledge_graph/venv/share/jupyter/nbconvert/templates/lab/index.html.j2"
+  },
+  {
+   "repo": "detekt/detekt",
+   "commit": "889f2c1df136c0ebddc2ebc39cb660c559b919e3",
+   "path": "detekt-report-html/src/main/resources/default-html-report-template.html"
+  },
+  {
+   "repo": "ghc/ghc",
+   "commit": "2cf1a6b4b5e67d2e8aa4b484fab71e4528b170be",
+   "path": "utils/haddock/hypsrc-test/ref/src/CallingQuotes.html"
+  },
+  {
+   "repo": "xhtml2pdf/xhtml2pdf",
+   "commit": "5425cff2b8146a50b554578875b2fc27072c3035",
+   "path": "manual_test/test-invoice.html"
+  },
+  {
+   "repo": "andrew-shwetzer/career-ops-plugin-do-not-fork-currently-updating-v2-",
+   "commit": "ae447d7bf902da2a5cf4f22762c4e8dfdd8e6f9d",
+   "path": "references/resume-template.html"
+  },
+  {
+   "repo": "daleiwang/moxi",
+   "commit": "45ad16d570955792795539f3037292a12435fa9a",
+   "path": "src/main/resources/templates/demo/invoice_print.html"
+  },
+  {
+   "repo": "EasyERP/EasyERP_open_source",
+   "commit": "693c2531b8bcb110c4ab8ef649895a5f47c3aed8",
+   "path": "public/templates/mailer/sendInvoice.html"
+  },
+  {
+   "repo": "PSPDFKit/pspdfkit-flutter",
+   "commit": "25cabd656dcf7db78bd3e93ee4193e0c3be76ebf",
+   "path": "example/android/app/src/main/assets/html-conversion/invoice.html"
+  },
+  {
+   "repo": "Undertone0809/rudder",
+   "commit": "e5c38ee9fa72fd0d32d0f64581495f839f44cca1",
+   "path": "server/resources/community-skills/deep-research/templates/mckinsey_report_template.html"
+  },
+  {
+   "repo": "cirosantilli/china-dictatorship",
+   "commit": "dc9884711356ebfe3da729c516dd7e2e555b4419",
+   "path": "head.html"
+  },
+  {
+   "repo": "meziantou/Meziantou.Framework",
+   "commit": "a02859fa5d37993055d055fc831b98a599f7573e",
+   "path": "tools/Meziantou.Framework.WebPlatform.ChromiumDiff/print-corpus/invoice.html"
+  },
+  {
+   "repo": "Massad/gin-boilerplate",
+   "commit": "2df6c9addac99a59a0da72917e2e55ea6f00649e",
+   "path": "public/html/invoice.html"
+  },
+  {
+   "repo": "ahochsteger/gmail-processor",
+   "commit": "695537b6e94873f00cb73889b46b1f2a404fc915",
+   "path": "src/e2e-test/files/invoice.html"
+  },
+  {
+   "repo": "meganz/webclient",
+   "commit": "26bdabc379415ca63cc7753fe531946d8a455c4b",
+   "path": "dont-deploy/invoicePDF.html"
+  },
+  {
+   "repo": "hanamizuki/solopreneur",
+   "commit": "31a52460fd54fef50145614adbd9f25fb455f563",
+   "path": "skills/designer/taste-skill/assets/craft/pairs/quote.html"
+  },
+  {
+   "repo": "kousen/claude-code-training",
+   "commit": "6b9dac6b074c4b99cde7a70d2e2d92fbade4c04a",
+   "path": "exercises/java/certificate-service/src/main/resources/templates/verify-certificate.html"
+  },
+  {
+   "repo": "nicho92/MtgDesktopCompanion",
+   "commit": "a0eaef4f3c7f6e4874762b3489579f6216b7be83",
+   "path": "src/main/resources/report/Invoice.html"
+  },
+  {
+   "repo": "huytieu/COG-second-brain",
+   "commit": "d9b07bbafb03e43a6b7fb69690d834da2982fc2d",
+   "path": ".claude/skills/closed-loop/references/report-template.html"
+  },
+  {
+   "repo": "Django-CRM/Django-CRM",
+   "commit": "42911549a359a2e7a2c053b30ba9ea34fc8f5465",
+   "path": "backend/invoices/templates/invoices/pdf/invoice.html"
+  },
+  {
+   "repo": "PostHog/posthog",
+   "commit": "91bf421c3992a75773e7b2a5194978f76b57fa22",
+   "path": "posthog/templates/admin_console/downloads/recording_deletion_certificate.html"
+  },
+  {
+   "repo": "lijigang/ljg-skills",
+   "commit": "76b5fb9b657f420287a421737a3a9778c9e53379",
+   "path": "skills/ljg-business-model/Example.html"
+  },
+  {
+   "repo": "sumitkumar1503/ecommerce",
+   "commit": "5f4dec9be8479ad794b186564ed8a5a8084de2d5",
+   "path": "templates/ecom/download_invoice.html"
+  },
+  {
+   "repo": "fengdu78/deeplearning_ai_books",
+   "commit": "d3967577192565b4133d1d470c5a0e61771bda3d",
+   "path": "html/README.html"
+  },
+  {
+   "repo": "tejpratap46/PDFCreatorAndroid",
+   "commit": "ffd0c31b1b3d29a4101ff62fbed9b073f0429b8c",
+   "path": "app/src/main/assets/invoice.html"
+  },
+  {
+   "repo": "sajjadium/ctf-archives",
+   "commit": "70ecead06a792173549a70f83210ed8975acc1e9",
+   "path": "ctfs/KalmarCTF/2023/web/Invoiced/src/templates/invoice.html"
+  },
+  {
+   "repo": "veegres/ivory",
+   "commit": "928aef08db06052246a5ab867e2dec14363a9723",
+   "path": ".agents/skills/ivory-deployment-smoke/assets/deploy-template-smoke-report.template.html"
+  },
+  {
+   "repo": "nimrodfisher/data-analytics-skills",
+   "commit": "edf0420f40fb7f5889f846e93740d8cfea813ccf",
+   "path": "01-data-quality-validation/data-quality-audit/assets/audit_report_template.html"
+  },
+  {
+   "repo": "atiilla/sqlmap-ai",
+   "commit": "4d160d4d2977f16c4bfe6cfa7836d76ab7bcfbc0",
+   "path": "sqlmap_ai/templates/report_template.html"
+  },
+  {
+   "repo": "lithnet/access-manager",
+   "commit": "d24709bfbf8d000f56e4b2d5704a3b1f371bccc9",
+   "path": "src/Lithnet.AccessManager/Lithnet.AccessManager.Server/EmbeddedResources/Templates/CertificateExpiringEmail.html"
+  },
+  {
+   "repo": "sirioberati/YouTube-AI-Motion-Graphics",
+   "commit": "52b5b94e063439adf083c2a935dc6f727dd7adc7",
+   "path": "boards/C244Receipt.html"
+  },
+  {
+   "repo": "roy-tong/Verovo",
+   "commit": "fa0e00dd5c860fefedcc2fd67b3ed33e618e0bc4",
+   "path": "website/blog/ai-invoice-reconciliation.html"
+  },
+  {
+   "repo": "mutex-solutions/proxcloud",
+   "commit": "2ac8a9c39437729cc2062ee431ce59cd58b8c7f2",
+   "path": "internal/platform/admin/templates/invoice-template.html"
+  },
+  {
+   "repo": "cognitom/paper-css",
+   "commit": "c69fbe2d687c328345774fb81b5e81d40ea7ad47",
+   "path": "examples/receipt.html"
+  },
+  {
+   "repo": "gyoisamurai/GyoiThon",
+   "commit": "8dec26aabdbf9ee999e7cc5b5eee9222f01bae13",
+   "path": "report/report_template.html"
+  },
+  {
+   "repo": "mailpace/templates",
+   "commit": "2e3cc7cbb9d8cf2c94c2bf43e78645b56cd20e0c",
+   "path": "dist/receipt.html"
+  },
+  {
+   "repo": "OpenXmlDev/Open-Xml-PowerTools",
+   "commit": "536ca1fb4bcdce1f4c920658bd66807b970393d7",
+   "path": "OpenXmlPowerToolsExamples/HtmlToWmlConverter01/ResumeTemplate.html"
+  },
+  {
+   "repo": "codewithmukesh/dotnet-webapi-zero-to-hero-course",
+   "commit": "ac1bda4fc3056b473bedbae05a74a7e8416d7986",
+   "path": "modules/07-file-handling-storage/generate-pdf-invoices-aspnet-core-web-api/InvoicePdf.Api/Invoices/Templates/invoice.html"
+  },
+  {
+   "repo": "fmbot-discord/fmbot",
+   "commit": "ce0991e5d5f283d8e3eaf7a5e59d41a34c3ec31a",
+   "path": "src/FMBot.Images/Pages/receipt.html"
+  },
+  {
+   "repo": "moonframehq/moonframe",
+   "commit": "88c9a608c8572275ce1ad56d3993c337b736f8fb",
+   "path": "apps/moonmail/scripts/fidelity/corpus/02_receipt_card.html"
+  },
+  {
+   "repo": "SteamTracking/SteamTracking",
+   "commit": "bbf39473bd4cb8123fb229c1a89cfbd2cf033bdb",
+   "path": "ClientExtracted/steam/cached/CDKeyReceipt.html"
+  },
+  {
+   "repo": "matcornic/hermes",
+   "commit": "db8901938bc20e5c1980731141e6845621ec625e",
+   "path": "examples/default/default.receipt.html"
+  },
+  {
+   "repo": "FOSSBilling/FOSSBilling",
+   "commit": "1b14fc6018d6a4c4de62722740e829e51d3ab9c3",
+   "path": "src/modules/Invoice/templates/pdf/default-invoice.twig"
+  },
+  {
+   "repo": "eosphoros-ai/DB-GPT",
+   "commit": "5db2329e45a65caec84ddfcb945252777802d5b7",
+   "path": "skills/financial-report-analyzer/templates/report_template.html"
+  },
+  {
+   "repo": "tora-tool/tora",
+   "commit": "b2ebee652621f1c175ab57a83fba3a99f15bcdcc",
+   "path": "src/help/sgastatement.html"
+  },
+  {
+   "repo": "nasa/World-Wind-Java",
+   "commit": "7c9886ab67ac03d53bdb04f161b9605d3f3dd810",
+   "path": "GDAL/GDAL-1.7.2/frmts/georaster/frmt_georaster.html"
+  },
+  {
+   "repo": "getcmdr/cmdr",
+   "commit": "fe96e9baffa2163544056dda4fe780be14f850ad",
+   "path": "apps/desktop/scripts/demo-sample-docs/sample-invoice.html"
+  },
+  {
+   "repo": "microsoft/mcp",
+   "commit": "b08d6af45a468b3393ce0ac6fee3e4dc06befd0c",
+   "path": "tools/Azure.Mcp.Tools.AzureBackup/skills/azurebackup-telemetry-report/assets/report-template.html"
+  },
+  {
+   "repo": "tsxcw/mtab",
+   "commit": "94ad0cc1f88a4882526f280b687f70509824bc52",
+   "path": "config/LICENSE.html"
+  },
+  {
+   "repo": "ROCm/TheRock",
+   "commit": "9096ab89696311241d04ed7afbae1a75c10224a1",
+   "path": "build_tools/report_build_time_template.html"
+  },
+  {
+   "repo": "MaxMiksa/Autonomous-Company",
+   "commit": "0ace207cec069ab1d52e2c2761afcab50fa285f4",
+   "path": ".claude/skills/deep-research/templates/mckinsey_report_template.html"
+  },
+  {
+   "repo": "daangn/seed-design",
+   "commit": "44db1e4c005ddaa4b49f7c2c836c823a31b443e0",
+   "path": "skills/seed-design-doctor/assets/report-template.html"
+  },
+  {
+   "repo": "saleor/saleor",
+   "commit": "30e96205b5ec2045a8f298aea62f831a296eecfe",
+   "path": "saleor/plugins/user_email/default_email_templates/send_invoice.html"
+  },
+  {
+   "repo": "LazyAGI/LazyMind",
+   "commit": "8ee802f5ca2885dc159639d836df807cd6c5e3b4",
+   "path": "skills/featured/interview-simulator/assets/resume-feedback.html"
+  },
+  {
+   "repo": "zach22-1999/amazon-skills",
+   "commit": "f37d70872eea0f0b3d40728c82fff1c744ae019b",
+   "path": "skills/zach-product-research/assets/html_report_template.html"
+  }
+ ],
+ "skills": [
+  {
+   "repo": "jeremylongshore/tons-of-skills-marketplace",
+   "commit": "2e86af7de702d900b31d5d5637eeb6d6c3469ff2",
+   "path": "skills/.curated/running-performance-tests/assets/report_template.html"
+  },
+  {
+   "repo": "dtyq/magic",
+   "commit": "cb34b770734554499693e8c82fa214b623f2f740",
+   "path": "backend/super-magic/agents/skills/self-media-composer/presets/rednote/neo-brutalism/preview.html"
+  },
+  {
+   "repo": "cathrynlavery/diagram-design",
+   "commit": "53c31583f133f4688563c1801725712152f3729f",
+   "path": "skills/diagram-design/assets/example-line.html"
+  },
+  {
+   "repo": "zai-org/ZCode",
+   "commit": "82a618d43999f50b22115cfba5d602ec2c6b9e8b",
+   "path": "apps/zcode-cli/packages/design-plugin/skills/design/design-resources/design-skeletons/html-ppt-zhangzara-neo-grid-bold/example.html"
+  },
+  {
+   "repo": "microsoft/ResearchStudio",
+   "commit": "e1aa159942687f5828b935eace36c02fb64ad7f3",
+   "path": "ResearchStudio-Reel/skills/paper2poster/references/header_v3_prototype.html"
+  },
+  {
+   "repo": "gooseworks-ai/goose-skills",
+   "commit": "885edb542d6e4e526d4a9ad2844a3771be248810",
+   "path": "skills/video/render-imessage-chat/scripts/end-card.template.html"
+  },
+  {
+   "repo": "OpenMontageInc/OpenMontage",
+   "commit": "cdf36a075870201b164c1d865c00dbf7243c9ac0",
+   "path": ".agents/skills/hyperframes-creative/frame-presets/blue-professional/frame-showcase.html"
+  },
+  {
+   "repo": "anbeime/skill",
+   "commit": "5627aaa0a421693cacf53515f644f1cee0518f7b",
+   "path": "skills/diagram-design/skills/diagram-design/assets/example-line-dark.html"
+  },
+  {
+   "repo": "CoWork-OS/CoWork-OS",
+   "commit": "a49c857a7ba5f9689161e31bda1a7100d6d6b2f3",
+   "path": "resources/skills/kami/assets/templates/resume-en.html"
+  },
+  {
+   "repo": "thinkrail/thinkrail",
+   "commit": "b4e666aede90871c673cd7bc0fd9453296a72ee0",
+   "path": "packages/pi-thinkrail-workflow/skills/reviewing-a-pr/brief-template.html"
+  },
+  {
+   "repo": "software-ai-life/Awesome-PPT-Design-Skills",
+   "commit": "75273f06172d1b174ee4a19cec6a875377924559",
+   "path": "futuristic-tech-editorial-ppt-skill/assets/template.html"
+  },
+  {
+   "repo": "Stirling-Tools/Stirling-PDF",
+   "commit": "affceefd8c75e84da2ce8d84f16db5b45354bb69",
+   "path": ".claude/skills/ui-before-after/montage-template.html"
+  },
+  {
+   "repo": "OWWZO/cute-agent",
+   "commit": "43605a3da604592955f9417c52d76340779a5c68",
+   "path": "runtime/skills/scholar-notes/examples/style-a/Note1.html"
+  },
+  {
+   "repo": "MengTo/Skills",
+   "commit": "e822e1e038c94172ed35ecf986c81249795bb7a8",
+   "path": "agent-skills/web-design/scroll-scrubbed-visual-sequence/demo/index.html"
+  },
+  {
+   "repo": "ThomasMoreAI/legal-skills-open",
+   "commit": "43e01b0ac42df84e550a3e54219fb33106bdc246",
+   "path": "general/general/skills/coquill/templates/_examples/invoice/invoice.html"
+  },
+  {
+   "repo": "Unclecheng-li/AI_Animation",
+   "commit": "37ec3929233a0a27891c8f4a8fd4b61c0a72f9ce",
+   "path": "skills/swiss-shot-demos/assets/chart-skills/diagram-design/assets/template-dark.html"
+  },
+  {
+   "repo": "hylarucoder/hai-stack",
+   "commit": "a6c7ed23aee5fe9a3d9cb7e162cd8a6c0862ce8c",
+   "path": "skills/hai-visual-explainer/assets/card-template.html"
+  },
+  {
+   "repo": "coco-research/coco",
+   "commit": "ce9c22279828161464650122cd1e0d1954e64fa6",
+   "path": "skills/coco-diagram/assets/template-dark.html"
+  },
+  {
+   "repo": "infinitary-labs/infinitary-apps",
+   "commit": "7fdd59a4dea9d73e4a9af5543ce8621ee4426cd0",
+   "path": ".claude/skills/infinitary-design/guidelines/wordmark.html"
+  },
+  {
+   "repo": "ngophatneknha/ai-engineering-hub",
+   "commit": "cb23b3f29ab002d0352315ada45bc5d0a1becf96",
+   "path": "curated-courses/superpowers-coding-skills/skills/brainstorming/scripts/frame-template.html"
+  },
+  {
+   "repo": "LemonFace0309/charles-skills",
+   "commit": "b909ba23f47edd0073098d5b24149350d65cff03",
+   "path": "skills/design/charles-create-graphics/style/botanical/template/poster-lines.html"
+  },
+  {
+   "repo": "Audrey-cn/Oria",
+   "commit": "c75c0607adb91e5cf35ffd2dab3f8022095ac27b",
+   "path": "resources/plugins/builtin/superpowers/6.2.0/skills/brainstorming/scripts/frame-template.html"
+  },
+  {
+   "repo": "sickn33/agentic-awesome-skills",
+   "commit": "f63ddc692c552a5acb52b5cc8eb73fb62e9ff36d",
+   "path": "plugins/agentic-awesome-skills/skills/hyperframes/assets/frame-presets/coral/frame-showcase.html"
+  },
+  {
+   "repo": "julianromli/ai-skills",
+   "commit": "ce8ac8aa190c8b6aaa07264489192034faa444ae",
+   "path": "skills/brainstorming/scripts/frame-template.html"
+  },
+  {
+   "repo": "xbsheng/atguigu-note",
+   "commit": "0acde2cd8bef6a35c6f240f4c1b7eac004cb96e2",
+   "path": "vibe_coding/代码/AICoding/mini_mall/.claude/skills/brainstorming/scripts/frame-template.html"
+  },
+  {
+   "repo": "LeoYeAI/agent-master-skills",
+   "commit": "e055ac65b5f2705ace75f9843070c96f6fd06d36",
+   "path": "skills/info-card/assets/templates/story-card.html"
+  },
+  {
+   "repo": "aiskillstore/marketplace",
+   "commit": "cf3a9a3b9adfda7d7e64b1ef75228c6f8a7447a1",
+   "path": "skills/cocoon-ai/architecture-diagram/assets/template.html"
+  },
+  {
+   "repo": "mhattingpete/claude-skills-marketplace",
+   "commit": "c4dccf248cb69231b654574feadd5ecc883b8d7d",
+   "path": "visual-documentation-plugin/skills/architecture-diagram-creator/assets/templates/base_template.html"
+  },
+  {
+   "repo": "ZJU-REAL/HugAgentOS",
+   "commit": "ab986353584bb616860187c2974bb7d65ab82667",
+   "path": "src/backend/extensions/skills/marketplace/huashu-design/assets/showcases/cover/cover-takram.html"
+  },
+  {
+   "repo": "rpamis/comet",
+   "commit": "a572584d4191aee684e7b51ce7f0175b3647bd8b",
+   "path": "eval/local/skills/benchmarks/dependency/superpowers/brainstorming/scripts/frame-template.html"
+  },
+  {
+   "repo": "HHU3637kr/skills",
+   "commit": "207d4106168919689972418c844affa261ab3e61",
+   "path": "darwin-skill/templates/result-card-white.html"
+  },
+  {
+   "repo": "Leonxlnx/taste-skill",
+   "commit": "033b4aa63209158a6a8dd90c8a20bc2e782efbca",
+   "path": "skills/taste-skill/assets/own/walk-export.html"
+  },
+  {
+   "repo": "nicepkg/ai-workflow",
+   "commit": "d167b41af7f013d3d3c35dca87a6cc72817721d2",
+   "path": "workflows/marketing-pro-workflow/.claude/skills/funnel-analysis/examples/segmented_funnel_report.html"
+  },
+  {
+   "repo": "huangguohui2002/AIGC",
+   "commit": "2c002d14d856e8fc47c756278632d524624e9108",
+   "path": "frontend/.agents/skills/brainstorming/scripts/frame-template.html"
+  },
+  {
+   "repo": "sundial-org/awesome-openclaw-skills",
+   "commit": "b80cde2ef85241dd4fd54a1b934f5e22835f78ba",
+   "path": "skills/xiaohongshu/assets/card.html"
+  },
+  {
+   "repo": "Mikedev115/Aetox-Harness",
+   "commit": "e814695de9162b6687b0e760c5acf94bc6dfbd39",
+   "path": "internal/subagent/profiles/agents/video/skills/video-templates/graphic-scenes/social-cover-organic.html"
+  },
+  {
+   "repo": "atharva9167j/dom-to-pptx",
+   "commit": "0ffcae7a2977d9045868e6f554835d811b17cf71",
+   "path": "packages/dom-to-pptx-skills/skills/examples/MonthlyWorkReport.html"
+  },
+  {
+   "repo": "Qzzz00/manboo-workbench",
+   "commit": "7d62160f7e4cade9969d6480eab45410e63fa08c",
+   "path": "third_party/skills/huashu-design/assets/style-specimens/east/05-hanzi-experimental-poster.html"
+  },
+  {
+   "repo": "tw93/Kami",
+   "commit": "6cafcbccc200dc0bed295219915a3c8034150501",
+   "path": "plugins/kami/skills/kami/assets/templates/slides-weasy.html"
+  },
+  {
+   "repo": "heygen-com/hyperframes",
+   "commit": "d7488dbda0647ab8fe935471b48ee0967d6638ca",
+   "path": "skills/hyperframes/assets/frame-presets/cartesian/frame-showcase.html"
+  },
+  {
+   "repo": "OpenSenseNova/SenseNova-Skills",
+   "commit": "cc23e0c32bcaccc548d8a8015afcedd5455fc3e8",
+   "path": "skills/sn-ppt-workbench/workbench-runtime/examples/sensenova-basic/pages/page_002.html"
+  },
+  {
+   "repo": "criptogus/agent-evolve-network",
+   "commit": "b94a4654fb1bff843d3e2bbf306fcb2eee42cae3",
+   "path": ".claude/skills/create-apple-notes-video-ad/scripts/end-card.template.html"
+  },
+  {
+   "repo": "johnson7788/MultiUserClaw",
+   "commit": "94d1f1925f185511112f4cf60a9927ac8dfd80c4",
+   "path": "hermes-agent/skills/creative/architecture-diagram/templates/template.html"
+  },
+  {
+   "repo": "adsorgcn/WorkBuddy",
+   "commit": "f516ac74e91037ac7a8cae7d2895af6053c18d3a",
+   "path": "experts/ilang-wechat-awesome/skills/wechat-draft-push/scripts/cards.html"
+  },
+  {
+   "repo": "MiniMax-AI/minimax-code",
+   "commit": "17405ed74dc78f592f16e0e486ec6330f31879fc",
+   "path": "packages/local-runtime/assets/skills/pdf/templates/multilang-research-report/cases/ai-voice-cloning-regulatory/source.html"
+  },
+  {
+   "repo": "wanshuiyin/Auto-claude-code-research-in-sleep",
+   "commit": "a8fa389fc7a5b92c9c65cb59401f3baa89ee60a0",
+   "path": "skills/paper-poster-html/templates/landscape_hero.html"
+  },
+  {
+   "repo": "wm-1688/dsh-workbench",
+   "commit": "de09af00c38a79c0d7d693717b06ddf7c0a8a8c4",
+   "path": "skills/wechat-account-analyzer/assets/report_template.html"
+  },
+  {
+   "repo": "ZJU-REAL/Easel",
+   "commit": "93bf975c460eb263ced6b27a7662845cc6dee0c3",
+   "path": "skills/builtin/skill-wechat-publisher/assets/typeset-card/template.html"
+  },
+  {
+   "repo": "jiushiwon/wg-skills",
+   "commit": "268230189b65da03818201754e2a12cc5d5b1ff2",
+   "path": "frontend/uniapp/uniapp-base-skill/demo-components/base-card-layout/card-2-html/card-news.html"
+  },
+  {
+   "repo": "Asymmetric-al/core",
+   "commit": "42c86a14533f4adce2f7b4df32360fb2363c79ff",
+   "path": ".agents/skills/diagram-design/assets/template-dark.html"
+  },
+  {
+   "repo": "davila7/claude-code-templates",
+   "commit": "b104e8613c7c83b972bfe633c0d3ec016e68d379",
+   "path": "cli-tool/components/skills/scientific/pptx-posters/assets/poster_html_template.html"
+  },
+  {
+   "repo": "zhu1090093659/dsh-trading",
+   "commit": "39a76d7256d0b1c17e309e95d6291b0181f0cf3b",
+   "path": "packages/base/assets/skills/company-analysis/templates/company_analysis_report_template.html"
+  },
+  {
+   "repo": "lioensky/VCPToolBox",
+   "commit": "b7e57bffe6daa8b0bd54452cc6582ef54f905a4b",
+   "path": "Plugin/SkillBridge/SKILL/html-ppt-skill/templates/single-page/cover.html"
+  },
+  {
+   "repo": "woocommerce/woocommerce-android",
+   "commit": "e5383f37a27630b0a406a1ec4dd75c197c9e2610",
+   "path": ".agents/skills/ui-review/assets/report-template.html"
+  },
+  {
+   "repo": "fatihaydost/brand-identity-skill",
+   "commit": "c739c97957aee03556157b6f157655c39ca00dd2",
+   "path": "skills/brand-identity/templates/mock-sites/card.html"
+  },
+  {
+   "repo": "Prismer-AI/PrismerCloud",
+   "commit": "f83b859a173802a73d978197e92328ab2bf57a6e",
+   "path": "sdk/cloud/catalog/skills/pkf-svg/references/architecture-diagram/templates/template.html"
+  },
+  {
+   "repo": "comol/ai_rules_1c",
+   "commit": "b8e9e58849e0e50a661a631b8b2f03b392abe99d",
+   "path": "content/packs/1c-analyst/skills/diagram-design/assets/template-full.html"
+  },
+  {
+   "repo": "kunchenguid/lavish-axi",
+   "commit": "f1929ced9c2112055661ae12619644a6ea25d332",
+   "path": ".agents/skills/lavish-design/preview/content-voice.html"
+  },
+  {
+   "repo": "crazynomad/tutorial",
+   "commit": "94280d1d81ba6fc885e5ff5370d0bc2c0723e4bd",
+   "path": "10-ai-ppt-skills/skills/visual-deck/templates/layouts/slide-stats.html"
+  },
+  {
+   "repo": "Rain-kl/OpenFlare",
+   "commit": "33aa929335f2ae2d563e147d5bafe53b8f5816df",
+   "path": ".agents/skills/diagram-design-cn/assets/example-infographic-retro-full.html"
+  },
+  {
+   "repo": "buildfastwithai/gen-ai-experiments",
+   "commit": "67b22326f1d182794c59b99cb4f2d18e8f325eb4",
+   "path": "skills/landing-page-generator/assets/template.html"
+  },
+  {
+   "repo": "mergisi/awesome-openclaw-agents",
+   "commit": "c10525fc2d27b7771eee63b7c22e21ca1a58adfd",
+   "path": "skills/gemma/commit-message/assets/webview.html"
+  },
+  {
+   "repo": "mateaix/mateclaw",
+   "commit": "e745cb189049c548d651353b7be6590a83fb4216",
+   "path": "mateclaw-server/src/main/resources/skills/xhs_note/references/xhs_card_quote.html"
+  },
+  {
+   "repo": "nativ3ai/hermes-agent-camel",
+   "commit": "8652f98290836877d168fc1a8ce8280163ab8233",
+   "path": "skills/creative/architecture-diagram/templates/template.html"
+  },
+  {
+   "repo": "PharMolix/OpenBioMed",
+   "commit": "5ddc32de1849b3e8c41dd69c71761afc27899480",
+   "path": "skills/target-drug-report/references/sample_report.html"
+  },
+  {
+   "repo": "mingchen666/Reviva",
+   "commit": "3c6b3f8be02d2e45dadf9de2256603ff25c47479",
+   "path": "electron/builtin-assets/skills/note-skill/assets/template-journal.html"
+  },
+  {
+   "repo": "microsoft/power-platform-skills",
+   "commit": "088901debc22c7456bd51be49b3a5e7a8cf6fe0c",
+   "path": "plugins/power-pages/skills/create-site/assets/template-browser.html"
+  },
+  {
+   "repo": "hoodini/ai-agents-skills",
+   "commit": "84f0599550557ff706585cb5415585ec2b164a43",
+   "path": "skills/video-to-landing-page/references/landing-template.html"
+  },
+  {
+   "repo": "ibelick/skills",
+   "commit": "301548b627b2415413756e85203f1cd1d47b77b4",
+   "path": "skills/refine-taste/versions.html"
+  },
+  {
+   "repo": "MaggieAppleton/maggieappleton.com-V3",
+   "commit": "f220af62cbc3f02bc7732981b877994dcfbb3eb2",
+   "path": ".claude/skills/planning-and-product/brainstorming/scripts/frame-template.html"
+  },
+  {
+   "repo": "curiositech/some_claude_skills",
+   "commit": "f3688811a5be25896a1522bb3161532728d2db30",
+   "path": ".claude/skills/make-copy-and-media-human/humanize-report.html"
+  },
+  {
+   "repo": "classroomio/classroomio",
+   "commit": "d154f110445696d98de1f4fe470fa8112cd20575",
+   "path": "skills/classroomio-design/guidelines/components/selection.card.html"
+  },
+  {
+   "repo": "NeuroAIHub/BrainPilot",
+   "commit": "dfb449917ac0a8587f01250ea06feaaf0b40f188",
+   "path": "packages/backend-core/plugins/superpowers/6.2.0/skills/brainstorming/scripts/frame-template.html"
+  },
+  {
+   "repo": "wimpysworld/nix-config",
+   "commit": "987bdb8d531da0a961e96d5fa18d153be5730060",
+   "path": "home-manager/_mixins/agentic/assistants/skills/diagram-design/assets/template-full.html"
+  },
+  {
+   "repo": "humanlayer/humanlayer",
+   "commit": "9caf1d91be6539097b81931bbb760ca51fb2bc60",
+   "path": "apps/riptide-pi-extension/skills/create-tech-design/references/artifact_template.html"
+  },
+  {
+   "repo": "robonuggets/design-system",
+   "commit": "74b456ca1338b891e8868488c6ba6d557138750a",
+   "path": ".claude/skills/design-system/examples/template.html"
+  },
+  {
+   "repo": "cat-xierluo/legal-skills",
+   "commit": "5dfe071e73cd014a26778c4adc56ec32696b30aa",
+   "path": "skills/legal-industry-report/references/report-template.html"
+  },
+  {
+   "repo": "pingdotgg/t3code",
+   "commit": "6cb74ac95b9c29376ae74e82d936e865f3854882",
+   "path": ".agents/skills/launch-video/template/story.html"
+  },
+  {
+   "repo": "brycewang-stanford/Auto-Empirical-Research-Skills",
+   "commit": "75d432aea0d1bd8e65f5e0d018a5344dfecd1630",
+   "path": "skills/42-wanshuiyin-ARIS/skills/paper-poster-html/templates/portrait_2col.html"
+  },
+  {
+   "repo": "pnp/sharepoint-skills",
+   "commit": "97025bef08df732529891491e3e0a1274c8061bf",
+   "path": "Skills/scorecard-matrix/scorecard-matrix/assets/scorecard-matrix-template.html"
+  },
+  {
+   "repo": "henryalouf/ruflow",
+   "commit": "90dbbb3770dfe02122e6d7f16879f819debe49a3",
+   "path": ".claude/skills/brainstorming/scripts/frame-template.html"
+  },
+  {
+   "repo": "delorenj/mcp-server-trello",
+   "commit": "ffd680090bc3b72a285ece4744945a0ae9453fd1",
+   "path": ".agent/skills/bmad-prd/assets/validation-report-template.html"
+  },
+  {
+   "repo": "synthetic-sciences/openscience",
+   "commit": "02ea453652c62a286676d4bcc7a462ac96962841",
+   "path": "backend/cli/skills/writing/pptx-posters/assets/poster_html_template.html"
+  },
+  {
+   "repo": "tradermonty/claude-trading-skills",
+   "commit": "bb99b25cc901c7cdfbe4e4b42fd1929903c86119",
+   "path": "skills/trading-strategy-auditor/assets/examples/standard-hold/expected/audit.html"
+  },
+  {
+   "repo": "alison-xx/octop-bot",
+   "commit": "564c8bee4f0c37f3540f0518a90485ad1663388d",
+   "path": "src/octop/infra/agents/experts/library/tencent-cvm-ops/skills/tencentcloud-infra/references/diagnosis-report.html"
+  },
+  {
+   "repo": "liangdabiao/claude-data-analysis-ultra-main",
+   "commit": "6b528568488b092a618a78710312420b12851ec4",
+   "path": ".claude/skills/retention-analysis/examples/survival_analysis_report.html"
+  },
+  {
+   "repo": "NVIDIA/skills",
+   "commit": "8ddc5575d8af8bab9c21dd2641c02e559b1fd6a0",
+   "path": "skills/tao-run-deft-aoi-cosmos3/references/DEFT_Loop_Report.html"
+  },
+  {
+   "repo": "ttfake92-lab/skills",
+   "commit": "a84c3ea8fbcbba8b878741426ed15c6f82b99154",
+   "path": "skills/claude-local-reset/assets/report-template.html"
+  },
+  {
+   "repo": "obra/superpowers",
+   "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+   "path": "skills/brainstorming/scripts/frame-template.html"
+  },
+  {
+   "repo": "UnicomAI/wanwu",
+   "commit": "c36dfcf14d4177a53297211e642279b5f42d0a5b",
+   "path": "configs/microservice/bff-service/configs/agent-skills/ontology/bkn-creator/references/bkn_report_template.html"
+  },
+  {
+   "repo": "kdlbs/kandev",
+   "commit": "f2c9b7a96c394e9dbffdcc7fe073ced8630aee56",
+   "path": ".agents/skills/diagram-design/assets/template-full.html"
+  },
+  {
+   "repo": "getcrew44/crew44",
+   "commit": "cfcf1e74d9a23b91cc68e49690a99c8385a7c89d",
+   "path": "daemon/internal/presets/defaultcrew/skills/coding/brainstorming/scripts/frame-template.html"
+  },
+  {
+   "repo": "jamditis/claude-skills-journalism",
+   "commit": "d58f2afaa80e81ec468c9ec7c50885f7f22b7190",
+   "path": "pdf-playground/skills/document-design/templates/onepager-template.html"
+  },
+  {
+   "repo": "smartworldarafath/REA_Skill",
+   "commit": "044cfbb5ff6964b987fd4838138c7cb080a4d11f",
+   "path": ".agents/skills/brainstorming/scripts/frame-template.html"
+  },
+  {
+   "repo": "BetterTyped/react-zoom-pan-pinch",
+   "commit": "01cb755623fa4c218b83614352d0a91e86129846",
+   "path": ".agents/skills/brainstorming/scripts/frame-template.html"
+  },
+  {
+   "repo": "pacifio/ui",
+   "commit": "bac5e272b2da5bb9a391fbc95a0bcbf5fc8cd003",
+   "path": "skills/atlas/preview/components-slider.html"
+  },
+  {
+   "repo": "agentara/skills",
+   "commit": "950e1bfb11e1df67b46df19804ed85ada9012c33",
+   "path": "skills/productivity/article-to-html/references/template.html"
+  },
+  {
+   "repo": "inclusionAI/AWorld",
+   "commit": "bef598fcfb60da988c2660cafcf0d45f0128e8bf",
+   "path": "aworld-skills/last_7_days_news/README.html"
+  },
+  {
+   "repo": "MerZlin/dsh-pet-indesktop",
+   "commit": "f4346e6a7e47d7840f3ed863e2fccc3d99dc41ae",
+   "path": "assets/skills/brainstorming/scripts/frame-template.html"
+  },
+  {
+   "repo": "softspark/ai-toolkit",
+   "commit": "391c82f06cae23e0dd3ca812b9675d1b23483b5b",
+   "path": "app/skills/write-a-prd/scripts/frame-template.html"
+  }
+ ]
+}

@@ -128,6 +128,12 @@ env = { RUSTFLAGS = "-D warnings -C target-cpu=x86-64-v3" }
 [tasks.compare]
 run = "cargo build --release -p otf-treeframe --example compare && npm ci --prefix bench --no-audit --no-fund && node bench/compare/compare.mjs"
 
+# Counts which of those features real templates use: 300 public ones, downloaded
+# at pinned commits (bench/usage/sources.json). Writes bench/usage/counts.json,
+# which decides the features in the scores. Run `tsr compare` after it.
+[tasks.usage]
+run = "node bench/usage/usage.mjs"
+
 # Fails if those are not what bench/compare/results.json gives.
 [tasks."compare:check"]
 run = "node bench/compare/compare.mjs --check"

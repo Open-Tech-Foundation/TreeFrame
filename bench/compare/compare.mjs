@@ -16,6 +16,8 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
 import { cases, mistakes } from "./cases.mjs";
+import { detectors } from "../usage/detectors.mjs";
+import { KINDS } from "../usage/usage.mjs";
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 const OUT = at("../../target/compare/");
@@ -336,16 +338,39 @@ const table = (first, rest, rows) => [`| ${first} | ${rest.join(" | ")} |`, `| -
 const mark = (r, e) => WORDS[r[e].verdict] + (r[e].verdict === "differs" ? ` (${r[e].off}%)` : "");
 // A tick for all of them, a cross for less than half.
 const share = (n, of) => `${n === of ? "✅" : n * 2 < of ? "❌" : "⚠️"} ${n} of ${of}`;
+const each = (make) => ENGINES.map(make);
 
-function scores({ rows, formats, mistakes: slips }) {
-  const groups = [...new Set(rows.map((r) => r.group))];
-  const each = (make) => ENGINES.map(make);
+// What real templates use (`tsr usage`). A feature counts in the scores when
+// at least one template in a hundred has it, whoever draws it right.
+const USAGE = JSON.parse(readFileSync(at("../usage/counts.json"), "utf8"));
+const COMMON = 0.01;
+const WRITTEN = "Ways to write styles";
+const using = (r) => {
+  const i = USAGE.labels.indexOf(r.label);
+  return i < 0 ? 0 : USAGE.templates.filter((t) => t.includes(i)).length;
+};
+const common = (rows) => rows.filter((r) => using(r) >= COMMON * USAGE.templates.length).sort((a, b) => using(b) - using(a));
+const used = (r) => percent(using(r), USAGE.templates.length);
+const kinds = () => Object.entries(USAGE.kinds).map(([kind, n]) => `${n} ${KINDS[kind].title.toLowerCase()}`).join(", ");
+
+// The templates whose every feature the library draws right, however their
+// styles are written.
+function whole(rows, e) {
+  const of = USAGE.labels.map((label) => rows.find((r) => r.label === label));
+  const fails = new Set(of.flatMap((r, i) => (r && r.group !== WRITTEN && !right(r, e) ? [i] : [])));
+  return USAGE.templates.filter((t) => !t.some((i) => fails.has(i))).length;
+}
+
+function scores({ rows: all, formats, mistakes: slips }) {
+  const rows = common(all);
+  const groups = [...new Set(all.map((r) => r.group))].filter((g) => rows.some((r) => r.group === g));
   const wrong = (e) => rows.filter((r) => ["differs", "ignored"].includes(r[e].verdict)).length;
-  const drawn = (e) => rows.filter((r) => !refusal(r, e));
+  const sum = (list) => list.reduce((n, r) => n + using(r), 0);
   return [
     ...table("", each(title), [
       ["**Features drawn right**", ...each((e) => `**${rows.filter((r) => right(r, e)).length} of ${rows.length}**`)],
-      ["Right, of those it accepts", ...each((e) => percent(drawn(e).filter((r) => right(r, e)).length, drawn(e).length))],
+      ["The same, by how many templates use each", ...each((e) => percent(sum(rows.filter((r) => right(r, e))), sum(rows)))],
+      ["Templates with nothing it draws wrong or refuses", ...each((e) => percent(whole(all, e), USAGE.templates.length))],
       ["Drawn wrong or left out, with no error", ...each((e) => `${wrong(e) === 0 ? "✅" : "❌"} ${wrong(e)}`)],
       ["Refused with an error", ...each((e) => String(rows.filter((r) => refusal(r, e)).length))],
       ["Mistakes in a tree it reports", ...each((e) => share(slips.filter((m) => m[e]).length, slips.length))],
@@ -360,54 +385,54 @@ function scores({ rows, formats, mistakes: slips }) {
 }
 
 const others = ENGINES.filter((e) => e !== "treeframe");
-const ahead = (rows) => rows.filter((r) => right(r, "treeframe") && others.some((e) => !right(r, e)));
-const behind = (rows) => rows.filter((r) => !right(r, "treeframe") && others.some((e) => right(r, e)));
-const feature = (rows) => table("Feature", ENGINES.map(title), rows.map((r) => [r.label, ...ENGINES.map((e) => mark(r, e))]));
+const ahead = (rows) => common(rows).filter((r) => right(r, "treeframe") && others.some((e) => !right(r, e)));
+const behind = (rows) => common(rows).filter((r) => !right(r, "treeframe") && others.some((e) => right(r, e)));
+const feature = (rows) => table("Feature", ["Templates that use it", ...each(title)], rows.map((r) => [r.label, used(r), ...each((e) => mark(r, e))]));
+const CHOICE = () => `The features are those that at least ${COMMON * 100}% of ${USAGE.templates.length} public templates use (${kinds()}), counted by a script. Whether a template has nothing drawn wrong goes by these features one at a time, not by drawing the template, and leaves aside how its styles are written: a stylesheet has to become \`style\` objects or Tailwind classes for TreeFrame.`;
 const RULE = `A picture is right when at most ${MATCH}% of its pixels are not as in the picture the CSS specifications ask for. Chrome draws that picture; where Chrome breaks a rule, the specification wins.`;
-const madeBy = ({ versions, date }) => `Drawn ${date} with TreeFrame ${versions.treeframe}, Takumi ${versions.takumi}, Satori ${versions.satori} (its SVG drawn by resvg-js ${versions.resvg}) and ${versions.chrome}.`;
+const madeBy = ({ versions, date }) => `Drawn ${date} with TreeFrame ${versions.treeframe}, Takumi ${versions.takumi}, Satori ${versions.satori} (its SVG drawn by resvg-js ${versions.resvg}) and ${versions.chrome}. Templates counted ${USAGE.date}.`;
 
 // The README's part: the scores, and where TreeFrame is ahead and behind.
 function summary(results) {
   const { rows } = results;
   return [
-    ...scores(results), "",
+    ...scores(results), "", CHOICE(), "",
     "**Where TreeFrame is ahead:**", "", ...feature(ahead(rows)), "",
-    `**Where TreeFrame falls short:** ${behind(rows).length} features that another library draws right and TreeFrame does not.`, "",
-    ...[...new Set(rows.map((r) => r.group))].flatMap((g) => {
-      const list = behind(rows).filter((r) => r.group === g);
-      return list.length ? [`- ❌ **${g}:** ${list.map((r) => r.label).join("; ")}`] : [];
-    }), "",
+    "**Where TreeFrame falls short:**", "", ...feature(behind(rows)), "",
     RULE, "", madeBy(results),
   ].join("\n");
 }
 
 function report(results) {
   const { rows, formats, mistakes: slips } = results;
+  const counted = common(rows);
+  const rare = rows.filter((r) => !counted.includes(r));
   const refused = rows.filter((r) => refusal(r, "treeframe"));
-  const yes = (first, list, words) => table(first, ENGINES.map(title), list.map((r) => [r.label, ...ENGINES.map((e) => words[r[e]])]));
+  const yes = (first, list, words) => table(first, each(title), list.map((r) => [r.label, ...each((e) => words[r[e]])]));
   const rules = rows.filter((r) => r.spec);
+  const groups = (list) => [...new Set(rows.map((r) => r.group))].filter((g) => list.some((r) => r.group === g)).flatMap((g) => [`### ${g}`, "", ...feature(list.filter((r) => r.group === g)), ""]);
   const lines = [
     "# TreeFrame, Takumi and Satori, feature by feature", "",
-    "<!-- Written by `tsr compare` from results.json. Do not edit. -->", "",
-    `${rows.length} features, each a small tree drawn by every library. ${RULE}`, "",
-    madeBy(results), "",
-    "To reproduce it, run `tsr compare`: it needs Node and Chrome or Chromium. The pictures are then in `target/compare/index.html`, side by side. [cases.mjs](cases.mjs) has the trees.", "",
+    "<!-- Written by `tsr compare` from results.json and ../usage/counts.json. Do not edit. -->", "",
+    `${rows.length} features, each a small tree drawn by every library; the ${counted.length} that templates use make the scores. ${RULE}`, "",
+    CHOICE(), "", madeBy(results), "",
+    "To reproduce it, run `tsr compare`: it needs Node and Chrome or Chromium. The pictures are then in `target/compare/index.html`, side by side. [cases.mjs](cases.mjs) has the trees. `tsr usage` counts the templates again: [sources.json](../usage/sources.json) lists them, one from each repository, and [detectors.mjs](../usage/detectors.mjs) says how each feature is found in one.", "",
     "| | What it means |", "| --- | --- |",
     `| ${WORDS.match} | As the specifications say |`,
     `| ${WORDS.differs} | Drawn, but otherwise; the number is the percentage of pixels that are not right |`,
     `| ${WORDS.ignored} | The picture is the same with and without the feature, and no error was given; the library may have printed a warning |`,
     `| ${WORDS.error} | An error, and no picture |`, "",
-    "A library may have chosen another default, which counts as a difference here. The cases are a selection of common CSS, HTML and SVG, not all of it, and each tries a feature in one way only.", "",
+    "A library may have chosen another default, which counts as a difference here. Each case tries a feature in one way only.", "",
     "## Scores", "", ...scores(results), "",
-    `${refused.filter((r) => r.treeframe.message.includes("Hint: ")).length} of TreeFrame's ${refused.length} refusals say what to write instead.`, "",
+    `${refused.filter((r) => r.treeframe.message.includes("Hint: ")).length} of TreeFrame's ${refused.length} refusals, common or rare, say what to write instead.`, "",
     "## Where TreeFrame is ahead", "", "Features it draws right and another library does not.", "", ...feature(ahead(rows)), "",
     "## Where TreeFrame falls short", "", "Features another library draws right and it does not.", "", ...feature(behind(rows)), "",
-    "## Where Chrome is not as the specification says", "",
-    ...table("Feature", ["Chrome", ...ENGINES.map(title), "The rule"], rules.map((r) => [r.label, mark(r.spec, "chrome"), ...ENGINES.map((e) => mark(r, e)), `${r.spec.rule} ([${r.spec.in}](${r.spec.link}))`])), "",
+    "## Where Chrome is not as the specification says", "", "Not in the scores.", "",
+    ...table("Feature", ["Chrome", ...each(title), "The rule"], rules.map((r) => [r.label, mark(r.spec, "chrome"), ...each((e) => mark(r, e)), `${r.spec.rule} ([${r.spec.in}](${r.spec.link}))`])), "",
     "## Files", "", "What each library writes by itself, by the first bytes of the file.", "", ...yes("Format", formats, { true: "✅ yes", false: "❌ no" }), "",
     "## Mistakes", "", "Whether a mistake in a tree is an error, or a picture comes out all the same.", "", ...yes("Mistake", slips, { true: "✅ an error", false: "❌ a picture" }), "",
-    "# Every feature", "",
-    ...[...new Set(rows.map((r) => r.group))].flatMap((g) => [`## ${g}`, "", ...feature(rows.filter((r) => r.group === g)), ""]),
+    "## Features that templates use", "", ...groups(counted),
+    "## Rare features", "", `Used by fewer than ${COMMON * 100}% of the templates, or not looked for in them. Not in the scores.`, "", ...groups(rare),
   ];
   return `${lines.join("\n").trimEnd()}\n`;
 }
@@ -456,6 +481,8 @@ if (mode === "--draw") {
   await draw(process.argv[3]);
 } else {
   if (!mode) await measure();
+  const unknown = JSON.parse(readFileSync(RESULTS, "utf8")).rows.filter((r) => !(r.label in detectors));
+  if (unknown.length || USAGE.labels.some((l) => !cases.some((c) => c.label === l))) throw new Error("bench/usage/ does not have these cases: see detectors.mjs, then run `tsr usage`");
   const results = JSON.parse(readFileSync(RESULTS, "utf8"));
   const text = report(results);
   const before = readFileSync(README, "utf8");
