@@ -52,6 +52,8 @@ has every output:
 - `element_at(x, y)`: the topmost element there, as browsers'
   `document.elementFromPoint` gives it;
 - `to_png()` and `to_image(options)`: PNG, JPEG, WebP or AVIF, or raw RGBA;
+  for many images, keep a `Renderer`: it gives the same ones, faster after the
+  first;
 - `to_svg()`: an SVG 1.1 document, text as outlines and images inline.
 
 ### A tree that changes

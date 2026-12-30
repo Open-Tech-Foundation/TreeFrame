@@ -3,7 +3,7 @@
     "cpu": "Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz",
     "date": "2026-12-30"
   },
-  "rounds": 218,
+  "rounds": 177,
   "levels": [
     7,
     1,
@@ -14,86 +14,90 @@
     43910,
     3024928
   ],
+  "pixels": {
+    "newRenderer": 5.13,
+    "keptRenderer": 2.76
+  },
   "stages": [
     {
       "name": "Read the tree",
       "owner": "TreeFrame",
       "ms": [
-        0.0392,
-        0.0392,
-        0.0392
+        0.0407,
+        0.0407,
+        0.0407
       ]
     },
     {
       "name": "Styles",
       "owner": "TreeFrame",
       "ms": [
-        0.0448,
-        0.0448,
-        0.0448
+        0.0462,
+        0.0462,
+        0.0462
       ]
     },
     {
       "name": "Layout",
       "owner": "TreeFrame, Fonts",
       "ms": [
-        0.324,
-        0.324,
-        0.324
+        0.339,
+        0.339,
+        0.339
       ]
     },
     {
       "name": "Paint",
       "owner": "TreeFrame",
       "ms": [
-        0.0315,
-        0.0315,
-        0.0315
+        0.0316,
+        0.0316,
+        0.0316
       ]
     },
     {
       "name": "Rasterise",
       "owner": "2D-Engine",
       "ms": [
-        3.79,
-        3.79,
-        3.79
+        4.17,
+        4.17,
+        4.17
       ]
     },
     {
       "name": "Straight alpha",
       "owner": "Pixels",
       "ms": [
-        0.79,
-        0.79,
-        0.79
+        0.957,
+        0.957,
+        0.957
       ]
     },
     {
       "name": "PNG",
       "owner": "Pixels, Compress",
       "ms": [
-        11.3,
-        4.72,
-        4.84
+        13.2,
+        4.61,
+        5.21
       ]
     },
     {
       "name": "Sum",
       "owner": "",
       "ms": [
-        16.3,
-        9.74,
-        9.87
+        18.8,
+        10.2,
+        10.8
       ]
     },
     {
       "name": "Measured in one call",
       "owner": "",
       "ms": [
-        15.4,
-        8.74,
-        7.91
+        18.8,
+        10.1,
+        8.94
       ]
     }
   ]

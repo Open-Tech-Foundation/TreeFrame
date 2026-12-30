@@ -53,6 +53,8 @@ console.log("| --- | --- | ---: | ---: | ---: |");
 for (const [name, owner, ms] of rows) {
   console.log(`| ${name} | ${owner} | ${ms.map((v) => `${round3(v)} ms`).join(" | ")} |`);
 }
+console.log(`| Pixels alone, with a kept \`Renderer\` | | ${LEVELS.map(() => `${round3(t.kept)} ms`).join(" | ")} |`);
+console.log(`| Pixels alone, with a new one | | ${LEVELS.map(() => `${round3(t.pixels)} ms`).join(" | ")} |`);
 console.log(`| File | | ${LEVELS.map((l) => `${Math.round(sizes[[0, 1, 7].indexOf(l)] / 1000)} kB`).join(" | ")} |`);
 
 writeFileSync(
@@ -63,6 +65,7 @@ writeFileSync(
       rounds: times.read.length,
       levels: LEVELS,
       bytes: LEVELS.map((l) => sizes[[0, 1, 7].indexOf(l)]),
+      pixels: { newRenderer: round3(t.pixels), keptRenderer: round3(t.kept) },
       stages: rows.map(([name, owner, ms]) => ({ name, owner, ms: ms.map(round3) })),
     },
     null,

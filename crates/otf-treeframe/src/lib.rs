@@ -108,7 +108,7 @@ pub use otf_treeframe_style::{Base, ColorScheme, Theme};
 pub use crate::document::Document;
 pub use crate::frame::{DecodedImage, Frame};
 #[cfg(feature = "raster")]
-pub use crate::raster::{ImageFormat, ImageOptions};
+pub use crate::raster::{ImageFormat, ImageOptions, Renderer};
 #[cfg(feature = "svg")]
 pub use crate::svg::SvgOptions;
 pub use crate::validate::{Diagnostic, ValidateOptions, validate, validate_json};

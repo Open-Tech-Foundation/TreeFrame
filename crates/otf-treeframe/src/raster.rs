@@ -1,5 +1,5 @@
-//! [`Frame::to_image`]: a frame drawn by 2D-Engine's CPU renderer and encoded
-//! by Pixels.
+//! [`Frame::to_image`] and [`Renderer`]: a frame drawn by 2D-Engine's CPU
+//! renderer and encoded by Pixels.
 
 use otf_2d_engine_cpu::{CpuRenderer, ImageView, PixelFormat, Pixmap, RenderParams};
 use otf_2d_engine_geom::Affine;
@@ -165,7 +165,7 @@ impl Frame {
         self.to_image(&ImageOptions::new())
     }
 
-    /// The frame drawn and encoded.
+    /// The frame drawn and encoded. For many images, keep a [`Renderer`].
     ///
     /// # Errors
     ///
@@ -174,17 +174,64 @@ impl Frame {
     /// `ERR_TREEFRAME_LIMIT` past [`ImageOptions::max_output_pixels`];
     /// `ERR_TREEFRAME_CANCELLED` once composing's token is cancelled.
     pub fn to_image(&self, options: &ImageOptions) -> Result<Vec<u8>, Error> {
-        self.cancel.check()?;
+        Renderer::new().to_image(self, options)
+    }
+}
+
+/// Draws frames as images, keeping the letters it has drawn for the next one.
+///
+/// Every image is byte for byte what [`Frame::to_image`] gives. The first
+/// takes as long; those after it are faster where they repeat letters of the
+/// same font, size and position within a pixel. Keep the [`Resources`] too:
+/// a font added again is another font.
+///
+/// It holds at most 24 MB of letters, and the buffers its largest image
+/// needed, until it is dropped. It draws one frame at a time: keep one for
+/// each thread.
+///
+/// ```
+/// use otf_treeframe::{ComposeOptions, ImageOptions, Renderer, Resources, Tree, compose};
+///
+/// let (resources, mut renderer) = (Resources::new(), Renderer::new());
+/// for name in ["Ada", "Grace"] {
+///     let tree = Tree::from_json(
+///         format!(r##"{{"type": "p", "children": [{{"type": "#text", "text": "{name}"}}]}}"##)
+///             .as_bytes(),
+///     )?;
+///     let frame = compose(&tree, &resources, &ComposeOptions::new((240.0, 120.0)))?;
+///     let png = renderer.to_image(&frame, &ImageOptions::new())?;
+///     assert_eq!(png, frame.to_png()?);
+/// }
+/// # Ok::<(), otf_treeframe::Error>(())
+/// ```
+///
+/// [`Resources`]: crate::Resources
+#[derive(Debug, Default)]
+pub struct Renderer(CpuRenderer);
+
+impl Renderer {
+    /// One that has drawn nothing.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// `frame` drawn and encoded, as [`Frame::to_image`] does it.
+    ///
+    /// # Errors
+    ///
+    /// As [`Frame::to_image`]. The renderer can be used again after one.
+    pub fn to_image(&mut self, frame: &Frame, options: &ImageOptions) -> Result<Vec<u8>, Error> {
+        frame.cancel.check()?;
         if let Some(e) = options
-            .problems(self.width(), self.height())
+            .problems(frame.width(), frame.height())
             .into_iter()
             .next()
         {
             return Err(e);
         }
         let (format, encode) = options.encoding()?;
-        let (pixmap, width, height) = self.pixels(options)?;
-        self.cancel.check()?;
+        let (pixmap, width, height) = self.pixels(frame, options)?;
+        frame.cancel.check()?;
         let image = Image::from_srgb_premultiplied(
             width,
             height,
@@ -200,12 +247,16 @@ impl Frame {
     }
 
     /// The frame's pixels: RGBA, encoded sRGB premultiplied by alpha.
-    fn pixels(&self, options: &ImageOptions) -> Result<(Pixmap, u32, u32), Error> {
-        let (width, height) = output_size(self.width(), self.height(), options.scale);
+    fn pixels(
+        &mut self,
+        frame: &Frame,
+        options: &ImageOptions,
+    ) -> Result<(Pixmap, u32, u32), Error> {
+        let (width, height) = output_size(frame.width(), frame.height(), options.scale);
         let (width, height) = (width as u32, height as u32);
         // The renderer reads the same `Font`s the shaper did: no second parse.
-        let fonts: Vec<_> = self.fonts.iter().map(|face| face.font.clone()).collect();
-        let views: Vec<ImageView<'_>> = self
+        let fonts: Vec<_> = frame.fonts.iter().map(|face| face.font.clone()).collect();
+        let views: Vec<ImageView<'_>> = frame
             .images
             .iter()
             .map(|i| ImageView::new(&i.pixels, i.width, i.height, PixelFormat::Rgba8Premul))
@@ -216,8 +267,8 @@ impl Frame {
         params.transform = Affine::scale(f64::from(options.scale));
         params.fonts = Some(&fonts);
         params.images = Some(&views);
-        CpuRenderer::new()
-            .render(&self.scene, &mut pixmap.as_target(), &params)
+        self.0
+            .render(&frame.scene, &mut pixmap.as_target(), &params)
             .map_err(|e| Error::invalid(format!("rendering: {e}")))?;
         Ok((pixmap, width, height))
     }

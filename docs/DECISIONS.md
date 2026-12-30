@@ -303,6 +303,21 @@ than the last frame, which needs a limit to choose.
 *Rejected:* a check at the start, which needs a part built for older CPUs; x86-64-v2, whose
 only gain is machines from before 2013 and low-end chips.
 
+## D18: A renderer that can be kept
+2026-12-30. `Renderer::to_image(&frame, &options)`, beside `Frame::to_image`.
+
+- **The caller keeps it**, one for each thread, and it keeps the letters it has drawn.
+  `Frame::to_image` makes a new one each time, as before.
+- *Why:* a server that makes social cards draws the same letters for every image.
+  `tsr bench:stages` says what it saves.
+- *Cost:* memory until it is dropped, up to 2D-Engine's limits for letters, and nothing
+  gained on the first image.
+- **Not for Typeset or the browser:** they draw `Frame::scene` with 2D-Engine themselves,
+  and keep its renderer.
+
+*Rejected:* one kept inside the crate, which would be global state; one kept in `Frame` or
+`Resources`, which are shared and do not change.
+
 ## Proposed
 
 *None.*

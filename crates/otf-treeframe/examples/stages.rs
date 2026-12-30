@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 use otf_2d_engine_cpu::{CpuRenderer, PixelFormat as Target, Pixmap, RenderParams};
 use otf_pixels::{EncodeOptions, Format, Image, ImageDescriptor, PixelFormat};
 use otf_treeframe::{
-    Base, CancelToken, Color, ComposeOptions, ImageFormat, ImageOptions, Resources, Tree, compose,
+    Base, CancelToken, Color, ComposeOptions, ImageFormat, ImageOptions, Renderer, Resources, Tree,
+    compose,
 };
 use otf_treeframe_layout::{LayoutOptions, layout};
 use otf_treeframe_paint::{ImageSizes, Registry, paint};
@@ -71,6 +72,12 @@ fn round(json: &[u8], resources: &Resources, t: &mut Times) -> Result<Vec<usize>
     // Rasterising, and the pixels given straight alpha for Pixels.
     let rgba = ImageOptions::new().format(ImageFormat::Rgba);
     let straight = t.time("pixels", || frame.to_image(&rgba))?;
+    // The same by a renderer that has drawn these letters before.
+    let mut renderer = Renderer::new();
+    renderer.to_image(&frame, &rgba)?;
+    if t.time("kept", || renderer.to_image(&frame, &rgba))? != straight {
+        return Err("a kept renderer gives another image".into());
+    }
 
     let mut sizes = Vec::new();
     // Filtering and compressing together: how much Pixels filters depends on the level.
