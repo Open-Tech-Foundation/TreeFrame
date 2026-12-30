@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { fileURLToPath } from "node:url";
 import { busy, median } from "./machine.mjs";
-import { templates, toTreeFrame } from "./templates.mjs";
+import { templates, toElements, toTreeFrame } from "./templates.mjs";
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 const RESULTS = at("./results.json");
@@ -22,32 +22,46 @@ const ROUNDS = 3;
 const COUNTS = [1, 100];
 const PROCESSES = 5;
 const RUNS = {
-  card: ["treeframe", "takumi", "satori"],
+  card: ["treeframe", "takumi-rust", "takumi", "satori"],
 };
 const pins = JSON.parse(readFileSync(at("./package.json"), "utf8")).dependencies;
 const fonts = [400, 700].map((w) => at(`./node_modules/@fontsource/noto-sans/files/noto-sans-latin-${w}-normal.woff`));
 const NAMES = {
   treeframe: "TreeFrame",
+  "takumi-rust": `Takumi ${pins["@takumi-rs/core"]}`,
   takumi: `Takumi ${pins["@takumi-rs/core"]}`,
   satori: `Satori ${pins.satori} + resvg-js ${pins["@resvg/resvg-js"]}`,
 };
+// Those that are Rust programs; the others run in Node.
+const RUST = {
+  treeframe: at("../target/release/examples/bench"),
+  "takumi-rust": at("../target/bench-takumi/release/bench-takumi"),
+};
+if (!readFileSync(at("./takumi/Cargo.toml"), "utf8").includes(`takumi = "=${pins["@takumi-rs/core"]}"`)) {
+  throw new Error("bench/takumi/Cargo.toml and bench/package.json have other versions of Takumi");
+}
 
 // One process of its own: for `seconds`, or for a number of images (`100x`).
 function run(engine, template, json, seconds, out) {
   const [command, args] =
-    engine === "treeframe"
-      ? [at("../target/release/examples/bench"), [json, seconds, out, ...fonts]]
+    engine in RUST
+      ? [RUST[engine], [json, seconds, out, ...fonts]]
       : [process.execPath, [at("./engine.mjs"), engine, template, seconds, out]];
   return JSON.parse(execFileSync(command, args, { encoding: "utf8", maxBuffer: 1 << 28 }));
 }
 
-function measure() {
+async function measure() {
+  const { fromJsx } = await import("@takumi-rs/helpers/jsx");
   mkdirSync(OUT, { recursive: true });
   const runs = [];
   for (const [template, engines] of Object.entries(RUNS)) {
-    const json = `${OUT}${template}.json`;
-    writeFileSync(json, JSON.stringify(toTreeFrame(templates[template].tree)));
-    for (const engine of engines) runs.push({ template, engine, json, times: [] });
+    const { tree } = templates[template];
+    const trees = { treeframe: toTreeFrame(tree), "takumi-rust": (await fromJsx(toElements(tree))).node };
+    for (const engine of engines) {
+      const json = `${OUT}${template}-${engine}.json`;
+      if (engine in RUST) writeFileSync(json, JSON.stringify(trees[engine]));
+      runs.push({ template, engine, json, times: [] });
+    }
   }
   // Rounds, so that a slow moment does not fall on one library alone.
   for (let round = 0; round < ROUNDS; round += 1) {
@@ -68,7 +82,7 @@ function measure() {
   const node = peak("none", "card", "", 0);
   const rows = runs.map(({ template, engine, json, times, bytes }) => {
     const { name } = templates[template];
-    const row = { template: name, engine: NAMES[engine], ms: Number(median(times).toPrecision(3)), renders: times.length, peaks: COUNTS.map((n) => peak(engine, template, json, n)), bytes };
+    const row = { template: name, engine: NAMES[engine], from: engine in RUST ? "Rust" : "Node", ms: Number(median(times).toPrecision(3)), renders: times.length, peaks: COUNTS.map((n) => peak(engine, template, json, n)), bytes };
     console.log(JSON.stringify(row));
     return row;
   });
@@ -85,21 +99,21 @@ function block({ machine, counts, node, rows }) {
   const mb = (kb) => `${(kb / 1000).toFixed(kb < 100_000 ? 1 : 0)} MB`;
   const ms = (v) => (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.round(v).toLocaleString("en"));
   const lines = [
-    `| Template | Library | Median time | ${counts.map((n) => `Peak memory, ${n} image${n === 1 ? "" : "s"}`).join(" | ")} | File |`,
-    `| --- | --- | ---: |${" ---: |".repeat(counts.length + 1)}`,
+    `| Template | Library | Called from | Median time | ${counts.map((n) => `Peak memory, ${n} image${n === 1 ? "" : "s"}`).join(" | ")} | File |`,
+    `| --- | --- | --- | ---: |${" ---: |".repeat(counts.length + 1)}`,
   ];
   let last;
   for (const r of rows) {
     const name = r.engine === "TreeFrame" ? "**TreeFrame**" : r.engine;
-    lines.push(`| ${r.template === last ? "" : r.template} | ${name} | ${ms(r.ms)} ms | ${r.peaks.map(mb).join(" | ")} | ${Math.round(r.bytes / 1000).toLocaleString("en")} kB |`);
+    lines.push(`| ${r.template === last ? "" : r.template} | ${name} | ${r.from} | ${ms(r.ms)} ms | ${r.peaks.map(mb).join(" | ")} | ${Math.round(r.bytes / 1000).toLocaleString("en")} kB |`);
     last = r.template;
   }
-  lines.push("", `Memory is the whole process's: ${mb(node)} of it is Node by itself, which TreeFrame, a Rust program here, does without.`, "", `Measured ${machine.date} on ${machine.cpu}, Node ${machine.node}.`);
+  lines.push("", `Memory is the whole process's. Of those called from Node, ${mb(node)} is Node by itself.`, "", `Measured ${machine.date} on ${machine.cpu}, Node ${machine.node}.`);
   return lines.join("\n");
 }
 
 const mode = process.argv[2];
-if (!mode) measure();
+if (!mode) await measure();
 const before = readFileSync(README, "utf8");
 const marks = /(<!-- bench:start[^>]*-->\n)[\s\S]*?(\n<!-- bench:end -->)/;
 if (!marks.test(before)) throw new Error("README.md has no bench markers");

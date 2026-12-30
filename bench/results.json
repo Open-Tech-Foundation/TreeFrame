@@ -9,38 +9,53 @@
     1,
     100
   ],
-  "node": 52872,
+  "node": 52648,
   "rows": [
     {
       "template": "Social card, 1200 × 630",
       "engine": "TreeFrame",
-      "ms": 18.7,
-      "renders": 160,
+      "from": "Rust",
+      "ms": 17.7,
+      "renders": 170,
       "peaks": [
-        17968,
-        24656
+        18020,
+        25112
       ],
       "bytes": 42258
     },
     {
       "template": "Social card, 1200 × 630",
       "engine": "Takumi 2.25.1",
-      "ms": 2.41,
-      "renders": 1244,
+      "from": "Rust",
+      "ms": 2.29,
+      "renders": 1311,
       "peaks": [
-        70824,
-        76996
+        18404,
+        22504
+      ],
+      "bytes": 33408
+    },
+    {
+      "template": "Social card, 1200 × 630",
+      "engine": "Takumi 2.25.1",
+      "from": "Node",
+      "ms": 2.41,
+      "renders": 1243,
+      "peaks": [
+        70768,
+        76832
       ],
       "bytes": 33408
     },
     {
       "template": "Social card, 1200 × 630",
       "engine": "Satori 0.67.2 + resvg-js 2.6.2",
+      "from": "Node",
       "ms": 20.1,
-      "renders": 152,
+      "renders": 151,
       "peaks": [
-        156392,
-        525668
+        155364,
+        521328
       ],
       "bytes": 36211
     }

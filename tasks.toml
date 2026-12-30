@@ -114,10 +114,13 @@ run = "node scripts/chrome/print.mjs"
 run = "./scripts/chrome-check.sh"
 
 # Times TreeFrame against Satori and Takumi on the same template, and writes
-# bench/results.json and the README's table from it. Needs Node. Run it on a
+# bench/results.json and the README's table from it. Needs Node, and through
+# rustup the Rust 1.101 that Takumi asks for. Run it on a
 # quiet machine.
+# These build for the CPUs D17 asks for, Takumi too: 2D-Engine is fast with AVX2.
 [tasks.bench]
-run = "cargo build --release -p otf-treeframe --example bench && npm ci --prefix bench --no-audit --no-fund && node bench/run.mjs"
+run = "cargo build --release -p otf-treeframe --example bench && cargo +1.101.0 build --release --locked --manifest-path bench/takumi/Cargo.toml --target-dir target/bench-takumi && npm ci --prefix bench --no-audit --no-fund && node bench/run.mjs"
+env = { RUSTFLAGS = "-D warnings -C target-cpu=x86-64-v3" }
 
 # Draws the features of bench/compare/cases.mjs with TreeFrame, Takumi, Satori
 # and Chrome, and writes bench/compare/results.json, COMPARISON.md and the
@@ -134,12 +137,14 @@ run = "node bench/compare/compare.mjs --check"
 # on a quiet machine.
 [tasks."bench:stages"]
 run = "cargo build --release -p otf-treeframe --example stages && npm ci --prefix bench --no-audit --no-fund && node bench/stages.mjs"
+env = { RUSTFLAGS = "-D warnings -C target-cpu=x86-64-v3" }
 
 # The time a new frame of an interface takes after a small change: the update,
 # styles, layout and paint. Writes bench/frame.json. About 30 seconds, on a
 # quiet machine.
 [tasks."bench:frame"]
 run = "cargo build --release -p otf-treeframe --example frame && node bench/frame.mjs"
+env = { RUSTFLAGS = "-D warnings -C target-cpu=x86-64-v3" }
 
 # Where layout's time goes in those frames, by function. Needs gdb.
 [tasks."bench:profile"]

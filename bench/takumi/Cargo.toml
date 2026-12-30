@@ -1,0 +1,14 @@
+# Takumi called from Rust, for `tsr bench`. A project of its own, so that Takumi
+# is no dependency of TreeFrame's crates (docs/DECISIONS.md D20).
+[package]
+name = "bench-takumi"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+serde_json = "1"
+# The version of @takumi-rs/core in ../package.json: run.mjs checks that.
+takumi = "=2.25.1"
+
+[workspace]

@@ -334,6 +334,19 @@ Chrome does not.
 *Rejected:* Chrome's picture as the definition of right. It would copy its bugs, and
 change with its versions.
 
+## D20: Takumi's crate, for the benchmark only
+2026-12-31. `bench/takumi` depends on `takumi`, at the version of its npm package, and on
+`serde_json`.
+
+- *Why:* called from Node, a process has Node's memory too. TreeFrame is called from Rust,
+  so Takumi is measured from Rust as well. Its npm package stays in the table, as what a
+  Node program gets.
+- **A project of its own**, outside the workspace, never published. TreeFrame's crates, its
+  `Cargo.lock` and D11 do not change. It is built with Rust 1.101, as Takumi asks.
+
+*Rejected:* taking Node's memory off the npm package's: an estimate where it can be
+measured.
+
 ## Proposed
 
 *None.*

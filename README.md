@@ -153,13 +153,14 @@ Drawn 2026-12-30 with TreeFrame 0.1.0, Takumi 2.25.1, Satori 0.67.2 (its SVG dra
 ### Speed and memory
 
 <!-- bench:start (written by `tsr bench`; do not edit) -->
-| Template | Library | Median time | Peak memory, 1 image | Peak memory, 100 images | File |
-| --- | --- | ---: | ---: | ---: | ---: |
-| Social card, 1200 × 630 | **TreeFrame** | 18.7 ms | 18.0 MB | 24.7 MB | 42 kB |
-|  | Takumi 2.25.1 | 2.41 ms | 70.8 MB | 77.0 MB | 33 kB |
-|  | Satori 0.67.2 + resvg-js 2.6.2 | 20.1 ms | 156 MB | 526 MB | 36 kB |
+| Template | Library | Called from | Median time | Peak memory, 1 image | Peak memory, 100 images | File |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Social card, 1200 × 630 | **TreeFrame** | Rust | 17.7 ms | 18.0 MB | 25.1 MB | 42 kB |
+|  | Takumi 2.25.1 | Rust | 2.29 ms | 18.4 MB | 22.5 MB | 33 kB |
+|  | Takumi 2.25.1 | Node | 2.41 ms | 70.8 MB | 76.8 MB | 33 kB |
+|  | Satori 0.67.2 + resvg-js 2.6.2 | Node | 20.1 ms | 155 MB | 521 MB | 36 kB |
 
-Memory is the whole process's: 52.9 MB of it is Node by itself, which TreeFrame, a Rust program here, does without.
+Memory is the whole process's. Of those called from Node, 52.6 MB is Node by itself.
 
 Measured 2026-12-30 on Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz, Node v26.15.0.
 <!-- bench:end -->
@@ -167,14 +168,15 @@ Measured 2026-12-30 on Intel(R) Core(TM) i7-8700K CPU @ 3.70GHz, Node v26.15.0.
 The same template in every library, from its tree to a PNG file, each in a
 process of its own, with its default settings and fonts loaded once
 beforehand. TreeFrame is called from Rust and its time includes reading the
-tree from JSON; the others are called from Node.
+tree from JSON. So is Takumi, in the same way, and its npm package from Node, where
+Satori runs.
 [bench/](https://github.com/Open-Tech-Foundation/TreeFrame/tree/main/bench) has
 the template and the script.
 
 ### Reproduce these results
 
-These tables are written by the scripts that measure them. You need Rust, Node 24 or
-later, [tsr](https://tsr.opentechf.org), and Chrome or Chromium for the features:
+These tables are written by the scripts that measure them. You need Rust
+(from rustup, and its 1.101 toolchain for Takumi), Node 24 or later, [tsr](https://tsr.opentechf.org), and Chrome or Chromium for the features:
 
 ```sh
 git clone https://github.com/Open-Tech-Foundation/TreeFrame
