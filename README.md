@@ -4,7 +4,7 @@
 
 ***JSX and a CSS subset to laid-out, painted frames, Tailwind included: pure Rust, for screen, image, SVG or PDF***
 
-[Specification](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/SPEC.md) | [Plan](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/PLAN.md) | [Decisions](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/DECISIONS.md)
+[crates.io](https://crates.io/crates/otf-treeframe) | [Docs](https://docs.rs/otf-treeframe) | [What is supported](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/SUPPORTED.md) | [Specification](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/SPEC.md) | [Plan](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/PLAN.md) | [Decisions](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/docs/DECISIONS.md)
 
 </div>
 
@@ -49,9 +49,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 > [!NOTE]
-> **Not released yet.** The code comes from
+> **Pre-1.0.** The API can change between minor versions; see the
+> [changelog](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/CHANGELOG.md). The code comes from
 > [Typeset](https://github.com/Open-Tech-Foundation/Typeset), with its history and
-> tests. Names can still change before 0.1.0.
+> tests.
 
 ## Why TreeFrame
 
@@ -131,7 +132,7 @@ says so.
 
 | Project | What TreeFrame is for in it |
 | --- | --- |
-| [**Typeset**](https://github.com/Open-Tech-Foundation/Typeset) | Documents: it adds pages, headers and footers, numbering and PDF output on top. It moves to TreeFrame in the first release round |
+| [**Typeset**](https://github.com/Open-Tech-Foundation/Typeset) | Documents: it adds pages, headers and footers, numbering and PDF output on top. Its layout and painting became TreeFrame, and it is moving to these crates |
 | **OTF Web Browser** | Its own interface: tabs, the address bar and menus. Web pages use the browser's own engine |
 
 ## Install
@@ -159,11 +160,11 @@ TreeFrame never reads system fonts or files: fonts and images come from you.
 
 | Crate | Role |
 | --- | --- |
-| `otf-treeframe` | **Start here.** `compose`, `Document`, `validate`, image and SVG output |
-| `otf-treeframe-paint` | Laid-out boxes to a 2D-Engine scene, the element at a point, the accessibility tree; no renderer |
-| `otf-treeframe-layout` | The box tree, layout and fragmentation |
-| `otf-treeframe-style` | Base styles, `style` objects and Tailwind classes to computed styles |
-| `otf-treeframe-nodes` | The input tree: node types, the JSON reader, limits and errors |
+| [`otf-treeframe`](https://crates.io/crates/otf-treeframe) | **Start here.** `compose`, `Document`, `validate`, image and SVG output |
+| [`otf-treeframe-paint`](https://crates.io/crates/otf-treeframe-paint) | Laid-out boxes to a 2D-Engine scene, the element at a point, the accessibility tree; no renderer |
+| [`otf-treeframe-layout`](https://crates.io/crates/otf-treeframe-layout) | The box tree, layout and fragmentation |
+| [`otf-treeframe-style`](https://crates.io/crates/otf-treeframe-style) | Base styles, `style` objects and Tailwind classes to computed styles |
+| [`otf-treeframe-nodes`](https://crates.io/crates/otf-treeframe-nodes) | The input tree: node types, the JSON reader, limits and errors |
 
 ## Design
 
@@ -199,4 +200,4 @@ the check against Typeset.
 
 ## License
 
-Apache-2.0 — see [LICENSE](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/LICENSE).
+Apache-2.0 — see [LICENSE](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/LICENSE) and [NOTICE](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/NOTICE).

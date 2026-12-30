@@ -1,6 +1,23 @@
+<div align="center">
+
 # otf-treeframe
 
-Lay out and paint a tree of HTML-like tags, styled with CSS properties or Tailwind classes, into a 2D scene, an image or SVG. Pure Rust, no unsafe, built for untrusted input.
+***Lay out and paint a tree of HTML-like tags into a 2D scene, an image or SVG***
+
+[crates.io](https://crates.io/crates/otf-treeframe) | [Docs](https://docs.rs/otf-treeframe) | [TreeFrame](https://github.com/Open-Tech-Foundation/TreeFrame)
+
+</div>
+
+<div align="right">
+
+*An [Open Tech Foundation](https://opentechf.org/) project*
+
+</div>
+
+> Tags styled with CSS properties or Tailwind classes, laid out the way a browser
+> would. Pure Rust, no `unsafe`, built for untrusted input.
+
+## Use it
 
 ```rust,no_run
 use otf_treeframe::{Base, ComposeOptions, Resources, Tree, compose};
@@ -37,8 +54,31 @@ has every output:
 - `to_png()` and `to_image(options)`: PNG, JPEG, WebP or AVIF, or raw RGBA;
 - `to_svg()`: an SVG 1.1 document, text as outlines and images inline.
 
-A `Document` keeps a tree that changes: `apply` takes a list of changes, each node
-keeps its identity, and `compose` gives the frame a new tree would.
+### A tree that changes
+
+A `Document` keeps a tree for an interface or a preview. `apply` makes a list
+of changes, all or none; each node keeps its identity; and `compose` gives the
+frame a new tree would, laying out only the text that changed:
+
+```rust
+use otf_treeframe::{Change, ComposeOptions, Document, Resources, Tree};
+
+let mut document = Document::new(Tree::from_json(br##"{"type": "div", "children": [
+    {"type": "div", "id": "save", "role": "button", "style": {"width": 80, "height": 24},
+     "children": [{"type": "#text", "text": "Save"}]}]}"##)?);
+let save = document.find("save").unwrap();
+document.apply(vec![
+    Change::text(document.children(save)[0], "Saved"),
+    Change::attribute(save, "aria-disabled", "true"),
+])?;
+
+let frame = document.compose(&Resources::new(), &ComposeOptions::new((200.0, 100.0)))?;
+let hit = frame.element_at(10.0, 10.0).unwrap();
+assert_eq!(frame.node_id(hit.node), Some(save));
+# Ok::<(), otf_treeframe::Error>(())
+```
+
+### What is supported
 
 What is not supported is an error that names the node, never dropped;
 `validate` lists every problem in a tree at once
@@ -50,6 +90,8 @@ HTML, with large bold headings, margins, list markers and blue links;
 properties over it. The `tailwind` feature, on by default, adds `className`;
 without it a `className` is an error.
 
+### Fonts
+
 TreeFrame never reads system fonts, and the fonts you add always win. The
 default `bundled-fonts` feature compiles in Noto Sans and symbol subsets
 (SIL Open Font License 1.1; ship its text, in `otf-fonts-bundled`'s
@@ -59,4 +101,38 @@ font and draw the characters yours lack.
 For pages, headers and footers, page numbers and PDF, use
 [Typeset](https://github.com/Open-Tech-Foundation/Typeset), which builds on this.
 
-Part of [TreeFrame](https://github.com/Open-Tech-Foundation/TreeFrame), an [Open Tech Foundation](https://opentechf.org/) project. Licensed under Apache-2.0.
+## Install
+
+```sh
+cargo add otf-treeframe
+```
+
+Requires Rust 1.98.1+. All features are on by default:
+
+| Feature | Adds |
+| --- | --- |
+| `tailwind` | Tailwind's classes in `className`, and its default theme; without it a `className` is an error |
+| `raster` | PNG, JPEG, WebP and AVIF output and images in the tree, through [otf-2d-engine-cpu](https://crates.io/crates/otf-2d-engine-cpu) and [otf-pixels](https://crates.io/crates/otf-pixels) |
+| `svg` | SVG output, through [otf-2d-engine-svg](https://crates.io/crates/otf-2d-engine-svg) |
+| `bundled-fonts` | Noto Sans and symbols compiled in, for text your fonts lack |
+
+Without any feature, `compose` still gives the layout, the 2D-Engine scene,
+hit-testing and the accessibility tree.
+
+## Part of TreeFrame
+
+| Crate | Role |
+| --- | --- |
+| [`otf-treeframe`](https://crates.io/crates/otf-treeframe) | **Start here.** `compose`, `Document`, `validate`, image and SVG output |
+| [`otf-treeframe-paint`](https://crates.io/crates/otf-treeframe-paint) | Laid-out boxes to a 2D-Engine scene, the element at a point, the accessibility tree; no renderer |
+| [`otf-treeframe-layout`](https://crates.io/crates/otf-treeframe-layout) | The box tree, layout and fragmentation |
+| [`otf-treeframe-style`](https://crates.io/crates/otf-treeframe-style) | Base styles, `style` objects and Tailwind classes to computed styles |
+| [`otf-treeframe-nodes`](https://crates.io/crates/otf-treeframe-nodes) | The input tree: node types, the JSON reader, limits and errors |
+
+> [!NOTE]
+> **Pre-1.0.** The API can change between minor versions; see the
+> [changelog](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/CHANGELOG.md).
+
+## License
+
+Apache-2.0 — see [LICENSE](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/LICENSE).

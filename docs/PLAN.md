@@ -99,7 +99,9 @@ benchmark is committed with its first numbers.
 ## M4: First release
 
 - [x] Public API documented, with examples; README with what it does and does not
-- [ ] Changelog complete for 0.1.0
+- [x] Changelog complete for 0.1.0
+- [x] `release.toml`, the release workflow and `tsr publish:dry-run`, as in the other
+      repositories
 - [ ] Released in the org's release round, before Typeset
 
 **Done when:** the release round's checks pass.

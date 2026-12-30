@@ -1,6 +1,27 @@
+<div align="center">
+
 # otf-treeframe-paint
 
-TreeFrame painting: from a laid-out page to a [2D-Engine](https://crates.io/crates/otf-2d-engine-scene) scene, in CSS's painting order, with the fonts and images it draws.
+***From laid-out boxes to a 2D scene, in CSS's painting order***
+
+[crates.io](https://crates.io/crates/otf-treeframe-paint) | [Docs](https://docs.rs/otf-treeframe-paint) | [TreeFrame](https://github.com/Open-Tech-Foundation/TreeFrame)
+
+</div>
+
+<div align="right">
+
+*An [Open Tech Foundation](https://opentechf.org/) project*
+
+</div>
+
+> A laid-out tree in, a [2D-Engine](https://crates.io/crates/otf-2d-engine-scene)
+> scene out, with the fonts and images it draws. No renderer, no file format.
+
+> [!TIP]
+> **Want images, SVG or a frame to show?** Use [`otf-treeframe`](https://crates.io/crates/otf-treeframe):
+> it runs this crate and the others in one call.
+
+## Use it
 
 ```rust
 use otf_treeframe_layout::{Fonts, LayoutOptions, layout};
@@ -46,4 +67,28 @@ paints with this crate.
 - **No output format:** the crate depends on no PDF or SVG writer, renderer
   or image decoder.
 
-Part of [TreeFrame](https://github.com/Open-Tech-Foundation/TreeFrame), an [Open Tech Foundation](https://opentechf.org/) project. Licensed under Apache-2.0.
+## Install
+
+```sh
+cargo add otf-treeframe-paint
+```
+
+Requires Rust 1.98.1+.
+
+## Part of TreeFrame
+
+| Crate | Role |
+| --- | --- |
+| [`otf-treeframe`](https://crates.io/crates/otf-treeframe) | **Start here.** `compose`, `Document`, `validate`, image and SVG output |
+| [`otf-treeframe-paint`](https://crates.io/crates/otf-treeframe-paint) | Laid-out boxes to a 2D-Engine scene, the element at a point, the accessibility tree; no renderer |
+| [`otf-treeframe-layout`](https://crates.io/crates/otf-treeframe-layout) | The box tree, layout and fragmentation |
+| [`otf-treeframe-style`](https://crates.io/crates/otf-treeframe-style) | Base styles, `style` objects and Tailwind classes to computed styles |
+| [`otf-treeframe-nodes`](https://crates.io/crates/otf-treeframe-nodes) | The input tree: node types, the JSON reader, limits and errors |
+
+> [!NOTE]
+> **Pre-1.0.** The API can change between minor versions; see the
+> [changelog](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/CHANGELOG.md).
+
+## License
+
+Apache-2.0 — see [LICENSE](https://github.com/Open-Tech-Foundation/TreeFrame/blob/main/LICENSE).

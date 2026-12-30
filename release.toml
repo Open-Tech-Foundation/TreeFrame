@@ -1,0 +1,83 @@
+adapters = ["crates.io"]
+tag_format = "{name}@{version}"
+provider = "github"
+default_branch = "main"
+changelog_strategy = "curated"
+changelog_scope = "root"
+github_release_notes = "curated-changelog"
+
+[hooks]
+
+# Changes here never reach a published crate's code (docs, tests, examples),
+# so on their own they need no release.
+[publish.ignore_paths]
+otf-treeframe = [
+    "**/*.md",
+    "**/tests/**",
+    "**/examples/**",
+]
+otf-treeframe-layout = [
+    "**/*.md",
+    "**/tests/**",
+    "**/examples/**",
+]
+otf-treeframe-paint = [
+    "**/*.md",
+    "**/tests/**",
+    "**/examples/**",
+]
+otf-treeframe-style = [
+    "**/*.md",
+    "**/tests/**",
+    "**/examples/**",
+]
+otf-treeframe-nodes = [
+    "**/*.md",
+    "**/tests/**",
+    "**/examples/**",
+]
+
+[[package]]
+name = "otf-treeframe"
+adapter = "crates.io"
+mode = "publish"
+matrix = false
+command = ""
+artifacts = ""
+manifest = "crates/otf-treeframe/Cargo.toml"
+
+[[package]]
+name = "otf-treeframe-layout"
+adapter = "crates.io"
+mode = "publish"
+matrix = false
+command = ""
+artifacts = ""
+manifest = "crates/otf-treeframe-layout/Cargo.toml"
+
+[[package]]
+name = "otf-treeframe-paint"
+adapter = "crates.io"
+mode = "publish"
+matrix = false
+command = ""
+artifacts = ""
+manifest = "crates/otf-treeframe-paint/Cargo.toml"
+
+[[package]]
+name = "otf-treeframe-style"
+adapter = "crates.io"
+mode = "publish"
+matrix = false
+command = ""
+artifacts = ""
+manifest = "crates/otf-treeframe-style/Cargo.toml"
+
+[[package]]
+name = "otf-treeframe-nodes"
+adapter = "crates.io"
+mode = "publish"
+matrix = false
+command = ""
+artifacts = ""
+manifest = "crates/otf-treeframe-nodes/Cargo.toml"

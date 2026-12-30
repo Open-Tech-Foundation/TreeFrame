@@ -155,6 +155,12 @@ run = "./scripts/typeset-check.sh"
 [tasks.ci]
 deps = ["fmt", "clippy", "clippy:minimal", "readmes", "paint:deps", "test", "test:css", "test:doc", "doc"]
 
+# What `cargo publish` would upload and build, in dependency order, without
+# uploading: nodes, style, layout, paint, then otf-treeframe, each verified
+# against the ones packaged before it.
+[tasks."publish:dry-run"]
+run = "cargo publish --dry-run --allow-dirty -p otf-treeframe-nodes -p otf-treeframe-style -p otf-treeframe-layout -p otf-treeframe-paint -p otf-treeframe"
+
 # Run before every `cargo publish`: Cargo cannot see this SHA-256 repository,
 # so it neither refuses a dirty tree nor records the commit.
 [tasks."release:clean"]
